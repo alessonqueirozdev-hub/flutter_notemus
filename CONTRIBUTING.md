@@ -133,6 +133,16 @@ body that states the defect, the measurement, and the fix. Long is fine. The
 history is meant to be readable a year later by someone asking "why is this
 number 1.9?".
 
+## Releasing (maintainers)
+
+A release is published to pub.dev by pushing its tag, not from a laptop. Merge
+the release PR (version in `pubspec.yaml`, `CHANGELOG.md` section), then tag the
+merge commit `v<version>` and push the tag. The `Publish to pub.dev` workflow
+checks that the tag matches `pubspec.yaml`, runs the same dry-run gate as CI,
+and publishes with a GitHub OIDC token. That only works while the package's
+admin page on pub.dev has automated publishing enabled for this repository with
+the tag pattern `v{{version}}`.
+
 ## Code of Conduct
 
 Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).
