@@ -1,0 +1,74 @@
+name: Publish to pub.dev
+
+# Publishing is automated: pushing a version tag (v3.0.0, v3.1.0-beta.1, ...)
+# publishes that commit to pub.dev. No pub.dev credentials are stored here.
+# pub.dev trusts a short-lived OIDC token that GitHub issues to this workflow,
+# and it accepts it only because the package's admin page on pub.dev has
+# "Automated publishing" enabled for this repository with the tag pattern
+# `v{{version}}`. Without that setting, the publish step fails with an
+# authorization error and nothing is published.
+#
+# pub.dev only accepts tokens from `push` events on tags, so this workflow has
+# no `workflow_dispatch`. To publish a version again, delete and recreate its
+# tag.
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+
+jobs:
+  publish:
+    name: Publish ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Lets dart-lang/setup-dart request the OIDC token pub.dev checks.
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # The tag is what pub.dev matches against `v{{version}}`, and pubspec.yaml
+      # is what it publishes. A tag that disagrees with the pubspec would be
+      # rejected by pub.dev after the runner is set up; this fails first and
+      # says why.
+      - name: Tag matches pubspec version
+        shell: bash
+        run: |
+          version="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | tr -d '[:space:]')"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match pubspec.yaml version ${version}"
+            exit 1
+          fi
+          echo "Publishing ${version}"
+
+      # Configures pub with the OIDC token. Flutter's bundled Dart reads the
+      # same pub configuration, so `flutter pub publish` below uses it.
+      - uses: dart-lang/setup-dart@v1
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      # Same gate as the CI dry run: validation errors stop the publish,
+      # warnings and hints are printed and do not. Resolving dependencies on a
+      # runner dirties tracked files, which pub reports as a warning, so a
+      # plain `--force` would publish over it while a plain publish would stop
+      # at the confirmation prompt.
+      - name: pub publish --dry-run
+        shell: bash
+        run: |
+          set +e
+          flutter pub publish --dry-run 2>&1 | tee /tmp/dryrun.log
+          set -e
+          if grep -qE "^\* .*(error|Error)|found the following error" /tmp/dryrun.log; then
+            echo "::error::pub publish --dry-run reported a validation error"
+            exit 1
+          fi
+
+      - name: pub publish
+        run: flutter pub publish --force
