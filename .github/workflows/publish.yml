@@ -10,7 +10,9 @@ name: Publish to pub.dev
 #
 # pub.dev only accepts tokens from `push` events on tags, so this workflow has
 # no `workflow_dispatch`. To publish a version again, delete and recreate its
-# tag.
+# tag. GitHub runs the copy of this file found in the TAGGED commit, so the tag
+# has to point at a commit that already contains it: a tag on an older commit
+# starts no run at all.
 on:
   push:
     tags:
