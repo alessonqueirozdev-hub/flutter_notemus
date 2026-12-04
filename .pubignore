@@ -40,6 +40,15 @@ temp_notemus_plugin/
 # throwaway before/after comparison rasters to the archive.
 probe/
 
+# --- Other packages of the workspace: deliberately NOT listed ---
+# packages/notemus_core is published on its own, and flutter_notemus depends
+# on it from pub.dev, so its copy inside this archive is unreachable (it is
+# outside lib/). It cannot be excluded here: pub applies this file to every
+# package beneath it, so `packages/` also hid the core's own pubspec when
+# publishing the core ("The pubspec is hidden"), and a .pubignore inside the
+# core cannot re-include what a parent directory's file excludes. Measured:
+# the compressed archive is 2 MB with or without it.
+
 # --- Golden reference images and their failure dumps ---
 # These exist to be compared against by `flutter test --tags golden` IN THIS
 # REPOSITORY. `matchesGoldenFile` is not portable across platforms — see

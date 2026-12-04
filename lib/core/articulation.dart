@@ -1,12 +1,5 @@
 // lib/core/articulation.dart
-
-import 'musical_element.dart';
-import 'note.dart'; // Para ArticulationType
-
-/// Representa a articulation Applied a a note
-class Articulation extends MusicalElement {
-  final ArticulationType type;
-  final bool above;
-
-  Articulation({required this.type, this.above = true});
-}
+//
+// Moved to package:notemus_core, which has no Flutter dependency. Re-exported
+// here so existing imports of this path keep working.
+export 'package:notemus_core/core/articulation.dart';

@@ -1,39 +1,5 @@
 // lib/core/repeat.dart
-
-import 'musical_element.dart';
-
-/// Tipos de repetição
-enum RepeatType {
-  start,
-  end,
-  segno,
-  coda,
-  dalSegno,
-  dalSegnoAlCoda,
-  dalSegnoAlFine,
-  daCapo,
-  daCapoAlCoda,
-  daCapoAlFine,
-  fine,
-  toCoda,
-  segnoSquare,
-  codaSquare,
-  repeat1Bar,
-  repeat2Bars,
-  repeat4Bars,
-  simile,
-  percentRepeat,
-  repeatDots,
-  repeatLeft,
-  repeatRight,
-  repeatBoth,
-}
-
-/// Representa a marca de repetição
-class RepeatMark extends MusicalElement {
-  final RepeatType type;
-  final String? label;
-  final int? times;
-
-  RepeatMark({required this.type, this.label, this.times});
-}
+//
+// Moved to package:notemus_core, which has no Flutter dependency. Re-exported
+// here so existing imports of this path keep working.
+export 'package:notemus_core/core/repeat.dart';

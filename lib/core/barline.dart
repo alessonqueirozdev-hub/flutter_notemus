@@ -1,29 +1,5 @@
 // lib/core/barline.dart
-
-import 'musical_element.dart';
-
-/// Tipos de barlines
-enum BarlineType {
-  single,
-  double,
-  final_,
-  repeatForward,
-  repeatBackward,
-  repeatBoth,
-  dashed,
-  heavy,
-  lightLight,
-  lightHeavy,
-  heavyLight,
-  heavyHeavy,
-  tick,
-  short_,
-  none,
-}
-
-/// Representa a measure barline.
-class Barline extends MusicalElement {
-  final BarlineType type;
-
-  Barline({this.type = BarlineType.single});
-}
+//
+// Moved to package:notemus_core, which has no Flutter dependency. Re-exported
+// here so existing imports of this path keep working.
+export 'package:notemus_core/core/barline.dart';

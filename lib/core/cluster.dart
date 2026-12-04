@@ -1,38 +1,5 @@
 // lib/core/cluster.dart
-
-import 'musical_element.dart';
-import 'pitch.dart';
-
-/// Tipos de cluster
-enum ClusterType {
-  chromatic, // Cluster cromático
-  diatonic, // Cluster diatônico
-  pentatonic, // Cluster pentatônico
-}
-
-/// Representa a cluster (grupo de notes adjacentes tocadas simultaneamente)
-class Cluster extends MusicalElement {
-  final Pitch lowestPitch;
-  final Pitch highestPitch;
-  final Pitch lowestNote; // Alias para lowestPitch
-  final Pitch highestNote; // Alias para highestPitch
-  final ClusterType type;
-  final String? notation; // Notação específica
-  final bool showBracket; // Mostrar colchete visual
-
-  Cluster({
-    required this.lowestPitch,
-    required this.highestPitch,
-    Pitch? lowestNote,
-    Pitch? highestNote,
-    this.type = ClusterType.chromatic,
-    this.notation,
-    this.showBracket = true,
-  }) : lowestNote = lowestNote ?? lowestPitch,
-       highestNote = highestNote ?? highestPitch;
-
-  /// Returns o glifo SMuFL apropriado
-  String get glyphName {
-    return 'noteheadClusterRoundWhite'; // Pode variar
-  }
-}
+//
+// Moved to package:notemus_core, which has no Flutter dependency. Re-exported
+// here so existing imports of this path keep working.
+export 'package:notemus_core/core/cluster.dart';

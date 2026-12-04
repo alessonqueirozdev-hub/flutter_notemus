@@ -318,6 +318,9 @@ class TupletRenderer extends BaseGlyphRenderer {
       );
     }
 
+    // `showNumber` is deprecated for callers, not for the renderer that has to
+    // honour it. Since Tuplet moved to notemus_core this is a cross-package use.
+    // ignore: deprecated_member_use
     if (tuplet.showNumber &&
         allPositions.isNotEmpty &&
         spanStartX != null &&

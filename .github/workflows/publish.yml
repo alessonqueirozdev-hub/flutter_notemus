@@ -13,6 +13,19 @@ name: Publish to pub.dev
 # tag. GitHub runs the copy of this file found in the TAGGED commit, so the tag
 # has to point at a commit that already contains it: a tag on an older commit
 # starts no run at all.
+#
+# Two packages, one order. flutter_notemus depends on notemus_core
+# (packages/notemus_core), released in lockstep with the same version, so the
+# core has to be on pub.dev BEFORE flutter_notemus is published, or no one
+# could resolve it. This workflow publishes flutter_notemus only, and checks
+# that order first. The core is published by hand, from packages/notemus_core:
+#
+#   cd packages/notemus_core && dart pub publish
+#
+# Its first upload cannot be automated: pub.dev offers "Automated publishing"
+# only on the admin page of a package that already exists. Once it does, the
+# core can get a workflow of its own (with its own tag pattern, such as
+# `notemus_core-v{{version}}`), and this check stays as the guard.
 on:
   push:
     tags:
@@ -43,6 +56,23 @@ jobs:
             exit 1
           fi
           echo "Publishing ${version}"
+
+      # Lockstep: the core carries the same version, and that version must
+      # already be live on pub.dev (see the header of this file).
+      - name: notemus_core ${{ github.ref_name }} is already on pub.dev
+        shell: bash
+        run: |
+          version="$(sed -n 's/^version:[[:space:]]*//p' packages/notemus_core/pubspec.yaml | tr -d '[:space:]')"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match packages/notemus_core/pubspec.yaml version ${version}"
+            exit 1
+          fi
+          status="$(curl -s -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/notemus_core/versions/${version}")"
+          if [ "${status}" != "200" ]; then
+            echo "::error::notemus_core ${version} is not on pub.dev (HTTP ${status}). Publish it first: cd packages/notemus_core && dart pub publish"
+            exit 1
+          fi
+          echo "notemus_core ${version} is on pub.dev"
 
       # Configures pub with the OIDC token. Flutter's bundled Dart reads the
       # same pub configuration, so `flutter pub publish` below uses it.

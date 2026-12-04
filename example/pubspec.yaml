@@ -16,6 +16,13 @@ dependencies:
   pdf: ^3.10.4
   printing: ^5.11.0
 
+# flutter_notemus depends on notemus_core, which lives in this repository
+# (packages/notemus_core). Resolve it from here rather than from pub.dev, so
+# the example always builds against the core in the same commit.
+dependency_overrides:
+  notemus_core:
+    path: ../packages/notemus_core
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

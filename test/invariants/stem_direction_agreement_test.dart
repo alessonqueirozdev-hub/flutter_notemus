@@ -39,7 +39,13 @@ void main() {
   test('nothing in lib/ re-derives the rule from a staff position', () {
     final offenders = <String>[];
     final pattern = RegExp(r'staffPosition\s*(<=|<|>=|>)\s*0');
-    for (final entity in Directory('lib').listSync(recursive: true)) {
+    // The core (packages/notemus_core) is re-exported by this package, and
+    // StaffPositionCalculator itself moved there, so it is scanned as well.
+    final libraries = [
+      for (final root in const ['lib', 'packages/notemus_core/lib'])
+        ...Directory(root).listSync(recursive: true),
+    ];
+    for (final entity in libraries) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       // The one place the rule is allowed to exist.
       if (entity.path

@@ -644,6 +644,14 @@ Install packages:
 flutter pub get
 ```
 
+### Without Flutter: `notemus_core`
+
+The music model, the MusicXML, MEI, JSON and GABC importers and exporters, and
+the MIDI mapping are a pure-Dart package of their own,
+[`notemus_core`](packages/notemus_core), for servers, command-line tools and
+WasmGC. `flutter_notemus` re-exports all of it, so a Flutter app needs only
+`flutter_notemus`.
+
 ---
 
 ## Required Initialization

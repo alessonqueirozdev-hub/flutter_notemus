@@ -63,6 +63,14 @@ jobs:
       - name: Test (excluding pixel goldens)
         run: flutter test --exclude-tags golden --reporter=expanded
 
+      # packages/notemus_core is pure Dart. `dart test` runs it on the plain
+      # Dart VM, where `dart:ui` does not exist, so a Flutter import anywhere in
+      # its lib/ fails here at compile time; test/no_flutter_test.dart then
+      # names the file.
+      - name: Test notemus_core (dart test, no Flutter)
+        working-directory: packages/notemus_core
+        run: dart test --reporter=expanded
+
   # ---------------------------------------------------------------------------
   # Goldens run only on the platform they were recorded on. If you re-record
   # them on a different OS, change this and say so in the PR.
@@ -129,7 +137,7 @@ jobs:
 
       - name: dart format
         run: |
-          dart format lib test example
+          dart format lib test example packages
           git diff --exit-code -- '*.dart'
 
   # ---------------------------------------------------------------------------
@@ -164,6 +172,11 @@ jobs:
         run: |
           flutter create --platforms=macos,ios "$RUNNER_TEMP/consumer"
           cd "$RUNNER_TEMP/consumer"
+          # flutter_notemus depends on notemus_core, which lives in the same
+          # repository and is not on pub.dev until it is first published. The
+          # override has to come first: adding flutter_notemus alone fails to
+          # resolve.
+          flutter pub add "override:notemus_core:{\"path\":\"$GITHUB_WORKSPACE/packages/notemus_core\"}"
           flutter pub add flutter_notemus --path "$GITHUB_WORKSPACE"
 
       - name: Build for macOS
@@ -205,6 +218,42 @@ jobs:
       - name: Build web (proves the showcase still compiles)
         working-directory: example
         run: flutter build web --release
+
+  # ---------------------------------------------------------------------------
+  # packages/notemus_core must stay pure Dart (no Flutter, no dart:ui, no
+  # dart:io) so it can run on a server, in a CLI and as a WasmGC module. Its
+  # tests run in the matrix above; this job holds the two properties that the
+  # matrix cannot see: strict analysis of the package on its own, and a real
+  # `dart compile wasm` of its example.
+  # ---------------------------------------------------------------------------
+  core:
+    name: notemus_core (pure Dart, Wasm)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # One resolution for the whole workspace, so this needs the Flutter SDK
+      # even though notemus_core itself does not.
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Analyze (strict — infos are fatal)
+        working-directory: packages/notemus_core
+        run: dart analyze --fatal-infos
+
+      - name: Run the example on the Dart VM
+        working-directory: packages/notemus_core
+        run: dart run example/notemus_core_example.dart
+
+      - name: Compile the example to WasmGC
+        working-directory: packages/notemus_core
+        run: dart compile wasm example/notemus_core_example.dart -o "$RUNNER_TEMP/notemus_core.wasm"
 
   # ---------------------------------------------------------------------------
   publish-readiness:
@@ -253,6 +302,20 @@ jobs:
           set -e
           if grep -qE "^\* .*(error|Error)|found the following error" /tmp/dryrun.log; then
             echo "::error::pub publish --dry-run reported a validation error"
+            exit 1
+          fi
+          echo "No validation errors. Warnings and hints above are informational."
+
+      # The core is published on its own, BEFORE flutter_notemus (see
+      # publish.yml), so it has to be publishable on its own too. Same gate.
+      - name: pub publish --dry-run (notemus_core)
+        working-directory: packages/notemus_core
+        run: |
+          set +e
+          dart pub publish --dry-run 2>&1 | tee /tmp/dryrun-core.log
+          set -e
+          if grep -qE "^\* .*(error|Error)|found the following error" /tmp/dryrun-core.log; then
+            echo "::error::pub publish --dry-run reported a validation error in notemus_core"
             exit 1
           fi
           echo "No validation errors. Warnings and hints above are informational."

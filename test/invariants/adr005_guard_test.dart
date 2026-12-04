@@ -92,18 +92,23 @@ import 'package:flutter_test/flutter_test.dart';
 const List<_Allowed> _allowList = <_Allowed>[
   // --- 1. the model declaring the field -----------------------------------
   _Allowed(
-    'lib/core/note.dart',
+    'packages/notemus_core/lib/core/note.dart',
     r'^this\.beam,$',
     1,
     'The constructor parameter that DECLARES the field. Note.beam is public '
         'API and stays writable: ADR-005 narrows its meaning to "input hint", '
         'it does not remove it, because BeamingMode.manual rests on it.',
   ),
-  _Allowed('lib/core/chord.dart', r'^this\.beam,$', 1, 'Ditto for Chord.'),
+  _Allowed(
+    'packages/notemus_core/lib/core/chord.dart',
+    r'^this\.beam,$',
+    1,
+    'Ditto for Chord.',
+  ),
 
   // --- 2. parsers and exporters -------------------------------------------
   _Allowed(
-    'lib/src/parsers/json_exporter.dart',
+    'packages/notemus_core/lib/src/parsers/json_exporter.dart',
     r'note\.beam',
     2,
     'Serialises the AUTHORS hint. This is the read whose fidelity ADR-005 '
@@ -112,14 +117,14 @@ const List<_Allowed> _allowList = <_Allowed>[
         'chars / 16 tags after a layout() call.',
   ),
   _Allowed(
-    'lib/src/parsers/musicxml_parser.dart',
+    'packages/notemus_core/lib/src/parsers/musicxml_parser.dart',
     r'note\.beam',
     2,
     'Emits <beam> elements from the authors hint, same contract as the JSON '
         'exporter.',
   ),
   _Allowed(
-    'lib/src/parsers/parser_support.dart',
+    'packages/notemus_core/lib/src/parsers/parser_support.dart',
     r'beam: last\.beam,',
     2,
     'Carries the hint across a note being split/merged during import. A parser '
@@ -170,7 +175,7 @@ const List<_Allowed> _allowList = <_Allowed>[
         'it for the stale read it replaced.',
   ),
   _Allowed(
-    'lib/core/tuplet_bracket.dart',
+    'packages/notemus_core/lib/core/tuplet_bracket.dart',
     r'_authorBeamHint\(Note note\) => note\.beam;',
     1,
     'TupletBracket.shouldShow now TAKES the layout decision as a parameter; '
@@ -241,6 +246,9 @@ const List<_Allowed> _allowList = <_Allowed>[
 const List<String> _writeForbiddenDirs = <String>[
   'lib/src/layout/',
   'lib/src/rendering/',
+  // The same trees in the pure-Dart core, where part of them now lives.
+  'packages/notemus_core/lib/src/layout/',
+  'packages/notemus_core/lib/src/rendering/',
 ];
 
 void main() {
@@ -456,10 +464,17 @@ class _SourceFile {
   const _SourceFile(this.path, this.source);
 }
 
+/// Every library of the package AND of the pure-Dart core it re-exports: the
+/// model and the parsers moved to packages/notemus_core, and the guard has to
+/// follow them there.
 List<_SourceFile> _libDartFiles() => [
-  for (final entity in Directory('lib').listSync(recursive: true))
-    if (entity is File && entity.path.endsWith('.dart'))
-      _SourceFile(entity.path.replaceAll(r'\', '/'), entity.readAsStringSync()),
+  for (final root in const ['lib', 'packages/notemus_core/lib'])
+    for (final entity in Directory(root).listSync(recursive: true))
+      if (entity is File && entity.path.endsWith('.dart'))
+        _SourceFile(
+          entity.path.replaceAll(r'\', '/'),
+          entity.readAsStringSync(),
+        ),
 ];
 
 /// One mention of the model's beam field in real code.
