@@ -5,11 +5,11 @@
 library;
 
 import 'dart:math';
-import 'package:flutter/rendering.dart';
+import '../../geometry/geometry.dart';
 
 /// Point de colisão with peso de importância
 class CollisionPoint {
-  final Offset position;
+  final Offset2D position;
   final double weight; // 0.0 - 1.0 (importância)
 
   const CollisionPoint(this.position, {this.weight = 1.0});
@@ -27,12 +27,12 @@ class CollisionDetector {
   const CollisionDetector({this.minSafeDistance = 2.0});
 
   /// Checks if dois retângulos colidem
-  bool checkCollision(Rect box1, Rect box2) {
+  bool checkCollision(Rect2D box1, Rect2D box2) {
     return box1.overlaps(box2);
   }
 
   /// Checks colisão with margin de segurança
-  bool checkCollisionWithMargin(Rect box1, Rect box2, double margin) {
+  bool checkCollisionWithMargin(Rect2D box1, Rect2D box2, double margin) {
     final expanded1 = box1.inflate(margin);
     return expanded1.overlaps(box2);
   }
@@ -40,7 +40,7 @@ class CollisionDetector {
   /// Calculates a separação mínima required between dois retângulos
   ///
   /// Returns 0 if already are separate suficientemente
-  double calculateMinimumSeparation(Rect leftBox, Rect rightBox) {
+  double calculateMinimumSeparation(Rect2D leftBox, Rect2D rightBox) {
     // If not há sobreposition vertical, not need ser separate
     if (leftBox.bottom < rightBox.top || leftBox.top > rightBox.bottom) {
       return 0.0;
@@ -89,7 +89,7 @@ class CollisionDetector {
   /// Detecta all as colisões in a list of retângulos
   ///
   /// Returns list of pares de indexs that colidem
-  List<CollisionPair> detectAllCollisions(List<Rect> boxes) {
+  List<CollisionPair> detectAllCollisions(List<Rect2D> boxes) {
     final List<CollisionPair> collisions = [];
 
     for (int i = 0; i < boxes.length - 1; i++) {
@@ -106,7 +106,7 @@ class CollisionDetector {
   }
 
   /// Calculates a área de sobreposition between dois retângulos
-  double calculateOverlap(Rect box1, Rect box2) {
+  double calculateOverlap(Rect2D box1, Rect2D box2) {
     final intersection = box1.intersect(box2);
     if (intersection.isEmpty) return 0.0;
     return intersection.width * intersection.height;
@@ -168,7 +168,7 @@ class CollisionPair {
 /// Bounds de a symbol with index
 class SymbolBounds {
   final int index;
-  final Rect bounds;
+  final Rect2D bounds;
 
   const SymbolBounds(this.index, this.bounds);
 }

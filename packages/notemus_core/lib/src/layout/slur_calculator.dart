@@ -1,7 +1,7 @@
 // lib/src/layout/slur_calculator.dart
 
 import 'dart:math' as math;
-import 'package:flutter/widgets.dart';
+import '../geometry/geometry.dart';
 import 'bounding_box.dart';
 import 'skyline_calculator.dart';
 import '../engraving/engraving_rules.dart';
@@ -38,8 +38,8 @@ class SlurCalculator {
   /// @param staffSpace Staff space size in pixels
   /// @return CubicBezierCurve with 4 points de control
   CubicBezierCurve calculateSlur({
-    required Offset startPoint,
-    required Offset endPoint,
+    required Offset2D startPoint,
+    required Offset2D endPoint,
     required bool placement,
     List<BoundingBox>? notesBoundingBoxes,
     double staffSpace = 10.0,
@@ -47,12 +47,12 @@ class SlurCalculator {
     // 1. Ajustar points de start/end with offset vertical
     final yOffsetPixels = rules.slurNoteHeadYOffset * staffSpace;
     final adjustedStart = placement
-        ? Offset(startPoint.dx, startPoint.dy - yOffsetPixels)
-        : Offset(startPoint.dx, startPoint.dy + yOffsetPixels);
+        ? Offset2D(startPoint.dx, startPoint.dy - yOffsetPixels)
+        : Offset2D(startPoint.dx, startPoint.dy + yOffsetPixels);
 
     final adjustedEnd = placement
-        ? Offset(endPoint.dx, endPoint.dy - yOffsetPixels)
-        : Offset(endPoint.dx, endPoint.dy + yOffsetPixels);
+        ? Offset2D(endPoint.dx, endPoint.dy - yOffsetPixels)
+        : Offset2D(endPoint.dx, endPoint.dy + yOffsetPixels);
 
     // 2. Calculate length horizontal of the slur
     final horizontalLength = (adjustedEnd.dx - adjustedStart.dx).abs();
@@ -115,8 +115,8 @@ class SlurCalculator {
 
   /// Ajusta height of the slur for avoid colisões with notes
   double _adjustHeightForCollisions(
-    Offset startPoint,
-    Offset endPoint,
+    Offset2D startPoint,
+    Offset2D endPoint,
     double idealHeight,
     bool placement,
     double staffSpace,
@@ -164,9 +164,9 @@ class SlurCalculator {
   /// - P1: point de control initial (tangent with angle limitado)
   /// - P2: point de control final (tangent with angle limitado)
   /// - P3: point final
-  List<Offset> _calculateBezierControlPoints(
-    Offset start,
-    Offset end,
+  List<Offset2D> _calculateBezierControlPoints(
+    Offset2D start,
+    Offset2D end,
     double height,
     double slopeAngle, // kept for API compatibility; shape derives from height
     bool placement,
@@ -180,8 +180,8 @@ class SlurCalculator {
       final h = placement ? -height : height;
       return [
         start,
-        Offset(start.dx, start.dy + h),
-        Offset(end.dx, end.dy + h),
+        Offset2D(start.dx, start.dy + h),
+        Offset2D(end.dx, end.dy + h),
         end,
       ];
     }
@@ -201,11 +201,11 @@ class SlurCalculator {
     // actually reaches `height` at its midpoint. Control points sit at 1/4 and
     // 3/4 along the chord.
     final ctrlOffset = height * (4.0 / 3.0);
-    final c1 = Offset(start.dx + dx * 0.25, start.dy + dy * 0.25);
-    final c2 = Offset(start.dx + dx * 0.75, start.dy + dy * 0.75);
+    final c1 = Offset2D(start.dx + dx * 0.25, start.dy + dy * 0.25);
+    final c2 = Offset2D(start.dx + dx * 0.75, start.dy + dy * 0.75);
 
-    final p1 = Offset(c1.dx + perpX * ctrlOffset, c1.dy + perpY * ctrlOffset);
-    final p2 = Offset(c2.dx + perpX * ctrlOffset, c2.dy + perpY * ctrlOffset);
+    final p1 = Offset2D(c1.dx + perpX * ctrlOffset, c1.dy + perpY * ctrlOffset);
+    final p2 = Offset2D(c2.dx + perpX * ctrlOffset, c2.dy + perpY * ctrlOffset);
 
     return [start, p1, p2, end];
   }
@@ -223,8 +223,8 @@ class SlurCalculator {
   /// @param staffSpace Staff space size in pixels
   /// @return CubicBezierCurve
   CubicBezierCurve calculateTie({
-    required Offset startPoint,
-    required Offset endPoint,
+    required Offset2D startPoint,
+    required Offset2D endPoint,
     required bool placement,
     double staffSpace = 10.0,
   }) {
@@ -260,9 +260,9 @@ class SlurCalculator {
   }
 
   /// Calculates points de control Bézier for ties (more simétrico that slurs)
-  List<Offset> _calculateTieBezierControlPoints(
-    Offset start,
-    Offset end,
+  List<Offset2D> _calculateTieBezierControlPoints(
+    Offset2D start,
+    Offset2D end,
     double height,
     bool placement,
   ) {
@@ -279,7 +279,7 @@ class SlurCalculator {
     final p0 = start;
 
     // P1: point de control initial
-    final p1 = Offset(
+    final p1 = Offset2D(
       start.dx + controlLength,
       placement
           ? start.dy - controlLength * math.tan(tangentAngle)
@@ -287,7 +287,7 @@ class SlurCalculator {
     );
 
     // P2: point de control final (simétrico a P1)
-    final p2 = Offset(
+    final p2 = Offset2D(
       end.dx - controlLength,
       placement
           ? end.dy - controlLength * math.tan(tangentAngle)
@@ -310,8 +310,11 @@ class SlurCalculator {
   /// @param curve Curva Bézier
   /// @param numPoints Number de points a Generatesr (default: 20)
   /// @return List of offsets to the longo of the curva
-  List<Offset> sampleBezierCurve(CubicBezierCurve curve, {int numPoints = 20}) {
-    final points = <Offset>[];
+  List<Offset2D> sampleBezierCurve(
+    CubicBezierCurve curve, {
+    int numPoints = 20,
+  }) {
+    final points = <Offset2D>[];
 
     for (int i = 0; i <= numPoints; i++) {
       final t = i / numPoints;
@@ -354,10 +357,10 @@ class SlurCalculator {
 /// Fórmula: B(t) = (1-t)³·P0 + 3(1-t)²t·P1 + 3(1-t)t²·P2 + t³·P3
 /// where t ∈ [0, 1]
 class CubicBezierCurve {
-  final Offset p0; // Ponto inicial
-  final Offset p1; // Primeiro ponto de controle
-  final Offset p2; // Segundo ponto de controle
-  final Offset p3; // Ponto final
+  final Offset2D p0; // Ponto inicial
+  final Offset2D p1; // Primeiro ponto de controle
+  final Offset2D p2; // Segundo ponto de controle
+  final Offset2D p3; // Ponto final
 
   CubicBezierCurve({
     required this.p0,
@@ -367,7 +370,7 @@ class CubicBezierCurve {
   });
 
   /// Calculates a point na curva in t ∈ [0, 1]
-  Offset pointAt(double t) {
+  Offset2D pointAt(double t) {
     final u = 1.0 - t;
     final tt = t * t;
     final uu = u * u;
@@ -381,11 +384,11 @@ class CubicBezierCurve {
     final y =
         uuu * p0.dy + 3 * uu * t * p1.dy + 3 * u * tt * p2.dy + ttt * p3.dy;
 
-    return Offset(x, y);
+    return Offset2D(x, y);
   }
 
   /// Calculates a derivada (tangent) of the curva in t ∈ [0, 1]
-  Offset derivativeAt(double t) {
+  Offset2D derivativeAt(double t) {
     final u = 1.0 - t;
     final uu = u * u;
     final tt = t * t;
@@ -401,7 +404,7 @@ class CubicBezierCurve {
         6 * u * t * (p2.dy - p1.dy) +
         3 * tt * (p3.dy - p2.dy);
 
-    return Offset(dx, dy);
+    return Offset2D(dx, dy);
   }
 
   /// Calculates o angle of the tangent in t ∈ [0, 1] (in radianos)
@@ -415,7 +418,7 @@ class CubicBezierCurve {
   /// Uses method de Simpson for integração numérica
   double approximateLength({int segments = 20}) {
     double length = 0.0;
-    Offset previousPoint = p0;
+    Offset2D previousPoint = p0;
 
     for (int i = 1; i <= segments; i++) {
       final t = i / segments;
@@ -427,14 +430,6 @@ class CubicBezierCurve {
     }
 
     return length;
-  }
-
-  /// Converts for Path of the Flutter (for Rendering)
-  Path toPath() {
-    final path = Path();
-    path.moveTo(p0.dx, p0.dy);
-    path.cubicTo(p1.dx, p1.dy, p2.dx, p2.dy, p3.dx, p3.dy);
-    return path;
   }
 
   /// Calculates bounding box of the curva

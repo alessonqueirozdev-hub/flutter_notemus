@@ -16,7 +16,7 @@
 ///   a test over them as evidence about rendered output.
 library;
 
-import 'package:flutter_notemus/core/core.dart';
+import 'package:notemus_core/core/core.dart';
 
 import 'collision_detector.dart';
 

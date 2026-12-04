@@ -15,11 +15,11 @@
 library;
 
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_notemus/core/core.dart';
 import 'package:flutter_notemus/src/layout/spacing/spacing.dart';
+import 'package:flutter_notemus/src/geometry/flutter_geometry.dart';
 
 /// One staff space, in pixels, used throughout these tests.
 const double kStaffSpace = 12.0;
@@ -687,8 +687,8 @@ void main() {
     test('detects collision between overlapping rectangles', () {
       expect(
         detector.checkCollision(
-          const Rect.fromLTWH(0, 0, 10, 10),
-          const Rect.fromLTWH(5, 0, 10, 10),
+          const Rect2D.fromLTWH(0, 0, 10, 10),
+          const Rect2D.fromLTWH(5, 0, 10, 10),
         ),
         isTrue,
       );
@@ -697,8 +697,8 @@ void main() {
     test('does not detect collision between separated rectangles', () {
       expect(
         detector.checkCollision(
-          const Rect.fromLTWH(0, 0, 10, 10),
-          const Rect.fromLTWH(20, 0, 10, 10),
+          const Rect2D.fromLTWH(0, 0, 10, 10),
+          const Rect2D.fromLTWH(20, 0, 10, 10),
         ),
         isFalse,
       );
@@ -706,8 +706,8 @@ void main() {
 
     test('calculates the minimum required separation', () {
       final separation = detector.calculateMinimumSeparation(
-        const Rect.fromLTWH(0, 0, 10, 10),
-        const Rect.fromLTWH(11, 0, 10, 10),
+        const Rect2D.fromLTWH(0, 0, 10, 10),
+        const Rect2D.fromLTWH(11, 0, 10, 10),
       );
 
       // Current gap is 1, min safe distance is 2 -> 1 more is required.

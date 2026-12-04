@@ -1,7 +1,6 @@
 // lib/src/layout/measure_validator.dart
 // System de validação rigorosa de measures based on teoria musical
 
-import 'package:flutter/foundation.dart';
 import '../../core/core.dart';
 import 'tuplet_validator.dart';
 
@@ -708,10 +707,17 @@ class MeasureValidator {
   }
 
   /// Imprime relatório completo de validação
-  static void printValidationReport(List<MeasureValidationResult> results) {
-    debugPrint('\n╔═══════════════════════════════════════════════════════╗');
-    debugPrint('║     RELATÓRIO DE VALIDAÇÃO DE COMPASSOS              ║');
-    debugPrint('╚═══════════════════════════════════════════════════════╝\n');
+  ///
+  /// Each line of the report goes to [log], which defaults to [print]. This
+  /// package has no Flutter, so it cannot default to `debugPrint`; a Flutter
+  /// app that wants the throttled console passes `log: debugPrint`.
+  static void printValidationReport(
+    List<MeasureValidationResult> results, {
+    void Function(String line) log = print,
+  }) {
+    log('\n╔═══════════════════════════════════════════════════════╗');
+    log('║     RELATÓRIO DE VALIDAÇÃO DE COMPASSOS              ║');
+    log('╚═══════════════════════════════════════════════════════╝\n');
 
     int validCount = 0;
     int invalidCount = 0;
@@ -723,22 +729,18 @@ class MeasureValidator {
         validCount++;
       } else {
         invalidCount++;
-        debugPrint('📊 COMPASSO ${i + 1}:');
-        debugPrint(result.getSummary());
+        log('📊 COMPASSO ${i + 1}:');
+        log(result.getSummary());
       }
     }
 
-    debugPrint('\n╔═══════════════════════════════════════════════════════╗');
-    debugPrint('║ RESUMO FINAL                                          ║');
-    debugPrint('╠═══════════════════════════════════════════════════════╣');
-    debugPrint(
-      '║ Total de compassos: ${results.length.toString().padLeft(31)} ║',
-    );
-    debugPrint('║ Compassos válidos: ${validCount.toString().padLeft(32)} ║');
-    debugPrint(
-      '║ Compassos inválidos: ${invalidCount.toString().padLeft(30)} ║',
-    );
-    debugPrint('╚═══════════════════════════════════════════════════════╝\n');
+    log('\n╔═══════════════════════════════════════════════════════╗');
+    log('║ RESUMO FINAL                                          ║');
+    log('╠═══════════════════════════════════════════════════════╣');
+    log('║ Total de compassos: ${results.length.toString().padLeft(31)} ║');
+    log('║ Compassos válidos: ${validCount.toString().padLeft(32)} ║');
+    log('║ Compassos inválidos: ${invalidCount.toString().padLeft(30)} ║');
+    log('╚═══════════════════════════════════════════════════════╝\n');
   }
 }
 

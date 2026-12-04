@@ -26,6 +26,22 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   library, and nothing in the package called the factories.
 - `archive` and `xml` are now dependencies of `notemus_core` rather than of
   `flutter_notemus`.
+- **Spacing, slur geometry and measure validation moved to `notemus_core`
+  too.** The core has its own 2D value types, `Offset2D`, `Size2D` and
+  `Rect2D`, which copy Flutter's formulas so every result is the same double
+  (a parity test compares them with `Offset`, `Size` and `Rect` on 4 500 cases,
+  with no tolerance). `package:flutter_notemus/src/geometry/flutter_geometry.dart`
+  converts at the boundary (`toOffset()`, `toOffset2D()`, `toRect()`,
+  `toRect2D()`, ...). The spacing engine and its collision detector, the slur
+  calculator and `MeasureValidator` now run without Flutter. Their old
+  `src/` paths still resolve; what changed for code that imported them is the
+  geometry type: `CollisionDetector` (in `layout/spacing/`) takes `Rect2D`,
+  and `SlurCalculator`/`CubicBezierCurve` take and return `Offset2D`, with
+  `toPath()` kept as an extension. None of these is exported from a public
+  library, and the public API is unchanged.
+- `MeasureValidator.printValidationReport` takes an optional `log` callback,
+  defaulting to `print` (it used `debugPrint`, which a pure-Dart package
+  cannot reach). Pass `log: debugPrint` for the previous behaviour.
 
 ## [3.0.0] - 2026-11-28
 

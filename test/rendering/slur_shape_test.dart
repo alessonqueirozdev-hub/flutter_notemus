@@ -13,14 +13,14 @@ void main() {
   final calc = SlurCalculator();
 
   /// Samples the curve densely and returns the points.
-  List<Offset> sample(CubicBezierCurve c, {int n = 60}) => [
+  List<Offset2D> sample(CubicBezierCurve c, {int n = 60}) => [
     for (var i = 0; i <= n; i++) c.pointAt(i / n),
   ];
 
   void assertContinuousArc(
     CubicBezierCurve curve,
-    Offset start,
-    Offset end, {
+    Offset2D start,
+    Offset2D end, {
     required bool placement,
   }) {
     final pts = sample(curve);
@@ -52,8 +52,8 @@ void main() {
   }
 
   test('ascending slur above is one continuous upward arc (V1)', () {
-    const start = Offset(100, 200); // lower-left
-    const end = Offset(220, 150); // higher-right (smaller y)
+    const start = Offset2D(100, 200); // lower-left
+    const end = Offset2D(220, 150); // higher-right (smaller y)
     final curve = calc.calculateSlur(
       startPoint: start,
       endPoint: end,
@@ -64,8 +64,8 @@ void main() {
   });
 
   test('descending slur above is one continuous upward arc (V1)', () {
-    const start = Offset(100, 150);
-    const end = Offset(240, 210);
+    const start = Offset2D(100, 150);
+    const end = Offset2D(240, 210);
     final curve = calc.calculateSlur(
       startPoint: start,
       endPoint: end,
@@ -76,8 +76,8 @@ void main() {
   });
 
   test('flat slur below is one continuous downward arc (V1)', () {
-    const start = Offset(100, 180);
-    const end = Offset(260, 182);
+    const start = Offset2D(100, 180);
+    const end = Offset2D(260, 182);
     final curve = calc.calculateSlur(
       startPoint: start,
       endPoint: end,

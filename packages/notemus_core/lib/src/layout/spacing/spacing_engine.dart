@@ -22,8 +22,8 @@ library;
 
 import 'dart:math';
 
-import 'package:flutter/rendering.dart' show Rect;
-import 'package:flutter_notemus/core/core.dart'
+import '../../geometry/geometry.dart' show Rect2D;
+import 'package:notemus_core/core/core.dart'
     show Chord, Duration, DurationType, MusicalElement, Note, Rest;
 
 import 'collision_detector.dart';
@@ -246,7 +246,7 @@ class IntelligentSpacingEngine {
     double baseSpacing = defaultBaseSpacing,
   }) {
     final List<ElementSpacing> placed = <ElementSpacing>[];
-    final List<Rect> boxes = <Rect>[];
+    final List<Rect2D> boxes = <Rect2D>[];
 
     double cursor = 0.0;
     double shortest = double.infinity;
@@ -293,7 +293,7 @@ class IntelligentSpacingEngine {
           width: width,
         ),
       );
-      boxes.add(Rect.fromLTWH(cursor, 0.0, width, staffHeight));
+      boxes.add(Rect2D.fromLTWH(cursor, 0.0, width, staffHeight));
 
       previous = element;
       previousDuration = duration;
