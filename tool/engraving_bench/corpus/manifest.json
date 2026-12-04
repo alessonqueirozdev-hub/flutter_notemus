@@ -1,0 +1,5154 @@
+{
+ "sources": {
+  "lieder": {
+   "title": "OpenScore Lieder Corpus (MusicXML conversion in When in Rome)",
+   "repo": "MarkGotham/When-in-Rome",
+   "commit": "1c61fe41b8c2910296d7d2bcbf6476c7c1f2fe35",
+   "prefix": "Corpus/OpenScore-LiederCorpus/",
+   "license": "CC0-1.0",
+   "license_note": "The scores are the OpenScore Lieder Corpus, released under CC0 (https://github.com/OpenScore/Lieder/blob/main/LICENSE.txt). When in Rome converted them from MuseScore to compressed MusicXML; its own CC BY-SA 4.0 covers its analyses and code, not the scores, and a format conversion adds no authorship. The files are downloaded at run time and never committed.",
+   "license_url": "https://github.com/OpenScore/Lieder/blob/main/LICENSE.txt"
+  },
+  "lilypond": {
+   "title": "Unofficial MusicXML test suite (LilyPond)",
+   "repo": "lilypond/lilypond",
+   "commit": "7fcf8038a1d338a5508bbf2f3ed8e7cabcd50b70",
+   "prefix": "input/regression/musicxml/",
+   "license": "MIT",
+   "license_note": "Reinhold Kainhofer's unofficial MusicXML test suite, distributed with LilyPond under the MIT license (see input/regression/musicxml/00-Introduction.itexi, 'License of the test suite'). Downloaded at run time and never committed.",
+   "license_url": "https://github.com/lilypond/lilypond/blob/7fcf8038a1d338a5508bbf2f3ed8e7cabcd50b70/input/regression/musicxml/00-Introduction.itexi"
+  }
+ },
+ "files": [
+  {
+   "id": "lieder-33ba41c375",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Bonis,_Mel/_/Allons_prier!/score.mxl",
+   "name": "Bonis,_Mel/_/Allons_prier!",
+   "fast": true,
+   "sha256": "47a3d679b6dc2099590edf1a4ef480ae75eb754c93281f852a25d3192792cb71",
+   "bytes": 16862
+  },
+  {
+   "id": "lieder-79003ebd55",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/6_Songs,_Op.3/1_Liebestreu/score.mxl",
+   "name": "Brahms,_Johannes/6_Songs,_Op.3/1_Liebestreu",
+   "fast": false,
+   "sha256": "84e971d1eb2dfbc349d263df066e4a0b8279309a6d30a0e498251060ef935885",
+   "bytes": 25647
+  },
+  {
+   "id": "lieder-c12673e7b9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/6_Songs,_Op.3/2_Liebe_und_Frühling_I/score.mxl",
+   "name": "Brahms,_Johannes/6_Songs,_Op.3/2_Liebe_und_Frühling_I",
+   "fast": false,
+   "sha256": "401ad31aef9d8b013fdfccc003c18ff7a39ebcd4e5c079ce308488afd8c6aa57",
+   "bytes": 12538
+  },
+  {
+   "id": "lieder-8f3eaae1fb",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/6_Songs,_Op.3/3_Liebe_und_Frühling_II/score.mxl",
+   "name": "Brahms,_Johannes/6_Songs,_Op.3/3_Liebe_und_Frühling_II",
+   "fast": false,
+   "sha256": "9cc173cdb042bfbc9beecb06f5ff212fcc8bff7fed4aa3686b5df2dc7c8a7dd9",
+   "bytes": 20033
+  },
+  {
+   "id": "lieder-51ef7a2c2b",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/6_Songs,_Op.3/4_Lied_aus_dem_Gedicht_„Ivan“/score.mxl",
+   "name": "Brahms,_Johannes/6_Songs,_Op.3/4_Lied_aus_dem_Gedicht_„Ivan“",
+   "fast": false,
+   "sha256": "32a8d272311378404e973e9db6fa44e97f149e7f006923c50ee9af94cea9f9d7",
+   "bytes": 27500
+  },
+  {
+   "id": "lieder-e2ce8735d8",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/6_Songs,_Op.3/5_In_der_Fremde/score.mxl",
+   "name": "Brahms,_Johannes/6_Songs,_Op.3/5_In_der_Fremde",
+   "fast": false,
+   "sha256": "af66566354f5b62d9ea719762c113be4413e7c7db1f13f6042af9b1248f95c32",
+   "bytes": 13443
+  },
+  {
+   "id": "lieder-4c9e84fe74",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/6_Songs,_Op.3/6_Lied/score.mxl",
+   "name": "Brahms,_Johannes/6_Songs,_Op.3/6_Lied",
+   "fast": false,
+   "sha256": "17ca26185943fac08b620007ba9fc7368d1935cf78b7eeb59c4ff1a2d1cde15a",
+   "bytes": 20440
+  },
+  {
+   "id": "lieder-009de1b7e9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/7_Lieder,_Op.48/1_Der_Gang_zum_Liebchen/score.mxl",
+   "name": "Brahms,_Johannes/7_Lieder,_Op.48/1_Der_Gang_zum_Liebchen",
+   "fast": false,
+   "sha256": "9607686a52eee9ad19bb14f43040e54333e1bb9b23b3bd5b79e97891082ffccc",
+   "bytes": 13631
+  },
+  {
+   "id": "lieder-b547db36b3",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/7_Lieder,_Op.48/2_Der_Überläufer/score.mxl",
+   "name": "Brahms,_Johannes/7_Lieder,_Op.48/2_Der_Überläufer",
+   "fast": false,
+   "sha256": "34a37fbbd33241d16688e57cce6fd032a925f26283715439555d80248d4f7a7c",
+   "bytes": 9068
+  },
+  {
+   "id": "lieder-c020bd2f85",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/7_Lieder,_Op.48/3_Liebesklage_des_Mädchens/score.mxl",
+   "name": "Brahms,_Johannes/7_Lieder,_Op.48/3_Liebesklage_des_Mädchens",
+   "fast": false,
+   "sha256": "f30e0e3ef0425168da1f2cb230d76ba1bc9b7c689e0cbd07ef2fe45f623ade98",
+   "bytes": 13132
+  },
+  {
+   "id": "lieder-a4f7a504bb",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/7_Lieder,_Op.48/4_Gold_überwiegt_die_Liebe/score.mxl",
+   "name": "Brahms,_Johannes/7_Lieder,_Op.48/4_Gold_überwiegt_die_Liebe",
+   "fast": false,
+   "sha256": "c79817a7b783415b3a7ab6c883478cf36482aa6a3e04761c829c23dc37e0b999",
+   "bytes": 10336
+  },
+  {
+   "id": "lieder-af97016c2b",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/7_Lieder,_Op.48/5_Trost_in_Tränen/score.mxl",
+   "name": "Brahms,_Johannes/7_Lieder,_Op.48/5_Trost_in_Tränen",
+   "fast": false,
+   "sha256": "fae3a647ff4c78bc6483c3e38ed1ecc15dbfa6e9fa4e806704d0ca2210a27ff1",
+   "bytes": 16055
+  },
+  {
+   "id": "lieder-1922c99999",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/7_Lieder,_Op.48/6_Vergangen_ist_mir_Glück_und_Heil/score.mxl",
+   "name": "Brahms,_Johannes/7_Lieder,_Op.48/6_Vergangen_ist_mir_Glück_und_Heil",
+   "fast": false,
+   "sha256": "714f55a36723a769302904e495858a783d8e3e261c3d1b91429648b43f664fc1",
+   "bytes": 13480
+  },
+  {
+   "id": "lieder-dfac0de000",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/7_Lieder,_Op.48/7_Herbstgefühl/score.mxl",
+   "name": "Brahms,_Johannes/7_Lieder,_Op.48/7_Herbstgefühl",
+   "fast": false,
+   "sha256": "3e2526291a9f7241579d42779aabcf4981ff509a19971c40fb331bd16f3e75fd",
+   "bytes": 16865
+  },
+  {
+   "id": "lieder-6192a8501c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/Marienlieder,_Op.22/1_Der_englische_Gruss/score.mxl",
+   "name": "Brahms,_Johannes/Marienlieder,_Op.22/1_Der_englische_Gruss",
+   "fast": false,
+   "sha256": "bc98f0fe009d105bb8572ae2b537947f40fe0fffa36cb0601eeb5100134d9b59",
+   "bytes": 17244
+  },
+  {
+   "id": "lieder-701deab40d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/Marienlieder,_Op.22/2_Marias_Kirchgang/score.mxl",
+   "name": "Brahms,_Johannes/Marienlieder,_Op.22/2_Marias_Kirchgang",
+   "fast": false,
+   "sha256": "b1a943ce19551f8b9451a164349f9a973cfaaae51b4f8f7911455ee2baca377d",
+   "bytes": 13547
+  },
+  {
+   "id": "lieder-defccc376d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/Marienlieder,_Op.22/3_Marias_Wallfahrt/score.mxl",
+   "name": "Brahms,_Johannes/Marienlieder,_Op.22/3_Marias_Wallfahrt",
+   "fast": false,
+   "sha256": "02e193e96dbfc812b2035731c3db5dfd55919965a29a63e68310fa6b6590ddde",
+   "bytes": 11709
+  },
+  {
+   "id": "lieder-cf68b0b2d5",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/Marienlieder,_Op.22/4_Der_Jäger/score.mxl",
+   "name": "Brahms,_Johannes/Marienlieder,_Op.22/4_Der_Jäger",
+   "fast": false,
+   "sha256": "31ad7fc3951f53470fdd7037bbf265c8c3c8c2d8ef44af77c8e35bcc2e40a62f",
+   "bytes": 15760
+  },
+  {
+   "id": "lieder-2d06e07346",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/Marienlieder,_Op.22/5_Ruf_zur_Maria/score.mxl",
+   "name": "Brahms,_Johannes/Marienlieder,_Op.22/5_Ruf_zur_Maria",
+   "fast": false,
+   "sha256": "47f9224de01eb48d23bfa27f0bb9c9f965699a08bd8706ae761255d6e4b174a4",
+   "bytes": 12121
+  },
+  {
+   "id": "lieder-930480a99c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/Marienlieder,_Op.22/6_Magdalena/score.mxl",
+   "name": "Brahms,_Johannes/Marienlieder,_Op.22/6_Magdalena",
+   "fast": false,
+   "sha256": "1c4e2098346df229d62e1b5112230acd7e2ec6504ce1d2d32f5d989deb4d6cab",
+   "bytes": 6556
+  },
+  {
+   "id": "lieder-5c0d8e67a1",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Brahms,_Johannes/Marienlieder,_Op.22/7_Marias_Lob/score.mxl",
+   "name": "Brahms,_Johannes/Marienlieder,_Op.22/7_Marias_Lob",
+   "fast": true,
+   "sha256": "531ae8df930abf37124726cc928888590fa2092996cf16e6b737bc1779ce1119",
+   "bytes": 6897
+  },
+  {
+   "id": "lieder-afdc5af11d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Burleigh,_Harry_Thacker/5_Songs_of_Laurence_Hope/1_Worth_While/score.mxl",
+   "name": "Burleigh,_Harry_Thacker/5_Songs_of_Laurence_Hope/1_Worth_While",
+   "fast": false,
+   "sha256": "07531d56f3f8d68986e68b7f34e73e47dd7477956b7e614acd2e44f9bb0d7081",
+   "bytes": 17948
+  },
+  {
+   "id": "lieder-d48b6e96ec",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Burleigh,_Harry_Thacker/5_Songs_of_Laurence_Hope/2_The_Jungle_Flower/score.mxl",
+   "name": "Burleigh,_Harry_Thacker/5_Songs_of_Laurence_Hope/2_The_Jungle_Flower",
+   "fast": false,
+   "sha256": "527b9d9ba028eaef946414bab5f576f4df60f12f045d17e724502045c2ff03fb",
+   "bytes": 21335
+  },
+  {
+   "id": "lieder-34dfafd234",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Burleigh,_Harry_Thacker/5_Songs_of_Laurence_Hope/3_Kashmiri_Song/score.mxl",
+   "name": "Burleigh,_Harry_Thacker/5_Songs_of_Laurence_Hope/3_Kashmiri_Song",
+   "fast": false,
+   "sha256": "7cc6c4057c189df817aeefefaf192d728c33c486bcdfa13470b22ea5f4d4c274",
+   "bytes": 22903
+  },
+  {
+   "id": "lieder-70fdc10c20",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Burleigh,_Harry_Thacker/5_Songs_of_Laurence_Hope/4_Among_the_Fuchsias/score.mxl",
+   "name": "Burleigh,_Harry_Thacker/5_Songs_of_Laurence_Hope/4_Among_the_Fuchsias",
+   "fast": false,
+   "sha256": "90dbfe11fc9eac5d7ed49dc812723d9df541a3ea790afb111ca2020356cb72ed",
+   "bytes": 20341
+  },
+  {
+   "id": "lieder-40bc3a4cc5",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Burleigh,_Harry_Thacker/5_Songs_of_Laurence_Hope/5_Till_I_Wake/score.mxl",
+   "name": "Burleigh,_Harry_Thacker/5_Songs_of_Laurence_Hope/5_Till_I_Wake",
+   "fast": false,
+   "sha256": "7b9de0cc0717f96d46de5e01fdfa0a9837a4f02168b6c551c40399c05cbfb4c9",
+   "bytes": 22024
+  },
+  {
+   "id": "lieder-990123422a",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Burleigh,_Harry_Thacker/_/Ethiopia_Saluting_the_Colors/score.mxl",
+   "name": "Burleigh,_Harry_Thacker/_/Ethiopia_Saluting_the_Colors",
+   "fast": false,
+   "sha256": "0e755ca698391b8ad909575bf3774477cf6fa600716d0ff23d4d69b6c9d25bdc",
+   "bytes": 41785
+  },
+  {
+   "id": "lieder-904e0d69c0",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Burleigh,_Harry_Thacker/_/Go_down,_Moses/score.mxl",
+   "name": "Burleigh,_Harry_Thacker/_/Go_down,_Moses",
+   "fast": false,
+   "sha256": "bd000b7b44295538f35938621c0a748a72a4bc880d739caad2620c60c8fd7ac3",
+   "bytes": 16868
+  },
+  {
+   "id": "lieder-12d92d284a",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Burleigh,_Harry_Thacker/_/Nobody_Knows_de_Trouble_I’ve_Seen/score.mxl",
+   "name": "Burleigh,_Harry_Thacker/_/Nobody_Knows_de_Trouble_I’ve_Seen",
+   "fast": false,
+   "sha256": "7aca68724951ce41c46f4004a935a5e50af483c649dfcd3105e16caef714b834",
+   "bytes": 15456
+  },
+  {
+   "id": "lieder-6e82691054",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Alleluia/score.mxl",
+   "name": "Chaminade,_Cécile/_/Alleluia",
+   "fast": false,
+   "sha256": "241c523d11678287974f9e61a1994d495d446671c327ffb648292020591926fc",
+   "bytes": 17353
+  },
+  {
+   "id": "lieder-c0a46783da",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Amertume/score.mxl",
+   "name": "Chaminade,_Cécile/_/Amertume",
+   "fast": false,
+   "sha256": "52f22df50037045b8cabced8e879f6b5b30430852a7f32a6bbc789bdd8a0df5f",
+   "bytes": 17661
+  },
+  {
+   "id": "lieder-735631ed20",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Amoroso/score.mxl",
+   "name": "Chaminade,_Cécile/_/Amoroso",
+   "fast": false,
+   "sha256": "0334583d6e12074b4a78719e9a5b678e3952621b092482b295e293412c8095c3",
+   "bytes": 28142
+  },
+  {
+   "id": "lieder-c8673ae62e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Amour_d’automne/score.mxl",
+   "name": "Chaminade,_Cécile/_/Amour_d’automne",
+   "fast": false,
+   "sha256": "346611cca17170b7bb059016cd645629ec66bc8b0a269fd0b393c8bb07153571",
+   "bytes": 27787
+  },
+  {
+   "id": "lieder-f4d45e9689",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Au_pays_bleu/score.mxl",
+   "name": "Chaminade,_Cécile/_/Au_pays_bleu",
+   "fast": false,
+   "sha256": "7e0320925d8b4c3c5b9c7b00097447236f30469eceb18ff8806e83b2da32fd39",
+   "bytes": 24174
+  },
+  {
+   "id": "lieder-4fc383c3d0",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Aubade/score.mxl",
+   "name": "Chaminade,_Cécile/_/Aubade",
+   "fast": false,
+   "sha256": "a6c6fbd07bd253a2dbe832ae421479e1dfa00b65af7d6ca08825e6018da0fe53",
+   "bytes": 27427
+  },
+  {
+   "id": "lieder-fff5239d13",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Auprès_de_ma_mie/score.mxl",
+   "name": "Chaminade,_Cécile/_/Auprès_de_ma_mie",
+   "fast": false,
+   "sha256": "d5f092d662b21b8af841fc6f3cad4ef57130465492af9468b23122f427935ab4",
+   "bytes": 24021
+  },
+  {
+   "id": "lieder-ffb2df5852",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Avril_s’éveille/score.mxl",
+   "name": "Chaminade,_Cécile/_/Avril_s’éveille",
+   "fast": false,
+   "sha256": "b7404c5ee6250d97d67058bc093a7edda23ee9368182010024cfbd7557eab266",
+   "bytes": 22262
+  },
+  {
+   "id": "lieder-611b03e7f9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Ballade_à_la_lune/score.mxl",
+   "name": "Chaminade,_Cécile/_/Ballade_à_la_lune",
+   "fast": false,
+   "sha256": "a2d84136ca5d0f27401095c5e3017acf9e310199e79b26aa3c2984080d5fdef5",
+   "bytes": 28999
+  },
+  {
+   "id": "lieder-0024a378f7",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Berceuse/score.mxl",
+   "name": "Chaminade,_Cécile/_/Berceuse",
+   "fast": false,
+   "sha256": "04c8cd741e2f845187d8d25da5622c8dca6da4a3dfc8f74ae3a804fd588f4c24",
+   "bytes": 18241
+  },
+  {
+   "id": "lieder-624945b76a",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Bleus/score.mxl",
+   "name": "Chaminade,_Cécile/_/Bleus",
+   "fast": false,
+   "sha256": "b8a114be87acd2c264ee6ad0e24b33d4b5aaf3f6e999c14576c8efa8b29abea3",
+   "bytes": 14933
+  },
+  {
+   "id": "lieder-4e7ff4b42e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Bonne_humeur/score.mxl",
+   "name": "Chaminade,_Cécile/_/Bonne_humeur",
+   "fast": true,
+   "sha256": "091e7a6ac6808760edb7fa3ca337f8eafcfd5f8c8e7951a4b23689b74b5dcaaf",
+   "bytes": 18700
+  },
+  {
+   "id": "lieder-cd49d6886c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Chanson_Groënlandaise/score.mxl",
+   "name": "Chaminade,_Cécile/_/Chanson_Groënlandaise",
+   "fast": false,
+   "sha256": "18e46dffe3ac5cf36b60f62aeedccfdf4035b8e42f64eae75f388d028ea47f42",
+   "bytes": 30206
+  },
+  {
+   "id": "lieder-f523b96f5f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Chanson_de_neige/score.mxl",
+   "name": "Chaminade,_Cécile/_/Chanson_de_neige",
+   "fast": false,
+   "sha256": "ada66a53abec1b98587d6b585059672c43795a6d0dd7039db941fe2491a751dd",
+   "bytes": 20579
+  },
+  {
+   "id": "lieder-a2ac5d6a0d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Chanson_espagnole/score.mxl",
+   "name": "Chaminade,_Cécile/_/Chanson_espagnole",
+   "fast": false,
+   "sha256": "e3d540c96f4d60801aa51cfa3a1031ad40495b78e25c6b2b474ad2c8e926212f",
+   "bytes": 22796
+  },
+  {
+   "id": "lieder-ff83eb0689",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Colette/score.mxl",
+   "name": "Chaminade,_Cécile/_/Colette",
+   "fast": false,
+   "sha256": "620b557420dd389bc58152b71052716f2113be517d066c7675a6e4cb17cfdea5",
+   "bytes": 22353
+  },
+  {
+   "id": "lieder-a39a925482",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Fleur_jetée/score.mxl",
+   "name": "Chaminade,_Cécile/_/Fleur_jetée",
+   "fast": false,
+   "sha256": "f2dc188f54c224ef34762ebe0306038a79cf61d601398f258f4942c4b2ca7a88",
+   "bytes": 15373
+  },
+  {
+   "id": "lieder-03653594d4",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/L'été/score.mxl",
+   "name": "Chaminade,_Cécile/_/L'été",
+   "fast": false,
+   "sha256": "88a6d9bbf33128c4923aaacaa4190fe04c8bbca657fc2b61339d30131fb770f4",
+   "bytes": 58383
+  },
+  {
+   "id": "lieder-51efacf631",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/La_Fiancée_du_soldat/score.mxl",
+   "name": "Chaminade,_Cécile/_/La_Fiancée_du_soldat",
+   "fast": false,
+   "sha256": "0ae653a04ded49cc91f6fc0a8443d5e62ff62c2ed95f51dd69e20b7b9a58256b",
+   "bytes": 22195
+  },
+  {
+   "id": "lieder-0b4c4326d2",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Les_Rêves/score.mxl",
+   "name": "Chaminade,_Cécile/_/Les_Rêves",
+   "fast": false,
+   "sha256": "897cd20ba18e6eb441e907ed2c3979e703400a24cf0b96cfc2ec0499fb387ec9",
+   "bytes": 25751
+  },
+  {
+   "id": "lieder-9c0c6e20c3",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/L’Idéal/score.mxl",
+   "name": "Chaminade,_Cécile/_/L’Idéal",
+   "fast": false,
+   "sha256": "663047ad7e862396c42873d456b9330ab19055fc5ba96a720763b65cc3ff0887",
+   "bytes": 14719
+  },
+  {
+   "id": "lieder-3452f43458",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/L’absente/score.mxl",
+   "name": "Chaminade,_Cécile/_/L’absente",
+   "fast": false,
+   "sha256": "406c51d4af49aeb2e2cd4b9ec799f9fffa78145cead83b86e9fab17b4196d32d",
+   "bytes": 33249
+  },
+  {
+   "id": "lieder-3a54e91513",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/L’allée_d’émeraude_et_d’or/score.mxl",
+   "name": "Chaminade,_Cécile/_/L’allée_d’émeraude_et_d’or",
+   "fast": false,
+   "sha256": "b08ec625e6d083e959d8c00af4d445bdb96bd6f93053a47158c1bad6665264db",
+   "bytes": 17470
+  },
+  {
+   "id": "lieder-60541cd1db",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/L’amour_captif/score.mxl",
+   "name": "Chaminade,_Cécile/_/L’amour_captif",
+   "fast": false,
+   "sha256": "1ce328fefdb64e3d600e39cc337710b9d217f1c702d904a36f1f4d89a5d85eda",
+   "bytes": 24092
+  },
+  {
+   "id": "lieder-3208b5b306",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/L’été/score.mxl",
+   "name": "Chaminade,_Cécile/_/L’été",
+   "fast": false,
+   "sha256": "f79a49060181722f7d8a714fab64a34cb647a5eb92db60cea3eee8d83f4bb045",
+   "bytes": 59928
+  },
+  {
+   "id": "lieder-e972bfcd21",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Madrigal/score.mxl",
+   "name": "Chaminade,_Cécile/_/Madrigal",
+   "fast": false,
+   "sha256": "59a09f91a3e69d023447d7758b5ba3be1d6d399a92dea55cfca43dd9cf0e264c",
+   "bytes": 21509
+  },
+  {
+   "id": "lieder-bbdaeb16a7",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Plaintes_d’amour/score.mxl",
+   "name": "Chaminade,_Cécile/_/Plaintes_d’amour",
+   "fast": false,
+   "sha256": "9340977daa300088b40e229dd3b85148559a6a2e57d00794f1b69e999d65164a",
+   "bytes": 27453
+  },
+  {
+   "id": "lieder-6e9c98058d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Ritournelle/score.mxl",
+   "name": "Chaminade,_Cécile/_/Ritournelle",
+   "fast": false,
+   "sha256": "95bdd891477fdf282024a7bbe4c0409d558afe95d4271923df18cda3e7cecbff",
+   "bytes": 28939
+  },
+  {
+   "id": "lieder-75158eb592",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Rosemonde/score.mxl",
+   "name": "Chaminade,_Cécile/_/Rosemonde",
+   "fast": false,
+   "sha256": "f977b4f8b2e2b0126c1e8cb043699893b61ca3d52f071bac9afcdae0db0df426",
+   "bytes": 23249
+  },
+  {
+   "id": "lieder-3fe395981c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Rêve_d’un_soir/score.mxl",
+   "name": "Chaminade,_Cécile/_/Rêve_d’un_soir",
+   "fast": false,
+   "sha256": "6ee654e1424b6436acf5f93ca2a5f36c105f1cfbf85f61294b08f91c2153ed07",
+   "bytes": 19375
+  },
+  {
+   "id": "lieder-a79c6b04df",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Souhait/score.mxl",
+   "name": "Chaminade,_Cécile/_/Souhait",
+   "fast": false,
+   "sha256": "60a6022369f5d68274cd26c7e9c899e4914769e42d67273ac3648a3b36828d5c",
+   "bytes": 20958
+  },
+  {
+   "id": "lieder-f880a09d10",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chaminade,_Cécile/_/Sur_la_plage/score.mxl",
+   "name": "Chaminade,_Cécile/_/Sur_la_plage",
+   "fast": true,
+   "sha256": "52267c35e6cd2ce284b19e2deb65533b2b7143e3a91ff3d81975769ffb5c43c8",
+   "bytes": 19776
+  },
+  {
+   "id": "lieder-0fd86bd035",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chausson,_Ernest/7_Mélodies,_Op.2/1_Nanny/score.mxl",
+   "name": "Chausson,_Ernest/7_Mélodies,_Op.2/1_Nanny",
+   "fast": false,
+   "sha256": "b99cd630bee68bdd863cb6094cc4d05860ac9a6e0521c09be1977d954dfb30ca",
+   "bytes": 20369
+  },
+  {
+   "id": "lieder-2b277ba1db",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chausson,_Ernest/7_Mélodies,_Op.2/2_Le_Charme/score.mxl",
+   "name": "Chausson,_Ernest/7_Mélodies,_Op.2/2_Le_Charme",
+   "fast": false,
+   "sha256": "062cf8a8be2e4208e842ed4748a68cedea52cdcba15fc15ddb2718943cc70dbd",
+   "bytes": 12253
+  },
+  {
+   "id": "lieder-e16955175b",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chausson,_Ernest/7_Mélodies,_Op.2/3_Les_Papillons/score.mxl",
+   "name": "Chausson,_Ernest/7_Mélodies,_Op.2/3_Les_Papillons",
+   "fast": false,
+   "sha256": "4db915adadadef3749a9e30710755a5b644ef5fdeae20d40fc46c26b72ba96b6",
+   "bytes": 16504
+  },
+  {
+   "id": "lieder-224a972101",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chausson,_Ernest/7_Mélodies,_Op.2/4_La_dernière_feuille/score.mxl",
+   "name": "Chausson,_Ernest/7_Mélodies,_Op.2/4_La_dernière_feuille",
+   "fast": false,
+   "sha256": "c7883d30cb4371a06aba41281ac262bde8346b9fd2e4d5024c5f9343636a431e",
+   "bytes": 12097
+  },
+  {
+   "id": "lieder-a6f4f54e4d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chausson,_Ernest/7_Mélodies,_Op.2/5_Sérénade_italienne/score.mxl",
+   "name": "Chausson,_Ernest/7_Mélodies,_Op.2/5_Sérénade_italienne",
+   "fast": false,
+   "sha256": "a27d18cc35dde052fec6fdc9b394a89e8507b88d400459dffbfb967d8f8ea715",
+   "bytes": 21114
+  },
+  {
+   "id": "lieder-813514fbcc",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chausson,_Ernest/7_Mélodies,_Op.2/6_Hébé/score.mxl",
+   "name": "Chausson,_Ernest/7_Mélodies,_Op.2/6_Hébé",
+   "fast": false,
+   "sha256": "04f4965264632f5f5f15009f3baec7b4fc7b69d73563137d68a3ac151d45080b",
+   "bytes": 14614
+  },
+  {
+   "id": "lieder-731ce58cd1",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Chausson,_Ernest/7_Mélodies,_Op.2/7_Le_Colibri/score.mxl",
+   "name": "Chausson,_Ernest/7_Mélodies,_Op.2/7_Le_Colibri",
+   "fast": false,
+   "sha256": "50720573d3dd2a11b91f7c3e4e0602f172a856cc08aeaa50a1ba8ec596f8f3b4",
+   "bytes": 18324
+  },
+  {
+   "id": "lieder-b8fcfaadb3",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Coleridge-Taylor,_Samuel/6_Sorrow_Songs,_Op.57/1_Oh_what_comes_over_the_Sea/score.mxl",
+   "name": "Coleridge-Taylor,_Samuel/6_Sorrow_Songs,_Op.57/1_Oh_what_comes_over_the_Sea",
+   "fast": false,
+   "sha256": "2c79d255c07d021a6908c26b4aecec0426893337492fc76246d942fea6741b0b",
+   "bytes": 12337
+  },
+  {
+   "id": "lieder-249e91c26b",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Coleridge-Taylor,_Samuel/6_Sorrow_Songs,_Op.57/2_When_I_am_dead,_my_dearest/score.mxl",
+   "name": "Coleridge-Taylor,_Samuel/6_Sorrow_Songs,_Op.57/2_When_I_am_dead,_my_dearest",
+   "fast": false,
+   "sha256": "87cb8c0a67df2aa2a014d7ffd2b3fbfc79a77d54b7d8c9d66334f43f8724aaef",
+   "bytes": 17541
+  },
+  {
+   "id": "lieder-d76b254232",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Coleridge-Taylor,_Samuel/6_Sorrow_Songs,_Op.57/3_Oh,_Roses_for_the_flush_of_youth/score.mxl",
+   "name": "Coleridge-Taylor,_Samuel/6_Sorrow_Songs,_Op.57/3_Oh,_Roses_for_the_flush_of_youth",
+   "fast": false,
+   "sha256": "95c71eb9afb24a6da124ad0b8db7c56ec50880065f0fb11f93d50a84b82c5ec5",
+   "bytes": 18314
+  },
+  {
+   "id": "lieder-60411d9838",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Coleridge-Taylor,_Samuel/6_Sorrow_Songs,_Op.57/4_She_sat_and_sang_alway/score.mxl",
+   "name": "Coleridge-Taylor,_Samuel/6_Sorrow_Songs,_Op.57/4_She_sat_and_sang_alway",
+   "fast": false,
+   "sha256": "44f889a3a24f07bae057cbd7cdac7043fb1c66c435c87a3427ca53160f701012",
+   "bytes": 16705
+  },
+  {
+   "id": "lieder-0234186e96",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Coleridge-Taylor,_Samuel/6_Sorrow_Songs,_Op.57/5_Unmindful_of_the_Roses/score.mxl",
+   "name": "Coleridge-Taylor,_Samuel/6_Sorrow_Songs,_Op.57/5_Unmindful_of_the_Roses",
+   "fast": false,
+   "sha256": "328b60207fe859f78ffe03e7591e146ec6598d230b176e2696f2b96dc3125bb2",
+   "bytes": 14840
+  },
+  {
+   "id": "lieder-d3a16ed1cf",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Coleridge-Taylor,_Samuel/6_Sorrow_Songs,_Op.57/6_Too_late_for_love/score.mxl",
+   "name": "Coleridge-Taylor,_Samuel/6_Sorrow_Songs,_Op.57/6_Too_late_for_love",
+   "fast": false,
+   "sha256": "f5532633a34960125ee40be477029686454b414cce74069f66ca945541216a33",
+   "bytes": 33302
+  },
+  {
+   "id": "lieder-7dc2fd14c2",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Coleridge-Taylor,_Samuel/_/Oh,_the_Summer/score.mxl",
+   "name": "Coleridge-Taylor,_Samuel/_/Oh,_the_Summer",
+   "fast": false,
+   "sha256": "9783dca22e5e92698042ca516d0f9f63952a85e4d63a5af90607c46dbc8069d2",
+   "bytes": 30519
+  },
+  {
+   "id": "lieder-1946429df0",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Coleridge-Taylor,_Samuel/_/Viking_Song/score.mxl",
+   "name": "Coleridge-Taylor,_Samuel/_/Viking_Song",
+   "fast": false,
+   "sha256": "47f512c3ffdbd9416232d978705bff63060030e70ce623ccd437262f979f885e",
+   "bytes": 30741
+  },
+  {
+   "id": "lieder-59606dd31d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Fauré,_Gabriel/3_Songs,_Op.7/1_Après_un_rêve/score.mxl",
+   "name": "Fauré,_Gabriel/3_Songs,_Op.7/1_Après_un_rêve",
+   "fast": false,
+   "sha256": "97e889a2bfdc88115670c6aa4aaff8af839624317e2daf0499e7326528cf417d",
+   "bytes": 21402
+  },
+  {
+   "id": "lieder-56c2e16fdf",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Fauré,_Gabriel/3_Songs,_Op.7/3_Barcarolle/score.mxl",
+   "name": "Fauré,_Gabriel/3_Songs,_Op.7/3_Barcarolle",
+   "fast": false,
+   "sha256": "1684acc1bbd37b145ee50b5f05b839fccfde6965720866cfe3f2ab0aa0df854e",
+   "bytes": 16282
+  },
+  {
+   "id": "lieder-b42995ba20",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Franz,_Robert/6_Gesänge,_Op.14/1_Widmung/score.mxl",
+   "name": "Franz,_Robert/6_Gesänge,_Op.14/1_Widmung",
+   "fast": false,
+   "sha256": "2e69e45c8bb97fb8e04dc34a2e6aab89b55d52d676eccc1a94332877da369b23",
+   "bytes": 12026
+  },
+  {
+   "id": "lieder-f84459e654",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Franz,_Robert/6_Gesänge,_Op.14/2_Lenz/score.mxl",
+   "name": "Franz,_Robert/6_Gesänge,_Op.14/2_Lenz",
+   "fast": false,
+   "sha256": "b48746d4f4705b8a51674448624bae304095b6fd0488a3f236673f4b8b01d788",
+   "bytes": 7650
+  },
+  {
+   "id": "lieder-5ca5dafded",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Franz,_Robert/6_Gesänge,_Op.14/3_Waldfahrt/score.mxl",
+   "name": "Franz,_Robert/6_Gesänge,_Op.14/3_Waldfahrt",
+   "fast": true,
+   "sha256": "e6b9a2a73ee15bb409557e218c0d535aaea3c2c1464a4e824886d4af5b4b8052",
+   "bytes": 20613
+  },
+  {
+   "id": "lieder-27ad4410d5",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Franz,_Robert/6_Gesänge,_Op.14/4_Volkslied/score.mxl",
+   "name": "Franz,_Robert/6_Gesänge,_Op.14/4_Volkslied",
+   "fast": false,
+   "sha256": "20c93aadff4262652f4c55768ca970583d8721311322ae038f3d0ad75abe247f",
+   "bytes": 11013
+  },
+  {
+   "id": "lieder-6c6203969f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Franz,_Robert/6_Gesänge,_Op.14/5_Liebesfrühling/score.mxl",
+   "name": "Franz,_Robert/6_Gesänge,_Op.14/5_Liebesfrühling",
+   "fast": false,
+   "sha256": "4a9e5724da574861e2fa9e27111d37a7e398ed9535f728720ac852206548bdb1",
+   "bytes": 12680
+  },
+  {
+   "id": "lieder-847836b08a",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Franz,_Robert/6_Gesänge,_Op.14/6_Frage_nicht/score.mxl",
+   "name": "Franz,_Robert/6_Gesänge,_Op.14/6_Frage_nicht",
+   "fast": false,
+   "sha256": "a97671ac0ce0314401fd4904f1a52993f38e8bf4644e12dcaba04186557504ad",
+   "bytes": 16509
+  },
+  {
+   "id": "lieder-5c55045b95",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/3_Lieder/1_Sehnsucht/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/3_Lieder/1_Sehnsucht",
+   "fast": false,
+   "sha256": "007bb104dadbeb92fe868cd5492016794f252ff59ff64b1b72a4fc4f9946d63a",
+   "bytes": 8247
+  },
+  {
+   "id": "lieder-8cd63f256c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/3_Lieder/2_Verlust/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/3_Lieder/2_Verlust",
+   "fast": false,
+   "sha256": "f09e187817a1a90f7c5201d5de1eeaa993924190448b9eb7c4daa119b6620891",
+   "bytes": 14190
+  },
+  {
+   "id": "lieder-106cd87856",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/3_Lieder/3_Die_Nonne/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/3_Lieder/3_Die_Nonne",
+   "fast": false,
+   "sha256": "a4e836876f8b5a8a77f4c146f65d7ef819c9a818dac2dfacd1e46361cdae1531",
+   "bytes": 8594
+  },
+  {
+   "id": "lieder-3a74b8dd80",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/3_Songs/1_Das_Heimweh/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/3_Songs/1_Das_Heimweh",
+   "fast": false,
+   "sha256": "85abc03a0f12ea2f954a0deb0ea5fe870f7f7db439abf38c816b0fa4cf37e1e3",
+   "bytes": 13204
+  },
+  {
+   "id": "lieder-96164e90d6",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/3_Songs/2_Italien/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/3_Songs/2_Italien",
+   "fast": false,
+   "sha256": "4cea63c2252747b34782b34747a44479c6994d3bd837b84a4d9b32d9af15e91b",
+   "bytes": 18002
+  },
+  {
+   "id": "lieder-666df86fdb",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/3_Songs/3_Suleika_und_Hatem/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/3_Songs/3_Suleika_und_Hatem",
+   "fast": false,
+   "sha256": "58419126a11cbeafe72f5621be9330c897e33ad4dab953f2cd91ce822548f7b9",
+   "bytes": 18357
+  },
+  {
+   "id": "lieder-b856efb2bf",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/5_Lieder,_Op.10/1_Nach_Süden/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/5_Lieder,_Op.10/1_Nach_Süden",
+   "fast": false,
+   "sha256": "4ab204b2d38435180646fe1a5a4b0ead696c925bd4a6f9b19bce2ffb9799536e",
+   "bytes": 25975
+  },
+  {
+   "id": "lieder-13ec4d9268",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/5_Lieder,_Op.10/2_Vorwurf/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/5_Lieder,_Op.10/2_Vorwurf",
+   "fast": false,
+   "sha256": "2c6f32b85dec09b98508d74f34154e54cce9270f1d840416028ae47f679ae1db",
+   "bytes": 15650
+  },
+  {
+   "id": "lieder-fda33cf294",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/5_Lieder,_Op.10/3_Abendbild/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/5_Lieder,_Op.10/3_Abendbild",
+   "fast": false,
+   "sha256": "6a4d978619896cb7d1fd36ed9531c00f29408bba3148865076b51c4fb75192d2",
+   "bytes": 14584
+  },
+  {
+   "id": "lieder-45d619cece",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/5_Lieder,_Op.10/4_Im_Herbste/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/5_Lieder,_Op.10/4_Im_Herbste",
+   "fast": false,
+   "sha256": "ed4bab232f720f9b343a8a550cfa81b6c857e7f97dba777d393905fb59b33b01",
+   "bytes": 13512
+  },
+  {
+   "id": "lieder-c781e246fd",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/5_Lieder,_Op.10/5_Bergeslust/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/5_Lieder,_Op.10/5_Bergeslust",
+   "fast": false,
+   "sha256": "1f2ba6d957f740930a2a694cb43a68bb33563ce1d9a8d0e3304ea3073440f647",
+   "bytes": 18361
+  },
+  {
+   "id": "lieder-15a322ed27",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.1/1_Schwanenlied/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.1/1_Schwanenlied",
+   "fast": false,
+   "sha256": "e15d3d70c64ff9169037321e664c5b59f6b0ac81f7af84668a1a53fc0573bbfc",
+   "bytes": 19888
+  },
+  {
+   "id": "lieder-5868c26718",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.1/2_Wanderlied/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.1/2_Wanderlied",
+   "fast": false,
+   "sha256": "d33d2b7c06933fe27214d440e890cf62877d10a517e1bc4bec41da3e44ef80f6",
+   "bytes": 15554
+  },
+  {
+   "id": "lieder-566e32a428",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.1/3_Warum_sind_denn_die_Rosen_so_blass/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.1/3_Warum_sind_denn_die_Rosen_so_blass",
+   "fast": false,
+   "sha256": "cf529e2e60d540cab1efb4de02c2693da929e86a6be902d90347f58f022ff0fc",
+   "bytes": 16162
+  },
+  {
+   "id": "lieder-c7d1aea711",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.1/4_Mayenlied/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.1/4_Mayenlied",
+   "fast": false,
+   "sha256": "597f67d712da2e51fd3aa089b21643a4e7cb0630def5acbd4ae1af0bbf09b3ce",
+   "bytes": 22624
+  },
+  {
+   "id": "lieder-99ff433d72",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.1/5_Morgenständchen/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.1/5_Morgenständchen",
+   "fast": false,
+   "sha256": "0f42731c66ce144a7b0b2e6b4faca3f8d42f9d70ebf1fb561272906698a690b9",
+   "bytes": 25932
+  },
+  {
+   "id": "lieder-da12eed922",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.1/6_Gondellied/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.1/6_Gondellied",
+   "fast": true,
+   "sha256": "89c13c9e12a73931ce0648f1c3fb4e907c4676ef04892345eb93df8d0aed06f7",
+   "bytes": 16575
+  },
+  {
+   "id": "lieder-3661ad8747",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.7/1_Nachtwanderer/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.7/1_Nachtwanderer",
+   "fast": false,
+   "sha256": "b2dd695c4c9c87e0c3266c83ad029b6dad37db9f5dc7a49846b2c4fad05c3b07",
+   "bytes": 17690
+  },
+  {
+   "id": "lieder-d87afcb793",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.7/2_Erwin/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.7/2_Erwin",
+   "fast": false,
+   "sha256": "c48b9a9b4d90c4b7ef2a43c6e2087faff387390c4434311d1abcb5d7fac03929",
+   "bytes": 8928
+  },
+  {
+   "id": "lieder-20856b8655",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.7/3_Frühling/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.7/3_Frühling",
+   "fast": false,
+   "sha256": "8f65111993f68875ce9e801c6863559a117758c557756ceb1ca300327ac109b2",
+   "bytes": 25885
+  },
+  {
+   "id": "lieder-1c64ee8adc",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.7/4_Du_bist_die_Ruh/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.7/4_Du_bist_die_Ruh",
+   "fast": false,
+   "sha256": "d594b5f0c6d051297c219effeedb047b5a74e9e804cd594e2734bdc18c99da85",
+   "bytes": 12520
+  },
+  {
+   "id": "lieder-a7fdd42175",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.7/5_Bitte/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.7/5_Bitte",
+   "fast": false,
+   "sha256": "0e538adc6e94b34f7a34313e7d3c728a47224c47bf4ee9c21a35a62cc9a9e984",
+   "bytes": 7459
+  },
+  {
+   "id": "lieder-a42423a31f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.7/6_Dein_ist_mein_Herz/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.7/6_Dein_ist_mein_Herz",
+   "fast": false,
+   "sha256": "e2ff2829139d39e7aa20bc58da00300427821df454633396cd11c9779821e979",
+   "bytes": 21782
+  },
+  {
+   "id": "lieder-5399d57f38",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.9/1_Die_Ersehnte/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.9/1_Die_Ersehnte",
+   "fast": false,
+   "sha256": "fa24e8157900582b36e42bd1d8d9dfdf5f275e93c607b48fa57cdb7f8b302e52",
+   "bytes": 7103
+  },
+  {
+   "id": "lieder-e59f3c5b6b",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.9/2_Ferne/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.9/2_Ferne",
+   "fast": false,
+   "sha256": "8626ca8f5c305c5bdfe01d7c3b6ab399014349aff826e1aa64f3d3ccd893441f",
+   "bytes": 7063
+  },
+  {
+   "id": "lieder-506799f6a8",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.9/3_Der_Rosenkranz/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.9/3_Der_Rosenkranz",
+   "fast": false,
+   "sha256": "a4d6bc515b4c47b3300424ef29dccd252a68f58c80f56b2deb4de02fcc575996",
+   "bytes": 14422
+  },
+  {
+   "id": "lieder-24cfe89e0e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.9/4_Die_frühen_Gräber/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.9/4_Die_frühen_Gräber",
+   "fast": false,
+   "sha256": "804bd74949a79248ed8d0ec2920d073bfaa32001bc50541ac5d50eb16b83383a",
+   "bytes": 7843
+  },
+  {
+   "id": "lieder-a5955caa58",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.9/5_Der_Maiabend/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.9/5_Der_Maiabend",
+   "fast": false,
+   "sha256": "7b948fb69135c1205c5d6366a38b6ea85bfa22303e804eee1442c52f6162b3dc",
+   "bytes": 7109
+  },
+  {
+   "id": "lieder-a751f824d1",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.9/6_Die_Mainacht/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/6_Lieder,_Op.9/6_Die_Mainacht",
+   "fast": false,
+   "sha256": "db049687c9e6b25fd739740c81f36e33cdf8127469b0c023c262c20bebcf3dab",
+   "bytes": 10240
+  },
+  {
+   "id": "lieder-b7419a4667",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/Gartenlieder,_Op.3/1_Hörst_du_nicht_die_Bäume_rauschen/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/Gartenlieder,_Op.3/1_Hörst_du_nicht_die_Bäume_rauschen",
+   "fast": false,
+   "sha256": "c42ee00e76254923816f6218cb47c27be51ce5ec721858e9b56b812c98a1d7e1",
+   "bytes": 19708
+  },
+  {
+   "id": "lieder-35bc9d128c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/Gartenlieder,_Op.3/2_Schöne_Fremde/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/Gartenlieder,_Op.3/2_Schöne_Fremde",
+   "fast": false,
+   "sha256": "db68e2dea696de6cadcf3fa4837d994bdbf96cf43b19fcf0bcab417fa2673a08",
+   "bytes": 26734
+  },
+  {
+   "id": "lieder-b631db2b55",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/Gartenlieder,_Op.3/3_Im_Herbste/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/Gartenlieder,_Op.3/3_Im_Herbste",
+   "fast": false,
+   "sha256": "136a7c0ba1e605ba7f4ad76b93276bd08b86b95ee7138591a93c5ad911f6f2e3",
+   "bytes": 16016
+  },
+  {
+   "id": "lieder-e4dd20f3cb",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/Gartenlieder,_Op.3/4_Morgengruss/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/Gartenlieder,_Op.3/4_Morgengruss",
+   "fast": false,
+   "sha256": "606c522f4d2d54d494fa53ba9d75bacf4f4a95aa0d89ae53510e19e4ccc3f582",
+   "bytes": 15792
+  },
+  {
+   "id": "lieder-15fffaf949",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/Gartenlieder,_Op.3/5_Abendlich_schon_rauscht_der_Wald/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/Gartenlieder,_Op.3/5_Abendlich_schon_rauscht_der_Wald",
+   "fast": false,
+   "sha256": "8b93d840f81f41d3270860080dfc2e5c565f3c962e599cda38555a4f4916a1e1",
+   "bytes": 11924
+  },
+  {
+   "id": "lieder-744f2df879",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Hensel,_Fanny_(Mendelssohn)/Gartenlieder,_Op.3/6_Im_Wald/score.mxl",
+   "name": "Hensel,_Fanny_(Mendelssohn)/Gartenlieder,_Op.3/6_Im_Wald",
+   "fast": false,
+   "sha256": "5aaf8b0e0f51cc3b1d6f76a37ea3822fe76dc18aaff49c1ef941deb2f13214cc",
+   "bytes": 26387
+  },
+  {
+   "id": "lieder-fd3596a492",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Holmès,_Augusta_Mary_Anne/Contes_divins/1_L’aubépine_de_Saint_Patrick/score.mxl",
+   "name": "Holmès,_Augusta_Mary_Anne/Contes_divins/1_L’aubépine_de_Saint_Patrick",
+   "fast": false,
+   "sha256": "df7c72a9a4724bacb595b11b30b2682134619a7d30daa591f5f4b6c5515e4935",
+   "bytes": 31221
+  },
+  {
+   "id": "lieder-620a065078",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Holmès,_Augusta_Mary_Anne/Contes_divins/2_Les_lys_bleus/score.mxl",
+   "name": "Holmès,_Augusta_Mary_Anne/Contes_divins/2_Les_lys_bleus",
+   "fast": true,
+   "sha256": "908b94b028db17c8f29729ce495a35d5e3ba4cc798841facb8ffbf3050566093",
+   "bytes": 41373
+  },
+  {
+   "id": "lieder-5ae85ffc1e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Holmès,_Augusta_Mary_Anne/Contes_divins/3_Le_chemin_du_ciel/score.mxl",
+   "name": "Holmès,_Augusta_Mary_Anne/Contes_divins/3_Le_chemin_du_ciel",
+   "fast": false,
+   "sha256": "eb0b50656ce057cbe0937c584737b6e094cd5e3486a369555ada68232904e6e9",
+   "bytes": 28557
+  },
+  {
+   "id": "lieder-a4969a9751",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Holmès,_Augusta_Mary_Anne/Contes_divins/4_La_Belle_Madeleine/score.mxl",
+   "name": "Holmès,_Augusta_Mary_Anne/Contes_divins/4_La_Belle_Madeleine",
+   "fast": false,
+   "sha256": "cad18de4205b640d66bda887d657516af39a0220c11174e3089ba4ea27feb968",
+   "bytes": 17000
+  },
+  {
+   "id": "lieder-d6fde187f3",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Holmès,_Augusta_Mary_Anne/Contes_divins/5_La_légende_de_Saint_Amour/score.mxl",
+   "name": "Holmès,_Augusta_Mary_Anne/Contes_divins/5_La_légende_de_Saint_Amour",
+   "fast": false,
+   "sha256": "659529ad558a57861aca60c64674cf2a16a0a21d86fbb0f7168b2a52c8234325",
+   "bytes": 40942
+  },
+  {
+   "id": "lieder-2425a1f55c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Holmès,_Augusta_Mary_Anne/Contes_divins/6_Les_moutons_des_anges/score.mxl",
+   "name": "Holmès,_Augusta_Mary_Anne/Contes_divins/6_Les_moutons_des_anges",
+   "fast": false,
+   "sha256": "d933d15ab29ba859841793a601e22477b434be4a36fac20a4592eed49ef8d193",
+   "bytes": 19817
+  },
+  {
+   "id": "lieder-ccf8dd0198",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Holmès,_Augusta_Mary_Anne/Les_Heures/1_L’Heure_Rose/score.mxl",
+   "name": "Holmès,_Augusta_Mary_Anne/Les_Heures/1_L’Heure_Rose",
+   "fast": false,
+   "sha256": "06c6dbe731da51569df64d732c1d00c90452c58afd8aa354573f6c8e4327b761",
+   "bytes": 43823
+  },
+  {
+   "id": "lieder-e775b3573e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Holmès,_Augusta_Mary_Anne/Les_Heures/2_L’Heure_d’Or/score.mxl",
+   "name": "Holmès,_Augusta_Mary_Anne/Les_Heures/2_L’Heure_d’Or",
+   "fast": false,
+   "sha256": "e27695a8d0a649a7efab30707c40d3dd925b41efe8100ec57aff7563270349b7",
+   "bytes": 34922
+  },
+  {
+   "id": "lieder-0a53dd7643",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Holmès,_Augusta_Mary_Anne/Les_Heures/3_L’Heure_de_Pourpre/score.mxl",
+   "name": "Holmès,_Augusta_Mary_Anne/Les_Heures/3_L’Heure_de_Pourpre",
+   "fast": false,
+   "sha256": "61dc1ac0eeec807739cb10716f3106374fd7d0af88f589890bb24569d8b76c9d",
+   "bytes": 29169
+  },
+  {
+   "id": "lieder-db9d7f5727",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Holmès,_Augusta_Mary_Anne/Les_Heures/4_L’Heure_d’Azur/score.mxl",
+   "name": "Holmès,_Augusta_Mary_Anne/Les_Heures/4_L’Heure_d’Azur",
+   "fast": false,
+   "sha256": "cfefabe314d48a63bff19237da36ef1cdfb61c723702ac146b8fb44ebdb30824",
+   "bytes": 26488
+  },
+  {
+   "id": "lieder-96100f6d11",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Jaëll,_Marie/4_Mélodies/1_À_toi/score.mxl",
+   "name": "Jaëll,_Marie/4_Mélodies/1_À_toi",
+   "fast": false,
+   "sha256": "20755d2568e5211c6b23a43e839a93d8edfe630155aae9132aba281ff53b36b7",
+   "bytes": 14700
+  },
+  {
+   "id": "lieder-c5266d4c8d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Jaëll,_Marie/4_Mélodies/2_Éternel_amour/score.mxl",
+   "name": "Jaëll,_Marie/4_Mélodies/2_Éternel_amour",
+   "fast": false,
+   "sha256": "0f7199077f44737b931ef347798ebc1fd11b3469e53a2d7937013e615f738987",
+   "bytes": 29849
+  },
+  {
+   "id": "lieder-3e676980c0",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Jaëll,_Marie/4_Mélodies/3_Les_petits_oiseaux/score.mxl",
+   "name": "Jaëll,_Marie/4_Mélodies/3_Les_petits_oiseaux",
+   "fast": false,
+   "sha256": "7a88e7078edab4f84f474c3210cc4854a8fe67eca19fcfd61d905bd95251094a",
+   "bytes": 33539
+  },
+  {
+   "id": "lieder-6feffdcf72",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Jaëll,_Marie/4_Mélodies/4_Le_bonheur_s’effeuille_et_passe/score.mxl",
+   "name": "Jaëll,_Marie/4_Mélodies/4_Le_bonheur_s’effeuille_et_passe",
+   "fast": false,
+   "sha256": "ee53cc053460f13fceafc1046ad4ba7c08276d8da4dca8149e667ac505f9c6cc",
+   "bytes": 20249
+  },
+  {
+   "id": "lieder-5d69eb49fa",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Joplin,_Scott/_/Please_Say_You_Will/score.mxl",
+   "name": "Joplin,_Scott/_/Please_Say_You_Will",
+   "fast": false,
+   "sha256": "b27087af392a301798a4461554b473e87f440e5cb896153b8a4e50d9f0e00e1d",
+   "bytes": 17148
+  },
+  {
+   "id": "lieder-edeefb6faf",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kinkel,_Johanna/6_Lieder,_Op.10/1_Nachgefühl/score.mxl",
+   "name": "Kinkel,_Johanna/6_Lieder,_Op.10/1_Nachgefühl",
+   "fast": false,
+   "sha256": "94b33456effe04af740f5e54f53f227d4b82f02067d469c6028359848c2a509f",
+   "bytes": 6296
+  },
+  {
+   "id": "lieder-1584aac817",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kinkel,_Johanna/6_Lieder,_Op.10/2_Der_Kuss/score.mxl",
+   "name": "Kinkel,_Johanna/6_Lieder,_Op.10/2_Der_Kuss",
+   "fast": false,
+   "sha256": "7d7085b68a28e286e8c135343939e8aeb93cc45fc26cf5d8de89102119401f79",
+   "bytes": 14659
+  },
+  {
+   "id": "lieder-0b8b883165",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kinkel,_Johanna/6_Lieder,_Op.10/3_So_wahr_die_Sonne_scheinet/score.mxl",
+   "name": "Kinkel,_Johanna/6_Lieder,_Op.10/3_So_wahr_die_Sonne_scheinet",
+   "fast": false,
+   "sha256": "ee7906d2249f9a67314e5774dfb99f692327f4bf423fc3e430c2fe725760859c",
+   "bytes": 11193
+  },
+  {
+   "id": "lieder-19d9aefa23",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kinkel,_Johanna/6_Lieder,_Op.10/4_Wiegenlied/score.mxl",
+   "name": "Kinkel,_Johanna/6_Lieder,_Op.10/4_Wiegenlied",
+   "fast": false,
+   "sha256": "554dff5ce84390b4f86177d4320446fbee29636fb7c3fb2ac8e21a24d1b329cc",
+   "bytes": 22192
+  },
+  {
+   "id": "lieder-7f701cdd94",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kinkel,_Johanna/6_Lieder,_Op.10/5_Traumdeutung/score.mxl",
+   "name": "Kinkel,_Johanna/6_Lieder,_Op.10/5_Traumdeutung",
+   "fast": false,
+   "sha256": "cc325c9dfd4a29dbae95ebaad096f61dbf4ab8a609f8c72f0683d18515d611af",
+   "bytes": 15212
+  },
+  {
+   "id": "lieder-e521e11dc3",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kinkel,_Johanna/6_Lieder,_Op.10/6_Der_Müllerinn_Nachbar/score.mxl",
+   "name": "Kinkel,_Johanna/6_Lieder,_Op.10/6_Der_Müllerinn_Nachbar",
+   "fast": false,
+   "sha256": "67c76b9ef4f423625e6fbedb36a99a6db4c3c35a87574da8a4946f19d64a37fb",
+   "bytes": 13261
+  },
+  {
+   "id": "lieder-bdd48674f9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kinkel,_Johanna/6_Lieder,_Op.15/1_Römische_Nacht/score.mxl",
+   "name": "Kinkel,_Johanna/6_Lieder,_Op.15/1_Römische_Nacht",
+   "fast": true,
+   "sha256": "6b7dca614ce39f3994a62a2a9a8e41594294c735ed701532d7f66f07a11973c9",
+   "bytes": 21822
+  },
+  {
+   "id": "lieder-29449088a1",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kinkel,_Johanna/6_Lieder,_Op.15/2_Du_nah’st!/score.mxl",
+   "name": "Kinkel,_Johanna/6_Lieder,_Op.15/2_Du_nah’st!",
+   "fast": false,
+   "sha256": "089219da5708f9f11b2cdfbb3acd86cb2a352388970e500fa4690841a8b19c01",
+   "bytes": 12452
+  },
+  {
+   "id": "lieder-f5694e92a9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kinkel,_Johanna/6_Lieder,_Op.15/3_Wiegenlied/score.mxl",
+   "name": "Kinkel,_Johanna/6_Lieder,_Op.15/3_Wiegenlied",
+   "fast": false,
+   "sha256": "944865970765e48f7e68021929536ec2ce23827ec834b3f5d6f3384d4f3046f7",
+   "bytes": 10388
+  },
+  {
+   "id": "lieder-a2f51d711e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kinkel,_Johanna/6_Lieder,_Op.15/4_Lust_und_Qual/score.mxl",
+   "name": "Kinkel,_Johanna/6_Lieder,_Op.15/4_Lust_und_Qual",
+   "fast": false,
+   "sha256": "908ccf05ea99cb419304a3a83c8ce3899b3f6ec7deea334a50072861d2ba2ff8",
+   "bytes": 14333
+  },
+  {
+   "id": "lieder-b44f2953d3",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kinkel,_Johanna/6_Lieder,_Op.15/5_Rette_Vater,_dein_geliebtes_Kind!/score.mxl",
+   "name": "Kinkel,_Johanna/6_Lieder,_Op.15/5_Rette_Vater,_dein_geliebtes_Kind!",
+   "fast": false,
+   "sha256": "289d155e03f7c0572c71bafda8613ddc9725f00eef5d3d6bc357d1c1dc9fb072",
+   "bytes": 18682
+  },
+  {
+   "id": "lieder-b82e7b9ae1",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kinkel,_Johanna/6_Lieder,_Op.15/6_untitled_(„War_hinaus_gezogen,_lustig_singend“)/score.mxl",
+   "name": "Kinkel,_Johanna/6_Lieder,_Op.15/6_untitled_(„War_hinaus_gezogen,_lustig_singend“)",
+   "fast": false,
+   "sha256": "6d34716950c41ba3cc7bd87f1295fb9da89282b3e14c8b699401c5e408f144d6",
+   "bytes": 10495
+  },
+  {
+   "id": "lieder-1df1d63b8e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kralik,_Mathilde/Blumenlieder/1_Maiglöckchen/score.mxl",
+   "name": "Kralik,_Mathilde/Blumenlieder/1_Maiglöckchen",
+   "fast": false,
+   "sha256": "5406750d1bc28a85bc67c0f0293f1dcdf45d77384539070af114a25b70233204",
+   "bytes": 9308
+  },
+  {
+   "id": "lieder-06bd929e1a",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kralik,_Mathilde/Blumenlieder/2_Himmelschlüssel/score.mxl",
+   "name": "Kralik,_Mathilde/Blumenlieder/2_Himmelschlüssel",
+   "fast": false,
+   "sha256": "0b3fc249aa41d62a15f9cfee4fbb0733b24e9c7a1cea2b6c4e2eee37769eb93b",
+   "bytes": 16602
+  },
+  {
+   "id": "lieder-0438fabc70",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kralik,_Mathilde/Blumenlieder/3_Veilchen/score.mxl",
+   "name": "Kralik,_Mathilde/Blumenlieder/3_Veilchen",
+   "fast": false,
+   "sha256": "ec80917026c6fc2d80226f02f5cc67d1da116eee60e69bdd83714ed0534daf88",
+   "bytes": 13556
+  },
+  {
+   "id": "lieder-8d23f3a442",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kralik,_Mathilde/Blumenlieder/4_Flieder/score.mxl",
+   "name": "Kralik,_Mathilde/Blumenlieder/4_Flieder",
+   "fast": false,
+   "sha256": "dd6bbf61569717fb52995885f939ade221df430d1c76529a77f713acca66e4d6",
+   "bytes": 28867
+  },
+  {
+   "id": "lieder-15f8e9f9a0",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Kralik,_Mathilde/Blumenlieder/5_Rosen/score.mxl",
+   "name": "Kralik,_Mathilde/Blumenlieder/5_Rosen",
+   "fast": false,
+   "sha256": "753115e76f15b27c334c7b9f77b11735f74ca516131d4aa0eaaf1563858815ce",
+   "bytes": 25793
+  },
+  {
+   "id": "lieder-542ca7ba31",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/3_Lieder,_Op.8/1_Schmetterling/score.mxl",
+   "name": "Lang,_Josephine/3_Lieder,_Op.8/1_Schmetterling",
+   "fast": false,
+   "sha256": "70fb030723df9533479a51c0a7570913a6bd356b64a979d629ea8e363227dee2",
+   "bytes": 24615
+  },
+  {
+   "id": "lieder-b2bad72c01",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/3_Lieder,_Op.8/2_In_die_Ferne/score.mxl",
+   "name": "Lang,_Josephine/3_Lieder,_Op.8/2_In_die_Ferne",
+   "fast": false,
+   "sha256": "5b26d9ddbb9ed0a60463e5b5a400a54640b82c63655763dbfcc0a47eec98a281",
+   "bytes": 28619
+  },
+  {
+   "id": "lieder-5310c786f6",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/3_Lieder,_Op.8/3_Ewige_Nähe/score.mxl",
+   "name": "Lang,_Josephine/3_Lieder,_Op.8/3_Ewige_Nähe",
+   "fast": false,
+   "sha256": "864893cf5748eb68403c759bd3325b46b204418b057771f4dedb78fd232935c1",
+   "bytes": 18756
+  },
+  {
+   "id": "lieder-5ec37d4ced",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.10/1_Gedenkst_du_mein/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.10/1_Gedenkst_du_mein",
+   "fast": false,
+   "sha256": "a114d95347b7c1b4e99b82d6f72d54291a9ed1e9cb0f17a4c5c3254e623dd77b",
+   "bytes": 23716
+  },
+  {
+   "id": "lieder-48f0efc036",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.10/2_Mignons_Klage/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.10/2_Mignons_Klage",
+   "fast": false,
+   "sha256": "cfc2b9dcf2969724f209ed8f2c71304acc6f2080576bd0c79517c7da592fd969",
+   "bytes": 20515
+  },
+  {
+   "id": "lieder-9b96d3df78",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.10/3_Die_Schwalben/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.10/3_Die_Schwalben",
+   "fast": false,
+   "sha256": "3d51193b26753ea44a9fcb4e8770e67eb8337a430541f25b0f5f4986bf8d766a",
+   "bytes": 17809
+  },
+  {
+   "id": "lieder-ca7bf045b7",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.10/4_Im_Frühling/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.10/4_Im_Frühling",
+   "fast": false,
+   "sha256": "c74a35812b2b757d170e36fc2c4a25b6cb1fd14d6275cfef4a8c22ca9d84137c",
+   "bytes": 26400
+  },
+  {
+   "id": "lieder-3272e51bea",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.10/5_Scheideblick/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.10/5_Scheideblick",
+   "fast": false,
+   "sha256": "914d3c6d0eabe33a6eb8274e5e4ee736b428b7095ffbc6bc0cbcc1204430bd06",
+   "bytes": 12345
+  },
+  {
+   "id": "lieder-5b8a29ff1e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.10/6_Abschied/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.10/6_Abschied",
+   "fast": false,
+   "sha256": "92585a8ae4bde150c431a9fa56cb7f51b10659aac3497f79771c623c03762d07",
+   "bytes": 17815
+  },
+  {
+   "id": "lieder-e57ad498a3",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.12/1_Am_Wasserfall/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.12/1_Am_Wasserfall",
+   "fast": true,
+   "sha256": "43c38c1cd4420046c585a086fd992bb18af7935814f6ef7ba9024111231474cf",
+   "bytes": 26133
+  },
+  {
+   "id": "lieder-16faf3f6cc",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.12/2_Nachts/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.12/2_Nachts",
+   "fast": false,
+   "sha256": "46cd497eb2ea23319f00bf16be01f29f90a0d1ca096d1904b09f815e8a0434c3",
+   "bytes": 15982
+  },
+  {
+   "id": "lieder-1c1497ea55",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.12/3_Abermals_am_See/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.12/3_Abermals_am_See",
+   "fast": false,
+   "sha256": "b01db3feb57cdd1064cfa552221e916371586fb7ddd3d2b5ba85ef178b97b656",
+   "bytes": 30645
+  },
+  {
+   "id": "lieder-1472aa5bca",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.12/4_O_wärst_du_da/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.12/4_O_wärst_du_da",
+   "fast": false,
+   "sha256": "5ce3f803d94cc1663559176824a7e0dfb6f8e756606f469d42f85c3cd70b9988",
+   "bytes": 9796
+  },
+  {
+   "id": "lieder-77854d9ef7",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.12/5_Der_Herbst/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.12/5_Der_Herbst",
+   "fast": false,
+   "sha256": "90d33bad106b56d1899d973c889a4c5b76aa7b021c635ff688ae3660d7945573",
+   "bytes": 23620
+  },
+  {
+   "id": "lieder-0439b99868",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.12/6_Die_wandernde_Wolke/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.12/6_Die_wandernde_Wolke",
+   "fast": false,
+   "sha256": "8dadbcf25a7eec96f7b655cf064bd560fc32d2e5894cb1080ae2c61bd9d6c641",
+   "bytes": 30891
+  },
+  {
+   "id": "lieder-73194f90ef",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.13/1_Abschied/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.13/1_Abschied",
+   "fast": false,
+   "sha256": "0eeff69b318b814b380e2924f68973366006d74c3e95eb64b7ca4b19e988ff85",
+   "bytes": 11976
+  },
+  {
+   "id": "lieder-10dff2cdc4",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.13/2_Der_Wanderer_an_die_Quellen/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.13/2_Der_Wanderer_an_die_Quellen",
+   "fast": false,
+   "sha256": "83dba2a5bda9b625af250e5ece1c0444a2a23441c1bfd339c2e0279fc746bb43",
+   "bytes": 13726
+  },
+  {
+   "id": "lieder-a45d3bcf35",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.13/3_Aus_der_Ferne/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.13/3_Aus_der_Ferne",
+   "fast": false,
+   "sha256": "1cfb71d1d9883c22ef7b8c525f70864fe2cb80d1321df80ac61e5b7dfd6c7938",
+   "bytes": 16550
+  },
+  {
+   "id": "lieder-5a1fdae9d3",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.13/4_Schmetterling/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.13/4_Schmetterling",
+   "fast": false,
+   "sha256": "992d8df694c9026094e73df07b3b02df162f240bb0312ed7d03c3b224f161ee8",
+   "bytes": 20633
+  },
+  {
+   "id": "lieder-8eb6344d81",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.13/5_An_die_Entfernte/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.13/5_An_die_Entfernte",
+   "fast": false,
+   "sha256": "be0fe1228f928ef4dff24f9b198f7a768bc524fbac3427b3dac5717af3556795",
+   "bytes": 15058
+  },
+  {
+   "id": "lieder-485f01029f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.13/6_Namenlos/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.13/6_Namenlos",
+   "fast": false,
+   "sha256": "a2ade37a5934bb5d225d8387c1b595b03439cad936797722e1a079320c9aeebd",
+   "bytes": 12319
+  },
+  {
+   "id": "lieder-5194fbdcdb",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.25/1_Frühlings-Glaube/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.25/1_Frühlings-Glaube",
+   "fast": false,
+   "sha256": "7670d8a3af9b63e0754ed8fa162d1068ecba547e9e8c86d12f1aae3d1b0bea5d",
+   "bytes": 31709
+  },
+  {
+   "id": "lieder-413cd392c5",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.25/2_Winterseufzer/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.25/2_Winterseufzer",
+   "fast": false,
+   "sha256": "25a1bc8bf0cc6eb0aec0c5e4f706a93b3077f0d26c61f99dd43bda0e1b25d13f",
+   "bytes": 15640
+  },
+  {
+   "id": "lieder-a115ef44ce",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.25/3_Barcarole/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.25/3_Barcarole",
+   "fast": false,
+   "sha256": "2553a90fc0f036957414be90a6a5183caeecfdd6beb8c2252df852b92e95571c",
+   "bytes": 14359
+  },
+  {
+   "id": "lieder-e724b9d6e6",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.25/4_Lied_(Immer_sich_rein_kindlich_erfreu’n)/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.25/4_Lied_(Immer_sich_rein_kindlich_erfreu’n)",
+   "fast": false,
+   "sha256": "3a47251af71cb8392ec1de9328afc9f9d06b221cc803e2d7a3674e39acc78d76",
+   "bytes": 32781
+  },
+  {
+   "id": "lieder-0c528fee83",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.25/5_Die_Wolken/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.25/5_Die_Wolken",
+   "fast": false,
+   "sha256": "da34eab11fa27ce37b777f608c3c7862ef05e57ae05634056eb04b7f6e00129d",
+   "bytes": 17918
+  },
+  {
+   "id": "lieder-8b1ccea8a2",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.25/6_Das_Paradies/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.25/6_Das_Paradies",
+   "fast": false,
+   "sha256": "d20432af8fb34f9cc4730689f81ac57fde8d6a43b9c1b1b9ee26799f3c4430d8",
+   "bytes": 12856
+  },
+  {
+   "id": "lieder-e4e463adb9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.26/1_Wiegenlied/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.26/1_Wiegenlied",
+   "fast": false,
+   "sha256": "48c521b2064511923792aa52f4a283b418293f3cfc9442b57385ddae8dd718d6",
+   "bytes": 30204
+  },
+  {
+   "id": "lieder-29cc25a584",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.26/2_Bei_Nacht_und_Nebel/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.26/2_Bei_Nacht_und_Nebel",
+   "fast": false,
+   "sha256": "3dabe5610199cecd2e1984bb865237f28578be22c15d5fa68884de94140d5bef",
+   "bytes": 11124
+  },
+  {
+   "id": "lieder-493316f5e9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.26/3_Du_denkst_an_mich_so_selten/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.26/3_Du_denkst_an_mich_so_selten",
+   "fast": true,
+   "sha256": "76fcca3fffe59e7f8a419ca14abb58d670ba0d6bbebecfec21831ac4eb34d5d3",
+   "bytes": 20755
+  },
+  {
+   "id": "lieder-0b0de78e5e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.26/4_Frühes_Sterben/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.26/4_Frühes_Sterben",
+   "fast": false,
+   "sha256": "1f7a2c1982d371b50c536123048aaf30246383d3b3a2c6187e385dc618ccc92b",
+   "bytes": 9686
+  },
+  {
+   "id": "lieder-4618abddf0",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.26/5_Zusammen/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.26/5_Zusammen",
+   "fast": false,
+   "sha256": "28e1fed6ef54823785b83a85a90b54b51f2e4e1426a4528ecb6b7ecf8a1850da",
+   "bytes": 10656
+  },
+  {
+   "id": "lieder-162b66a022",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Lang,_Josephine/6_Lieder,_Op.26/6_Schilflied/score.mxl",
+   "name": "Lang,_Josephine/6_Lieder,_Op.26/6_Schilflied",
+   "fast": false,
+   "sha256": "1de8936d163d557a4852f53033ea66d54fd9d06ea1e589dfdecda79874576565",
+   "bytes": 15779
+  },
+  {
+   "id": "lieder-abb91528cc",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Mahler,_Gustav/Kindertotenlieder/1_Nun_will_die_Sonn’_so_hell_aufgeh’n/score.mxl",
+   "name": "Mahler,_Gustav/Kindertotenlieder/1_Nun_will_die_Sonn’_so_hell_aufgeh’n",
+   "fast": false,
+   "sha256": "b837e94d21612e8c6c7c9ada57875e380487fbf5d6e3b86329e5c3189c0e0e3e",
+   "bytes": 25558
+  },
+  {
+   "id": "lieder-ca17e6381d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Mahler,_Gustav/Kindertotenlieder/2_Nun_seh’_ich_wohl,_warum_so_dunkle_Flammen/score.mxl",
+   "name": "Mahler,_Gustav/Kindertotenlieder/2_Nun_seh’_ich_wohl,_warum_so_dunkle_Flammen",
+   "fast": false,
+   "sha256": "72278536c809fc226a886190ef385437442543043c2aa9faaa20030e862352c8",
+   "bytes": 25327
+  },
+  {
+   "id": "lieder-048980ef8e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Mahler,_Gustav/Kindertotenlieder/3_Wenn_dein_Mütterlein/score.mxl",
+   "name": "Mahler,_Gustav/Kindertotenlieder/3_Wenn_dein_Mütterlein",
+   "fast": false,
+   "sha256": "2a492643cbd729033506e68bea8f599ef44e53a582250906ca7a88e26f6c924b",
+   "bytes": 26956
+  },
+  {
+   "id": "lieder-bb5ebe357b",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Mahler,_Gustav/Kindertotenlieder/4_Oft_denk’_ich,_sie_sind_nur_ausgegangen/score.mxl",
+   "name": "Mahler,_Gustav/Kindertotenlieder/4_Oft_denk’_ich,_sie_sind_nur_ausgegangen",
+   "fast": false,
+   "sha256": "bab26c75e4b6d048cc4af9bf14b86f17ba08c928d6c87c0c9163ca73d4bd3e63",
+   "bytes": 24089
+  },
+  {
+   "id": "lieder-3cf732cca4",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Mahler,_Gustav/Kindertotenlieder/5_In_diesem_Wetter/score.mxl",
+   "name": "Mahler,_Gustav/Kindertotenlieder/5_In_diesem_Wetter",
+   "fast": false,
+   "sha256": "19228d4c69bf1e2b143be11ae2bf7fdf5f59d5e6bff62f92368ed7b9e3c2e07b",
+   "bytes": 46930
+  },
+  {
+   "id": "lieder-2defa82355",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Mayer,_Emilie/3_Lieder,_Op.7/1_Du_bist_wie_eine_Blume/score.mxl",
+   "name": "Mayer,_Emilie/3_Lieder,_Op.7/1_Du_bist_wie_eine_Blume",
+   "fast": false,
+   "sha256": "c5d02fe0ac1b196bcba6cbafb35ebba0d45c12f7bc8804e23effa845851878d3",
+   "bytes": 14173
+  },
+  {
+   "id": "lieder-40c8af87b0",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Mayer,_Emilie/3_Lieder,_Op.7/2_O_lass_mich_dein_gedenken/score.mxl",
+   "name": "Mayer,_Emilie/3_Lieder,_Op.7/2_O_lass_mich_dein_gedenken",
+   "fast": false,
+   "sha256": "3f58fb55bca0bac070f378fe9b6be94370051ca131cd413d3a6b4dc3edb57a97",
+   "bytes": 14977
+  },
+  {
+   "id": "lieder-5249261df6",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Mayer,_Emilie/3_Lieder,_Op.7/3_Wenn_der_Abendstern_die_Rosen/score.mxl",
+   "name": "Mayer,_Emilie/3_Lieder,_Op.7/3_Wenn_der_Abendstern_die_Rosen",
+   "fast": false,
+   "sha256": "dbfaff005ad7b440949e681488ef6e150b904e0d08a5fc4accb985510b2d7716",
+   "bytes": 16580
+  },
+  {
+   "id": "lieder-5cdbf9584c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Mayer,_Emilie/_/Der_Erlkönig/score.mxl",
+   "name": "Mayer,_Emilie/_/Der_Erlkönig",
+   "fast": false,
+   "sha256": "c45efab314f6f5b09066df9559ba16e7f4a901977d3ad92d9fc1d04fd8f6ce1c",
+   "bytes": 42516
+  },
+  {
+   "id": "lieder-762d2cf485",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Paradis,_Maria_Theresia_von/12_Lieder,_1786/01_An_das_Klavier/score.mxl",
+   "name": "Paradis,_Maria_Theresia_von/12_Lieder,_1786/01_An_das_Klavier",
+   "fast": false,
+   "sha256": "f827ef2fa2646ef17dd664477fe7cf093a813c90584cee60ef9d183d0d1723c6",
+   "bytes": 7556
+  },
+  {
+   "id": "lieder-109ee27873",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Paradis,_Maria_Theresia_von/12_Lieder,_1786/02_Sophia_an_Siegwart/score.mxl",
+   "name": "Paradis,_Maria_Theresia_von/12_Lieder,_1786/02_Sophia_an_Siegwart",
+   "fast": false,
+   "sha256": "0c533968a7e292ab61308951d1c73ce0f384f0531934cfba6586cc04217218ba",
+   "bytes": 7854
+  },
+  {
+   "id": "lieder-0925c2491d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Paradis,_Maria_Theresia_von/12_Lieder,_1786/03_Aus_dem_Siegwart_(Wohl_und_immer_wohl_dem_Mann)/score.mxl",
+   "name": "Paradis,_Maria_Theresia_von/12_Lieder,_1786/03_Aus_dem_Siegwart_(Wohl_und_immer_wohl_dem_Mann)",
+   "fast": false,
+   "sha256": "2b80ef35837dbf70df089314df487179165c3c021670c6021d3c8c40c3abb1a1",
+   "bytes": 7896
+  },
+  {
+   "id": "lieder-363a32c480",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Paradis,_Maria_Theresia_von/12_Lieder,_1786/04_Das_Gärtnerliedchen_aus_dem_Siegwart_(Es_war_einmal_ein_Gärtner)/score.mxl",
+   "name": "Paradis,_Maria_Theresia_von/12_Lieder,_1786/04_Das_Gärtnerliedchen_aus_dem_Siegwart_(Es_war_einmal_ein_Gärtner)",
+   "fast": false,
+   "sha256": "a3431c9c01b94601b8d198d933a80fc70dea673fbea6accae0bd9d9a181856ab",
+   "bytes": 8825
+  },
+  {
+   "id": "lieder-419a135928",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Paradis,_Maria_Theresia_von/12_Lieder,_1786/05_Die_Tanne_(Sieh_Doris,_wie_vom_Mond_bestrahlt_)/score.mxl",
+   "name": "Paradis,_Maria_Theresia_von/12_Lieder,_1786/05_Die_Tanne_(Sieh_Doris,_wie_vom_Mond_bestrahlt_)",
+   "fast": false,
+   "sha256": "29d3f63a0cc405871cbf82b4a7671d7a1e42e458eeeca17bb48890f1dbc07281",
+   "bytes": 5526
+  },
+  {
+   "id": "lieder-b591c06cf7",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Paradis,_Maria_Theresia_von/12_Lieder,_1786/06_Erinnerung_ans_Schicksal/score.mxl",
+   "name": "Paradis,_Maria_Theresia_von/12_Lieder,_1786/06_Erinnerung_ans_Schicksal",
+   "fast": false,
+   "sha256": "a13ad89b35628169f4a527eaac16f624ffd7beea27bcc9dbf918df265c6d1284",
+   "bytes": 14411
+  },
+  {
+   "id": "lieder-fa8b59ea50",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Paradis,_Maria_Theresia_von/12_Lieder,_1786/07_Der_Auferstehungsmorgen/score.mxl",
+   "name": "Paradis,_Maria_Theresia_von/12_Lieder,_1786/07_Der_Auferstehungsmorgen",
+   "fast": false,
+   "sha256": "028fc9c21f51ada3550c8e98426fa6fcc064ce56c70363caf39ca72a6a0410e8",
+   "bytes": 11430
+  },
+  {
+   "id": "lieder-be79ffd9b3",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Paradis,_Maria_Theresia_von/12_Lieder,_1786/08_Morgenlied_eines_armen_Mannes/score.mxl",
+   "name": "Paradis,_Maria_Theresia_von/12_Lieder,_1786/08_Morgenlied_eines_armen_Mannes",
+   "fast": true,
+   "sha256": "0a2735b0c58a4dcf18acae73792a8c89d9440e41f85a569f0580012d99a2a293",
+   "bytes": 12443
+  },
+  {
+   "id": "lieder-d46a7c34d2",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Paradis,_Maria_Theresia_von/12_Lieder,_1786/09_Vaterlandslied/score.mxl",
+   "name": "Paradis,_Maria_Theresia_von/12_Lieder,_1786/09_Vaterlandslied",
+   "fast": false,
+   "sha256": "a13d7f8aff81be45f4370377e1d96e1f097f20504837004a060cb1a0d913f6bc",
+   "bytes": 32615
+  },
+  {
+   "id": "lieder-f64ad1c941",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Paradis,_Maria_Theresia_von/12_Lieder,_1786/10_Da_eben_seinen_Lauf_verbracht/score.mxl",
+   "name": "Paradis,_Maria_Theresia_von/12_Lieder,_1786/10_Da_eben_seinen_Lauf_verbracht",
+   "fast": false,
+   "sha256": "bd7321a69e3b9afce322cb9ea7c87b346bccc6bc943e4d2d7634efd8893e0f8c",
+   "bytes": 36944
+  },
+  {
+   "id": "lieder-64a925cbfa",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Paradis,_Maria_Theresia_von/12_Lieder,_1786/11_Wenn_ich_der_Kaiser_wäre/score.mxl",
+   "name": "Paradis,_Maria_Theresia_von/12_Lieder,_1786/11_Wenn_ich_der_Kaiser_wäre",
+   "fast": false,
+   "sha256": "2a20e395aa8c208c53bed358d7a0c6fd61868202a7466ea08d48b39e59c84032",
+   "bytes": 7104
+  },
+  {
+   "id": "lieder-d52f726057",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Paradis,_Maria_Theresia_von/12_Lieder,_1786/12_An_meine_entfernte_Lieben/score.mxl",
+   "name": "Paradis,_Maria_Theresia_von/12_Lieder,_1786/12_An_meine_entfernte_Lieben",
+   "fast": false,
+   "sha256": "fe9a0a575fc107485f90357f0bdbbfaf908b461580e1589ab4e5175393d4a593",
+   "bytes": 8381
+  },
+  {
+   "id": "lieder-0a330ec373",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/1_Sehnsucht_nach_dem_Vaterlande/score.mxl",
+   "name": "Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/1_Sehnsucht_nach_dem_Vaterlande",
+   "fast": false,
+   "sha256": "2c21bfb3a644571c678af79ebc23f6b85e81dc0b446c75341d24b8c758739684",
+   "bytes": 7697
+  },
+  {
+   "id": "lieder-28fd64e602",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/2_Frühlingslied/score.mxl",
+   "name": "Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/2_Frühlingslied",
+   "fast": false,
+   "sha256": "f8c09f4a6e2061079c7ffa9395c3518a31c4c6806b45b6fd7b3a0fe371380582",
+   "bytes": 10137
+  },
+  {
+   "id": "lieder-574fc084c9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/3a_Geistliches_Lied/score.mxl",
+   "name": "Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/3a_Geistliches_Lied",
+   "fast": false,
+   "sha256": "f36dabdbe35aa619e85ed1306978b027f3abb2a49dcf0abc36d3290d859b22d9",
+   "bytes": 5933
+  },
+  {
+   "id": "lieder-23b6f5a6f8",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/3b_Geistliches_Lied_(4-part)/score.mxl",
+   "name": "Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/3b_Geistliches_Lied_(4-part)",
+   "fast": false,
+   "sha256": "5172a374546b0a9b739b2ff80bafe2edd793d64c1df221902fb290dffcd59e93",
+   "bytes": 5735
+  },
+  {
+   "id": "lieder-baef1a33f5",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/4_Bergmannslied/score.mxl",
+   "name": "Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/4_Bergmannslied",
+   "fast": false,
+   "sha256": "95c1b34aa56cb14bbbab2238ede8f9f6460a2f01fb1e38cc66507c61b02cb68a",
+   "bytes": 7512
+  },
+  {
+   "id": "lieder-494506c35b",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/5_Noch_ein_Bergmannslied/score.mxl",
+   "name": "Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/5_Noch_ein_Bergmannslied",
+   "fast": false,
+   "sha256": "980651c3f31d996825b1c2478585bdb5b638240fbc5bc85a82dbe416afe16a45",
+   "bytes": 4049
+  },
+  {
+   "id": "lieder-0292cebe61",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/6_Er_besucht_den_Klostergarten_und_den_Kirchoff,_über_den_letztern_findet_sich_folgendes_Gedicht/score.mxl",
+   "name": "Reichardt,_Louise/Sechs_Lieder_von_Novalis,_Op.4/6_Er_besucht_den_Klostergarten_und_den_Kirchoff,_über_den_letztern_findet_sich_folgendes_Gedicht",
+   "fast": false,
+   "sha256": "10af65889c65dfff96f56dca92c52ff718ec366d378da9065561e294c8149fac",
+   "bytes": 6935
+  },
+  {
+   "id": "lieder-0445e02528",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/01_Frühlingslied/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/01_Frühlingslied",
+   "fast": false,
+   "sha256": "7b8d770725f7abea6cfce0eea441ba39445c1ca907ac1774b3d223e18c8c5ff8",
+   "bytes": 7645
+  },
+  {
+   "id": "lieder-9abed28365",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/02_Wenn_ich_ihn_nur_habe/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/02_Wenn_ich_ihn_nur_habe",
+   "fast": false,
+   "sha256": "0c7e101381122ee3ba9fe4acec9f1f013ddc5ac345d08e33b30483a564f5a36c",
+   "bytes": 5827
+  },
+  {
+   "id": "lieder-56acab9a4d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/03_Durch_die_bunten_Rosenhecken/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/03_Durch_die_bunten_Rosenhecken",
+   "fast": false,
+   "sha256": "348746cd28a3bad7f48c2bd3f1fc019ab598a344ea2ad7961839021d20b89653",
+   "bytes": 5348
+  },
+  {
+   "id": "lieder-8557c284e0",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/04_Wohl_dem_Mann/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/04_Wohl_dem_Mann",
+   "fast": false,
+   "sha256": "c448ce04647af7a8d67dce7a2c45fd7890fdb9ac9f294881d3dc9a4a6412d943",
+   "bytes": 4270
+  },
+  {
+   "id": "lieder-a9fc0c0c01",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/05_Poesia_di_Metastasio_(I)/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/05_Poesia_di_Metastasio_(I)",
+   "fast": false,
+   "sha256": "4dc4559b64ad729d509c453823b96eb184ce177aba3c6f40a42bf2a9b6b51f92",
+   "bytes": 12547
+  },
+  {
+   "id": "lieder-31394de0e0",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/06_Notturno/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/06_Notturno",
+   "fast": false,
+   "sha256": "b334e7cfaee4691424dcea3c43fd0ddcc0ac8f5f05a769c08951795e799c2241",
+   "bytes": 10688
+  },
+  {
+   "id": "lieder-58c68544fd",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/07_Poesia_di_Metastasio_(II)/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/07_Poesia_di_Metastasio_(II)",
+   "fast": false,
+   "sha256": "5dedad1ece3f98f8780f99a3cc0061b2062923b8bb4fa52b080ae2534b43cc8f",
+   "bytes": 10554
+  },
+  {
+   "id": "lieder-996f9d0705",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/08_Poesie_von_Tieck/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/08_Poesie_von_Tieck",
+   "fast": false,
+   "sha256": "b2cd99623815973d2e63beab47aaff6cc614adda25a1af533f9ef57ee972c300",
+   "bytes": 11432
+  },
+  {
+   "id": "lieder-c26527831b",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/09_Aus_Ariels_Offenbarungen/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/09_Aus_Ariels_Offenbarungen",
+   "fast": true,
+   "sha256": "9654b76a9109e5e3708bfb64cc0ccfccdc2805660d3af4ec23d37ca9e01a3048",
+   "bytes": 6930
+  },
+  {
+   "id": "lieder-9c8e4d091a",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/10_Ida_(aus_Ariels_Offenbarungen)/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/10_Ida_(aus_Ariels_Offenbarungen)",
+   "fast": false,
+   "sha256": "9579bef562adb771cd8260cb1c3cdf62813672f62415d2a3844bf1c1c6bda04a",
+   "bytes": 14175
+  },
+  {
+   "id": "lieder-3bc5006a85",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/11_Aus_Tiecks_Genoveva/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/11_Aus_Tiecks_Genoveva",
+   "fast": false,
+   "sha256": "6efeb99d2953db4b02c3b7d1039ac483deb15be3071c01a8303e155d034f0dc6",
+   "bytes": 5748
+  },
+  {
+   "id": "lieder-24ac76a4d9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/12_Heymdal_(aus_Ariels_Offenbarungen)/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Deutsche_und_Italiänische_Romantische_Gesänge/12_Heymdal_(aus_Ariels_Offenbarungen)",
+   "fast": false,
+   "sha256": "bcb1a273668be0f6f45df7d3b53a14f0ddd7c7098b411bffa1cd7feba4651b7a",
+   "bytes": 5054
+  },
+  {
+   "id": "lieder-97450ff8f3",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge,_Op.3/01_Frühlingsblumen/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge,_Op.3/01_Frühlingsblumen",
+   "fast": false,
+   "sha256": "7d28ede09ae7887e57ca5c4ccfdc136a9430573f17c9880b13631b30289ab620",
+   "bytes": 6085
+  },
+  {
+   "id": "lieder-f32d53b964",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge,_Op.3/02_Der_traurige_Wanderer/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge,_Op.3/02_Der_traurige_Wanderer",
+   "fast": false,
+   "sha256": "93df18f681e90ae03e1f95cc250ae69d1e0db029dbf43f0ecd20b582976d8796",
+   "bytes": 6028
+  },
+  {
+   "id": "lieder-c8f0ba1de2",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge,_Op.3/03_Die_Blume_der_Blumen/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge,_Op.3/03_Die_Blume_der_Blumen",
+   "fast": false,
+   "sha256": "7fc80236345cf167403b6f3308e92be771a1263546d03ab3adc09a4b6dbfcb01",
+   "bytes": 7403
+  },
+  {
+   "id": "lieder-0cc624d7b4",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge,_Op.3/04_Wachtelwacht/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge,_Op.3/04_Wachtelwacht",
+   "fast": false,
+   "sha256": "dcee3b3732255f49fd9aa3962cb93931452c1e093a0df867a39ad7110074b81c",
+   "bytes": 7494
+  },
+  {
+   "id": "lieder-441ff6ae51",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge,_Op.3/05_Betteley_der_Vögel/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge,_Op.3/05_Betteley_der_Vögel",
+   "fast": false,
+   "sha256": "269ce173c4436563f6ad3a92ace293c6902a1c6189af769cfc35feb1aeb56f30",
+   "bytes": 6836
+  },
+  {
+   "id": "lieder-ac0bb78005",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge,_Op.3/06_Kriegslied_des_Mays/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge,_Op.3/06_Kriegslied_des_Mays",
+   "fast": false,
+   "sha256": "fec327220640ffa8c2f9d4abe53b89f0841504de60714522cbcf5277c3b69bfd",
+   "bytes": 5689
+  },
+  {
+   "id": "lieder-50b05abd8f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge,_Op.3/07_Die_Wiese/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge,_Op.3/07_Die_Wiese",
+   "fast": false,
+   "sha256": "d731ee235b4b26d410a41d442768b64a8e389504366bb2495ee2c1f0446722e9",
+   "bytes": 5153
+  },
+  {
+   "id": "lieder-6c8b152127",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge,_Op.3/08_Kaeuzlein/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge,_Op.3/08_Kaeuzlein",
+   "fast": false,
+   "sha256": "ae44aa24fec00d6576392d7c7bf5db87c89c80fe4f6ac55a639a44bb157067e4",
+   "bytes": 5241
+  },
+  {
+   "id": "lieder-b817a0df85",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge,_Op.3/09_Hier_liegt_ein_Spielmann_begraben/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge,_Op.3/09_Hier_liegt_ein_Spielmann_begraben",
+   "fast": false,
+   "sha256": "8816f1b7a59e3cb48feb1f67e7967c6b7940de5e1f4a52bb6b4a633ad1ce9fa0",
+   "bytes": 7488
+  },
+  {
+   "id": "lieder-7f22ab194c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge,_Op.3/10_Der_Mond/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge,_Op.3/10_Der_Mond",
+   "fast": false,
+   "sha256": "942c216343fb7e4e3477d138796fdae9c0875108ab5db9effdfe4422e6ba743c",
+   "bytes": 6577
+  },
+  {
+   "id": "lieder-6b14eeb421",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge,_Op.3/11_An_Maria_(aus_Novalis_geistlichen_Liedern)/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge,_Op.3/11_An_Maria_(aus_Novalis_geistlichen_Liedern)",
+   "fast": false,
+   "sha256": "03a648131f48c70c05b0cee7a994366076591698085a0589ccba2cf188a39ed0",
+   "bytes": 6508
+  },
+  {
+   "id": "lieder-95c6e14ecc",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge,_Op.3/12_Duettino/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge,_Op.3/12_Duettino",
+   "fast": false,
+   "sha256": "4ef7ca49eb522030ab436b1613610b557f21236f6c5a2b5e75ea5f82452daeb8",
+   "bytes": 13862
+  },
+  {
+   "id": "lieder-39ecf5c453",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge/01_Erinnrung_zum_Bach/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge/01_Erinnrung_zum_Bach",
+   "fast": false,
+   "sha256": "47c4e5e6b6143857fd9b0f6865d1ecaabe032078e37e89e219125617b194d2cb",
+   "bytes": 5134
+  },
+  {
+   "id": "lieder-d293486817",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge/02_Der_Sänger_geht/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge/02_Der_Sänger_geht",
+   "fast": false,
+   "sha256": "72dfcc9a137c9b5d3b30c2d3c2e2de741ec1f31cdd246891010b5b4f306c74dc",
+   "bytes": 8422
+  },
+  {
+   "id": "lieder-c013ed0bee",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge/03_Nach_Sevilla/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge/03_Nach_Sevilla",
+   "fast": false,
+   "sha256": "53f34cd1216b353dc7895237c96f1a6b83329e8b0a3e427958078c4fe33630ca",
+   "bytes": 7149
+  },
+  {
+   "id": "lieder-323a887c39",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge/04_Vaters_Klage/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge/04_Vaters_Klage",
+   "fast": false,
+   "sha256": "7f5de618c492f0e3b4536b0979509922fa5f9dcf098ee12b69bc90f9cd1eb15c",
+   "bytes": 4415
+  },
+  {
+   "id": "lieder-082c0cf9ef",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge/05_Für_die_Laute_componirt/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge/05_Für_die_Laute_componirt",
+   "fast": true,
+   "sha256": "f0cdbceb80ab546fe21ab0ac774533790c50d12b87001d9e92e955ac83ce2f98",
+   "bytes": 3966
+  },
+  {
+   "id": "lieder-8f41be6ec0",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge/06_Unruhiger_Schlaf/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge/06_Unruhiger_Schlaf",
+   "fast": false,
+   "sha256": "cbd8a08596415a3bf14ae12391f67fa5dd9d9a3400a24732aca0d087d80947b5",
+   "bytes": 7540
+  },
+  {
+   "id": "lieder-703036fa4f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge/07_Volkslied/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge/07_Volkslied",
+   "fast": false,
+   "sha256": "fbb75d101f2580c0e9500bba0c11313e68d0bfe048562c8eada7b4f2811ea16d",
+   "bytes": 3912
+  },
+  {
+   "id": "lieder-a42acc8bc8",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge/08_Ein_recht_Gemüth/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge/08_Ein_recht_Gemüth",
+   "fast": false,
+   "sha256": "3d16818f3a2931fe9099f476f72dc8469f6f2158d057a3d6f098defc54af4278",
+   "bytes": 6162
+  },
+  {
+   "id": "lieder-a5194fd820",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge/09_Der_Spinnerin_Nachtlied/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge/09_Der_Spinnerin_Nachtlied",
+   "fast": false,
+   "sha256": "2f868532bdf87fd0b1aa12300f2788b555cfe24554c0fcecbe97fa24d5f22bf2",
+   "bytes": 4493
+  },
+  {
+   "id": "lieder-a5575cd11a",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge/10_Die_Veilchen/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge/10_Die_Veilchen",
+   "fast": false,
+   "sha256": "e95ab5e9841bfdcdbffd3593d0627c667945e2a33c8888f279178dbb7556cdf9",
+   "bytes": 5459
+  },
+  {
+   "id": "lieder-73a9282b0d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge/11_Daphne_am_Bach/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge/11_Daphne_am_Bach",
+   "fast": false,
+   "sha256": "3c9f0f8364ee2a11be2f8003a47dcde69d03c64b5ec577e0f6896a5435303e64",
+   "bytes": 5497
+  },
+  {
+   "id": "lieder-8c3c008b18",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Reichardt,_Louise/Zwölf_Gesänge/12_Aus_Novalis_Hymnen_an_die_Nacht/score.mxl",
+   "name": "Reichardt,_Louise/Zwölf_Gesänge/12_Aus_Novalis_Hymnen_an_die_Nacht",
+   "fast": false,
+   "sha256": "ddcf3dfee983bcb19f8db2328c54704f6df2a7cd0ee6fa3f7e21706c5dedb907",
+   "bytes": 19208
+  },
+  {
+   "id": "lieder-58f876f513",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/4_Lieder,_Op.96/1_Die_Sterne,_D.939/score.mxl",
+   "name": "Schubert,_Franz/4_Lieder,_Op.96/1_Die_Sterne,_D.939",
+   "fast": false,
+   "sha256": "ddf371050e7c060b0c6995ea1396cb194bca8695bbfea4d6b0895d7373fb65b7",
+   "bytes": 38573
+  },
+  {
+   "id": "lieder-e8c4af36d8",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/4_Lieder,_Op.96/2_Jägers_Liebeslied,_D.909/score.mxl",
+   "name": "Schubert,_Franz/4_Lieder,_Op.96/2_Jägers_Liebeslied,_D.909",
+   "fast": false,
+   "sha256": "e7bd1acdf63f1e206f290d2b02448e01d06aac172cb04a7ae94646b392acd2bb",
+   "bytes": 22941
+  },
+  {
+   "id": "lieder-9f87bd6a98",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/4_Lieder,_Op.96/3_Wandrers_Nachtlied,_D.768/score.mxl",
+   "name": "Schubert,_Franz/4_Lieder,_Op.96/3_Wandrers_Nachtlied,_D.768",
+   "fast": false,
+   "sha256": "021dc32d546f8f8014612fa4246b8a8cace881e09451d275abc64c01cdd14a53",
+   "bytes": 8167
+  },
+  {
+   "id": "lieder-abf8273e3e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/4_Lieder,_Op.96/4_Fischerweise,_D.881/score.mxl",
+   "name": "Schubert,_Franz/4_Lieder,_Op.96/4_Fischerweise,_D.881",
+   "fast": false,
+   "sha256": "cfceafa38de3f20f9c4eab26645df23ec0d71ab73d5636231624bf398575560f",
+   "bytes": 26663
+  },
+  {
+   "id": "lieder-f014e72b4f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/01_Das_Wandern/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/01_Das_Wandern",
+   "fast": false,
+   "sha256": "5ed3494557a252ff4c343590d9ffb0a648c6efc543e8eb980a162994eb92d406",
+   "bytes": 7242
+  },
+  {
+   "id": "lieder-736ab7ec7b",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/02_Wohin/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/02_Wohin",
+   "fast": false,
+   "sha256": "108dc81ac31ac2155904a965f7c50f9b787026c89299fb32c345c1c6c55b1a3f",
+   "bytes": 25643
+  },
+  {
+   "id": "lieder-61642363c8",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/03_Halt!/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/03_Halt!",
+   "fast": false,
+   "sha256": "68feb2cc2c73c11d2a854dcb1aa77bc3cad58f1ff490b39594304a2c30abe36f",
+   "bytes": 22078
+  },
+  {
+   "id": "lieder-2062a5c094",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/04_Danksagung_an_den_Bach/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/04_Danksagung_an_den_Bach",
+   "fast": false,
+   "sha256": "07d165047ab039993e4511bfb4ebd1b454276e70d29bf6b0fd0488284295f68f",
+   "bytes": 12607
+  },
+  {
+   "id": "lieder-e25e3fcd31",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/05_Am_Feierabend/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/05_Am_Feierabend",
+   "fast": false,
+   "sha256": "36798a83e2ac3df46a4cd1a97669b8ae5d299cdee88e8da501d4e23cf9e67210",
+   "bytes": 24792
+  },
+  {
+   "id": "lieder-f8b3bdf881",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/06_Der_Neugierige/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/06_Der_Neugierige",
+   "fast": false,
+   "sha256": "1a11e3656f9b2c39e97fde4ae9effa54418ab05178b91ce00bab4ef2f79815b6",
+   "bytes": 17926
+  },
+  {
+   "id": "lieder-39d5a59d45",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/07_Ungeduld/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/07_Ungeduld",
+   "fast": false,
+   "sha256": "6a658c3f3aa8ac06e272d6a1a09a4405e3091bfd2912deb8a511e3a32cfe3d97",
+   "bytes": 16304
+  },
+  {
+   "id": "lieder-c075a39bec",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/08_Morgengruß/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/08_Morgengruß",
+   "fast": false,
+   "sha256": "69103f5cd0e7667474bb963f23ae57eca1b8bdf22122041729fcb22c30ce92b9",
+   "bytes": 11070
+  },
+  {
+   "id": "lieder-ac74cb1eef",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/09_Des_Müllers_Blumen/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/09_Des_Müllers_Blumen",
+   "fast": true,
+   "sha256": "850f7be5dc7068a0e360d261ef23febfd45161f27583a2627333e8250dcce9cc",
+   "bytes": 8486
+  },
+  {
+   "id": "lieder-5b48159b99",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/10_Tränenregen/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/10_Tränenregen",
+   "fast": false,
+   "sha256": "ab2eb96de093198dde61e48ed003ee70bdb4cd8e739eb4619a94d2832f44a7e8",
+   "bytes": 15305
+  },
+  {
+   "id": "lieder-a61f08be9f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/11_Mein!/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/11_Mein!",
+   "fast": false,
+   "sha256": "94eeb93787bf6f35e9bb8bc9e8a5a0839f64c2510be4634be20e3480972fd5c6",
+   "bytes": 27612
+  },
+  {
+   "id": "lieder-123716cbf4",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/12_Pause/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/12_Pause",
+   "fast": false,
+   "sha256": "d17877bd28c5c7c62d8bb793739520f13c0e15c17b6b37f058791867cdfbeb5b",
+   "bytes": 23136
+  },
+  {
+   "id": "lieder-f7f8a1a383",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/13_Mit_dem_grünen_Lautenbande/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/13_Mit_dem_grünen_Lautenbande",
+   "fast": false,
+   "sha256": "0791f8a5683dbfb1b22ef5b17c535050646bb0bb9d51ffb19b7f1accb5240509",
+   "bytes": 10225
+  },
+  {
+   "id": "lieder-97661d555f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/14_Der_Jäger/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/14_Der_Jäger",
+   "fast": false,
+   "sha256": "9d713b41159de2370348c9b878b657bba55204ebced157b118a662c714d1608e",
+   "bytes": 12273
+  },
+  {
+   "id": "lieder-343b111190",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/15_Eifersucht_und_Stolz/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/15_Eifersucht_und_Stolz",
+   "fast": false,
+   "sha256": "7b1edcb9f1fadf2c85f92eeba41ae5568ad0461dee46254637e04f6d3736e54b",
+   "bytes": 20768
+  },
+  {
+   "id": "lieder-3783f34851",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/16_Die_liebe_Farbe/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/16_Die_liebe_Farbe",
+   "fast": false,
+   "sha256": "e9565c82716b24367f73e46db1950ecafd378975975dae313b3db42c15743caa",
+   "bytes": 12129
+  },
+  {
+   "id": "lieder-83807a1844",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/17_Die_böse_Farbe/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/17_Die_böse_Farbe",
+   "fast": false,
+   "sha256": "769902ee057dc8b6f316b15ee9b00c1e3861ee1fd7e9ae32815aec3289b61769",
+   "bytes": 26901
+  },
+  {
+   "id": "lieder-b5c622d5eb",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/18_Trockne_Blumen/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/18_Trockne_Blumen",
+   "fast": false,
+   "sha256": "5b48d196bb91569df7508f9176d25fd5f88c9a3dec87c0004ae6d25c760f48f3",
+   "bytes": 19513
+  },
+  {
+   "id": "lieder-f5e37045cc",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/19_Der_Müller_und_der_Bach/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/19_Der_Müller_und_der_Bach",
+   "fast": false,
+   "sha256": "50a37a570c6dcd3caa06222f0f0cc26718d5c1cf1445104440084f88a5d2ce34",
+   "bytes": 17417
+  },
+  {
+   "id": "lieder-60342a0dcb",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Die_schöne_Müllerin,_D.795/20_Des_Baches_Wiegenlied/score.mxl",
+   "name": "Schubert,_Franz/Die_schöne_Müllerin,_D.795/20_Des_Baches_Wiegenlied",
+   "fast": false,
+   "sha256": "7647fff1e845bdc834bd1dc5d0f6b50945f751757200124fc51c04ef0105d181",
+   "bytes": 14637
+  },
+  {
+   "id": "lieder-cd0a9488a3",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Op.52/1_Ellens_Gesang_I,_D.837/score.mxl",
+   "name": "Schubert,_Franz/Op.52/1_Ellens_Gesang_I,_D.837",
+   "fast": false,
+   "sha256": "4431ccaf468f785487752fd88bca27b213c5a3bdfcbdcbcaa7d9ab93c8a49c41",
+   "bytes": 51855
+  },
+  {
+   "id": "lieder-e6b4cb8daa",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Op.52/2_Ellens_Gesang_II,_D.838/score.mxl",
+   "name": "Schubert,_Franz/Op.52/2_Ellens_Gesang_II,_D.838",
+   "fast": false,
+   "sha256": "7038ebc5437b123db065366ed425ba3c1c0944c6ff379a6e5287f4e6d4104cc7",
+   "bytes": 30141
+  },
+  {
+   "id": "lieder-993371c134",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Op.52/3_Bootgesang,_D.835/score.mxl",
+   "name": "Schubert,_Franz/Op.52/3_Bootgesang,_D.835",
+   "fast": false,
+   "sha256": "41b90618981f60d92e795ef16623f794093b793828b1481eeb3969d24c6f6847",
+   "bytes": 23838
+  },
+  {
+   "id": "lieder-1503438af7",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Op.52/4_Coronach,_D.836/score.mxl",
+   "name": "Schubert,_Franz/Op.52/4_Coronach,_D.836",
+   "fast": false,
+   "sha256": "62665ef4305c426d42f785f9bdab5f519878bb76075a8d1bc16414eaaee368a4",
+   "bytes": 16895
+  },
+  {
+   "id": "lieder-2d9ce3d636",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Op.52/5_Normans_Gesang,_D.846/score.mxl",
+   "name": "Schubert,_Franz/Op.52/5_Normans_Gesang,_D.846",
+   "fast": false,
+   "sha256": "4e20ee5f4947509cd072b1cb9abb67b0131bdb07e58075ec9c44d6175ba99b80",
+   "bytes": 52322
+  },
+  {
+   "id": "lieder-4ff3d8f039",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Op.52/6_Ellens_Gesang_III,_D.839_(Ave_Maria)/score.mxl",
+   "name": "Schubert,_Franz/Op.52/6_Ellens_Gesang_III,_D.839_(Ave_Maria)",
+   "fast": false,
+   "sha256": "891575960407e0cbf4b343e4603e76cf7cf4375d92bb2ba66539e68f96d9c43a",
+   "bytes": 18106
+  },
+  {
+   "id": "lieder-27cbcf9865",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Op.52/7_Lied_des_gefangenen_Jägers,_D.843/score.mxl",
+   "name": "Schubert,_Franz/Op.52/7_Lied_des_gefangenen_Jägers,_D.843",
+   "fast": false,
+   "sha256": "06e2366847a4daf188ff64895ddfb8d5ab394ede7f36aa3a80d57af11aa60cdc",
+   "bytes": 31458
+  },
+  {
+   "id": "lieder-885b9b5568",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Op.59/1_Du_liebst_mich_nicht/score.mxl",
+   "name": "Schubert,_Franz/Op.59/1_Du_liebst_mich_nicht",
+   "fast": false,
+   "sha256": "4cdacc807e2fa58d99312071e81dd33763568293a95ebbbaaa048bb9bbccdf4e",
+   "bytes": 18527
+  },
+  {
+   "id": "lieder-29a42ae489",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Op.59/2_Dass_sie_hier_gewesen/score.mxl",
+   "name": "Schubert,_Franz/Op.59/2_Dass_sie_hier_gewesen",
+   "fast": true,
+   "sha256": "0a5a56e04503b7e6c0e6269f695f0ec859f756954faa70351e028f8c462d7230",
+   "bytes": 17888
+  },
+  {
+   "id": "lieder-10a8e6fb09",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Op.59/3_Du_bist_die_Ruh/score.mxl",
+   "name": "Schubert,_Franz/Op.59/3_Du_bist_die_Ruh",
+   "fast": false,
+   "sha256": "c59b0759332ef0dd373c8f90b5e991319366de18f27aa37d5d005a8eeab2dcf8",
+   "bytes": 17955
+  },
+  {
+   "id": "lieder-a76187f13d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Op.59/4_Lachen_und_Weinen/score.mxl",
+   "name": "Schubert,_Franz/Op.59/4_Lachen_und_Weinen",
+   "fast": false,
+   "sha256": "93a89dafde08fb53e53ea77ec6463b19063a8d54e31a1af1a9a965cccc9db83d",
+   "bytes": 17549
+  },
+  {
+   "id": "lieder-d6077bd443",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/01_Liebesbotschaft/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/01_Liebesbotschaft",
+   "fast": false,
+   "sha256": "400afdf2388ebbe11277d2d55306d4c74ab40f0f2ad9755d446c893e6fc7c8d3",
+   "bytes": 29187
+  },
+  {
+   "id": "lieder-3e9b7f3d90",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/02_Kriegers_Ahnung/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/02_Kriegers_Ahnung",
+   "fast": false,
+   "sha256": "3bd83ad8751b9f6ae368d839ce10e7cdac774b449b503a6233120ba524829f2c",
+   "bytes": 37178
+  },
+  {
+   "id": "lieder-fef9bf39dc",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/03_Frühlingssehnsucht/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/03_Frühlingssehnsucht",
+   "fast": false,
+   "sha256": "c10f89824ada07eb34b73f0c151ddd030738390db8bbe9edeb65fe9225af3890",
+   "bytes": 25295
+  },
+  {
+   "id": "lieder-2eaf429728",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/04_Ständchen/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/04_Ständchen",
+   "fast": false,
+   "sha256": "f094cb4601b9c786509ea95b892be739cbf3bc2e2f4542c51951a3bf5ab520c2",
+   "bytes": 19522
+  },
+  {
+   "id": "lieder-a60bc5f81b",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/05_Aufenthalt/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/05_Aufenthalt",
+   "fast": false,
+   "sha256": "ba2b2bfc729e71054cf90d37778a98c6e0c60ca75b2f440e9e7c71c6ea1c3d7f",
+   "bytes": 43566
+  },
+  {
+   "id": "lieder-287d7f19b8",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/06_In_der_Ferne/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/06_In_der_Ferne",
+   "fast": false,
+   "sha256": "758f895cc26606c0163516f01848767df94d9fb29b6eeedebb4c40530e544908",
+   "bytes": 31755
+  },
+  {
+   "id": "lieder-c8b308f428",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/07_Abschied/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/07_Abschied",
+   "fast": false,
+   "sha256": "d4944940ef1c05671b8d2a0122b2ce67159cf2e9d9b7a16d4f2389fa431182da",
+   "bytes": 49361
+  },
+  {
+   "id": "lieder-78f96744a5",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/08_Der_Atlas/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/08_Der_Atlas",
+   "fast": false,
+   "sha256": "9bc1ce454beb86830be49bbe2b58946d0a4beb8e01d0b438479216e2637cc292",
+   "bytes": 19398
+  },
+  {
+   "id": "lieder-fa18d7d301",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/09_Ihr_Bild/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/09_Ihr_Bild",
+   "fast": false,
+   "sha256": "54bc48a30d547b54c7d13f24483b6145a43df92b03f87838559850918c2222c8",
+   "bytes": 10987
+  },
+  {
+   "id": "lieder-e47f5f2b9e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/10_Das_Fischermädchen/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/10_Das_Fischermädchen",
+   "fast": false,
+   "sha256": "2d262064c2655683f1955b50d91bb6e5920d0642f6cff58b9781bb76a4745c48",
+   "bytes": 21972
+  },
+  {
+   "id": "lieder-0f94f1e53f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/11_Die_Stadt/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/11_Die_Stadt",
+   "fast": false,
+   "sha256": "0f4cc982a1f5539e7d4eb0f448c6a513d87e776c96a39f6c88d06c76d5c521af",
+   "bytes": 17701
+  },
+  {
+   "id": "lieder-caba2320cd",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/12_Am_Meer/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/12_Am_Meer",
+   "fast": false,
+   "sha256": "68e0e8de6f8e96dc089569b716bd45c71753b5c600cd2ca2cf76ee78c9e60009",
+   "bytes": 18250
+  },
+  {
+   "id": "lieder-f1d9e35cf9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/13_Der_Doppelgänger/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/13_Der_Doppelgänger",
+   "fast": false,
+   "sha256": "8caecde446aa20853d57fdcc9ce21d9f8f3796e6d3a4177bd2fe8e3732f86125",
+   "bytes": 12484
+  },
+  {
+   "id": "lieder-cb73425336",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Schwanengesang,_D.957/14_Die_Taubenpost/score.mxl",
+   "name": "Schubert,_Franz/Schwanengesang,_D.957/14_Die_Taubenpost",
+   "fast": false,
+   "sha256": "8028afd5ad14f872072f994ef3762ecccf3f3095036568a8e405a143e91cc169",
+   "bytes": 36288
+  },
+  {
+   "id": "lieder-0b4537527e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/01_Gute_Nacht/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/01_Gute_Nacht",
+   "fast": false,
+   "sha256": "c1ca4097a3d8aa8836fb9e097058179001463fc19a1d280570364fcf5e6ba563",
+   "bytes": 29857
+  },
+  {
+   "id": "lieder-ca2b8325be",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/02_Die_Wetterfahne/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/02_Die_Wetterfahne",
+   "fast": false,
+   "sha256": "11aa24c1f06e371bdb6f580b49d104ad8c57f4218b54828d566837ccc0f753d7",
+   "bytes": 18672
+  },
+  {
+   "id": "lieder-60d6dbaee5",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/03_Gefror’ne_Thränen/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/03_Gefror’ne_Thränen",
+   "fast": false,
+   "sha256": "9bf993c4a8ecb53e67bff076c4c5bdaa56a97223159f1704f9b3ac9f8aa356f1",
+   "bytes": 16244
+  },
+  {
+   "id": "lieder-6c8ace123c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/04_Erstarrung/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/04_Erstarrung",
+   "fast": true,
+   "sha256": "61479cbae30a0889fc6eab15e75f6b797e868702bfdd619e5e7a87d68ceab6b7",
+   "bytes": 41994
+  },
+  {
+   "id": "lieder-f3d7700e9f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/05_Der_Lindenbaum/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/05_Der_Lindenbaum",
+   "fast": false,
+   "sha256": "2e34c59329cc421b32efcc9d834ebdcca038486ad5fe5b21a324135d69e90ddb",
+   "bytes": 32696
+  },
+  {
+   "id": "lieder-eecdaba890",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/06_Wasserfluth/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/06_Wasserfluth",
+   "fast": false,
+   "sha256": "2069aedf247210f5574bb05b8768e9b48b15b52a4921d2de266d92fe54ced1a1",
+   "bytes": 12277
+  },
+  {
+   "id": "lieder-4bf6432f2f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/07_Auf_dem_Flusse/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/07_Auf_dem_Flusse",
+   "fast": false,
+   "sha256": "1eea1a1ec558c06785198bd2f1477d5d6019608d311aa36168889216955faaea",
+   "bytes": 24715
+  },
+  {
+   "id": "lieder-1000038844",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/08_Rückblick/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/08_Rückblick",
+   "fast": false,
+   "sha256": "bafb0a1fc589ebb356d26ee25d53634c7cd03669fe211d9897a3d542de65967f",
+   "bytes": 30508
+  },
+  {
+   "id": "lieder-c40fea9fcd",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/09_Irrlicht/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/09_Irrlicht",
+   "fast": false,
+   "sha256": "a5f289125c374d851c27aed2633fd7855b5d0036632ca781141c095eefb3f881",
+   "bytes": 14542
+  },
+  {
+   "id": "lieder-19c64ccaaa",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/10_Rast_(Spätere_Fassung)/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/10_Rast_(Spätere_Fassung)",
+   "fast": false,
+   "sha256": "22b51282684871ca46294f2b2bcc1c27b257f345294bd46d4ea13b23d2b890cf",
+   "bytes": 16698
+  },
+  {
+   "id": "lieder-d1ed1f6167",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/11_Frühlingstraum/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/11_Frühlingstraum",
+   "fast": false,
+   "sha256": "888ceeee93e2f924428039db213d4678ba086e00791845c6e7b442a419d820b9",
+   "bytes": 26983
+  },
+  {
+   "id": "lieder-aa33a7c97a",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/12_Einsamkeit_(Urspruengliche_Fassung)/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/12_Einsamkeit_(Urspruengliche_Fassung)",
+   "fast": false,
+   "sha256": "84e4606b5b116e2aa1970f8feaf1804d3477e52979077ec15e76e04b00dd8e66",
+   "bytes": 16472
+  },
+  {
+   "id": "lieder-874a346ff8",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/13_Die_Post/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/13_Die_Post",
+   "fast": false,
+   "sha256": "d365d75b3d1d9b454a0c4665ac8090f057ba7e5bad7db48fa046da93ebc7dfc5",
+   "bytes": 28484
+  },
+  {
+   "id": "lieder-08423d147c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/14_Der_greise_Kopf/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/14_Der_greise_Kopf",
+   "fast": false,
+   "sha256": "f27d79de57fd9b10b04636eadfd30baf0cc7ba423a3f6a2178d2476ee72cb2f1",
+   "bytes": 12819
+  },
+  {
+   "id": "lieder-70d48082bb",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/15_Die_Kraehe/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/15_Die_Kraehe",
+   "fast": false,
+   "sha256": "6a760a6a085b8cdbc2f7ed570a5797dbdd604c417bc9ba253c0302f77b2651c4",
+   "bytes": 17047
+  },
+  {
+   "id": "lieder-ece624e49b",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/16_Letzte_Hoffnung/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/16_Letzte_Hoffnung",
+   "fast": false,
+   "sha256": "382de693e36a2caa2eb8773675945a802e34716c9e61072a9591535588c520bb",
+   "bytes": 15776
+  },
+  {
+   "id": "lieder-74225606e9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/17_Im_Dorfe/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/17_Im_Dorfe",
+   "fast": false,
+   "sha256": "28b202863dd7dcf77d742f8a111bca607421da8ee042f613ba0c78ee2c8e6c58",
+   "bytes": 25929
+  },
+  {
+   "id": "lieder-630321c76a",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/18_Der_stuermische_Morgen/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/18_Der_stuermische_Morgen",
+   "fast": false,
+   "sha256": "5eee6eea8ddf421d91f82bbb0bfc52d28d45757ce7aea4082e7890b21b232e58",
+   "bytes": 12924
+  },
+  {
+   "id": "lieder-f5052558b5",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/19_Täuschung/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/19_Täuschung",
+   "fast": false,
+   "sha256": "e860ed7cf5fd671240f1ab08e66ecf23a2409a926cbff6f263898353051faed5",
+   "bytes": 13784
+  },
+  {
+   "id": "lieder-9c733978ae",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/20_Der_Wegweiser/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/20_Der_Wegweiser",
+   "fast": false,
+   "sha256": "4ee617cc9ac140e0d41416844e323e7a1684ffbb51b149eb3ebbc6d04cd19940",
+   "bytes": 21238
+  },
+  {
+   "id": "lieder-655378c6b9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/21_Das_Wirthshaus/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/21_Das_Wirthshaus",
+   "fast": false,
+   "sha256": "033323aec47e010f7024735168560d8a282a51b0ee1d124a313aa82873390fff",
+   "bytes": 16787
+  },
+  {
+   "id": "lieder-47ebc56e64",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/22_Muth/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/22_Muth",
+   "fast": false,
+   "sha256": "887be6cb41b5f3d4290de4de421a677d9fdd203e49e767fbb757e6e0a71c0e42",
+   "bytes": 14492
+  },
+  {
+   "id": "lieder-40855be3eb",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/23_Die_Nebensonnen/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/23_Die_Nebensonnen",
+   "fast": false,
+   "sha256": "311231225e0c33461bf86d87fa46c6788b31b28c4d677592caf28933552c9884",
+   "bytes": 11626
+  },
+  {
+   "id": "lieder-5f17d0dbb3",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/Winterreise,_D.911/24_Der_Leiermann_(Spätere_Fassung)/score.mxl",
+   "name": "Schubert,_Franz/Winterreise,_D.911/24_Der_Leiermann_(Spätere_Fassung)",
+   "fast": true,
+   "sha256": "22f9665b3e1844620e126e1be91b54fe6377c5dde6aeb4d39f8ab42b6f396732",
+   "bytes": 11922
+  },
+  {
+   "id": "lieder-2481625044",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/_/An_die_Musik,_D.547/score.mxl",
+   "name": "Schubert,_Franz/_/An_die_Musik,_D.547",
+   "fast": false,
+   "sha256": "cd4b70185b9e58d4172d4e5aaf7a3e3c656619dbb923bb6b250b20ac294bde09",
+   "bytes": 10885
+  },
+  {
+   "id": "lieder-84b7028ea6",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/_/Das_Rosenband,_D.280/score.mxl",
+   "name": "Schubert,_Franz/_/Das_Rosenband,_D.280",
+   "fast": false,
+   "sha256": "9c1ae71fb22db997d9513813be1a261764cbb9cc8b8ac689111f1b4d63a7638c",
+   "bytes": 11072
+  },
+  {
+   "id": "lieder-0883409580",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schubert,_Franz/_/Ständchen,_D.889/score.mxl",
+   "name": "Schubert,_Franz/_/Ständchen,_D.889",
+   "fast": false,
+   "sha256": "efe1352629bbf180f18f604ec50a00665986ed7c69d3956f053ec3347c0a174d",
+   "bytes": 13717
+  },
+  {
+   "id": "lieder-00a0d2b19d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/6_Lieder,_Op.13/1_Ich_stand_in_dunklen_Träumen/score.mxl",
+   "name": "Schumann,_Clara/6_Lieder,_Op.13/1_Ich_stand_in_dunklen_Träumen",
+   "fast": false,
+   "sha256": "8a0c5f93aa1aa50c1c9b04f9e36a3a28c93ed60500575edb8d2e7b95aacff63c",
+   "bytes": 16151
+  },
+  {
+   "id": "lieder-733411776c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/6_Lieder,_Op.13/2_Sie_liebten_sich_beide/score.mxl",
+   "name": "Schumann,_Clara/6_Lieder,_Op.13/2_Sie_liebten_sich_beide",
+   "fast": false,
+   "sha256": "ed4fb377bf7d62ac0c23e958f426dbd5a7601b01c48f7ad342cdc9f610604f6b",
+   "bytes": 12264
+  },
+  {
+   "id": "lieder-3fc3fa583c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/6_Lieder,_Op.13/3_Liebeszauber/score.mxl",
+   "name": "Schumann,_Clara/6_Lieder,_Op.13/3_Liebeszauber",
+   "fast": false,
+   "sha256": "c51c42a5eee0b00d1c44d4a1242c7e5b4cbaabc4cb16a47058963eb1567d6d48",
+   "bytes": 37027
+  },
+  {
+   "id": "lieder-7f4164c6f9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/6_Lieder,_Op.13/4_Der_Mond_kommt_still_gegangen/score.mxl",
+   "name": "Schumann,_Clara/6_Lieder,_Op.13/4_Der_Mond_kommt_still_gegangen",
+   "fast": false,
+   "sha256": "fd227e800117c852dd0b5d5a981939487e82063a9ba794c882208c380dccbe1d",
+   "bytes": 13126
+  },
+  {
+   "id": "lieder-ba95dad3fc",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/6_Lieder,_Op.13/5_Ich_hab’_in_Deinem_Auge/score.mxl",
+   "name": "Schumann,_Clara/6_Lieder,_Op.13/5_Ich_hab’_in_Deinem_Auge",
+   "fast": false,
+   "sha256": "0a8b04e930dd5f3050fb13e3ce15edc416a14ce721a71639dd013472d2f35f60",
+   "bytes": 14522
+  },
+  {
+   "id": "lieder-c4250bda5e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/6_Lieder,_Op.13/6_Die_stille_Lotosblume/score.mxl",
+   "name": "Schumann,_Clara/6_Lieder,_Op.13/6_Die_stille_Lotosblume",
+   "fast": false,
+   "sha256": "b54c1d64f33946a2170a88f27977d51346e6888d00471d766cf1a8c18b2978b7",
+   "bytes": 22089
+  },
+  {
+   "id": "lieder-52b4ec6a04",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/6_Lieder,_Op.23/1_Was_weinst_du,_Blümlein/score.mxl",
+   "name": "Schumann,_Clara/6_Lieder,_Op.23/1_Was_weinst_du,_Blümlein",
+   "fast": false,
+   "sha256": "f801f6363d56de10f6ba0796dc7c55fc6da22e097c4e35922fe3d71d8a0da31c",
+   "bytes": 15000
+  },
+  {
+   "id": "lieder-2ba16671e3",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/6_Lieder,_Op.23/2_An_einem_lichten_Morgen/score.mxl",
+   "name": "Schumann,_Clara/6_Lieder,_Op.23/2_An_einem_lichten_Morgen",
+   "fast": false,
+   "sha256": "12cb3cf1a7d6c90903fa624218f64f6489a3df4fbb63dcc5a05a28318b906e11",
+   "bytes": 22880
+  },
+  {
+   "id": "lieder-b81a488679",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/6_Lieder,_Op.23/3_Geheimes_Flüstern_hier_und_dort/score.mxl",
+   "name": "Schumann,_Clara/6_Lieder,_Op.23/3_Geheimes_Flüstern_hier_und_dort",
+   "fast": false,
+   "sha256": "99566002dca4d2ed45e478cea13a3d601b73947e38d48c2fca69ba7a04a1937b",
+   "bytes": 14656
+  },
+  {
+   "id": "lieder-0db6ed9130",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/6_Lieder,_Op.23/4_Auf_einem_grünen_Hügel/score.mxl",
+   "name": "Schumann,_Clara/6_Lieder,_Op.23/4_Auf_einem_grünen_Hügel",
+   "fast": false,
+   "sha256": "7ddad682c4ada79518498142d0145e82c0873843a77652352fc464c3c0963aed",
+   "bytes": 10798
+  },
+  {
+   "id": "lieder-bd7163c9c8",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/6_Lieder,_Op.23/5_Das_ist_ein_Tag,_der_klingen_mag/score.mxl",
+   "name": "Schumann,_Clara/6_Lieder,_Op.23/5_Das_ist_ein_Tag,_der_klingen_mag",
+   "fast": false,
+   "sha256": "a9d886a56e3f841f2b0c72df2cc06eb4c36755f5febbd039f02048b4bec259ab",
+   "bytes": 13994
+  },
+  {
+   "id": "lieder-2dcc18c550",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/6_Lieder,_Op.23/6_O_Lust,_o_Lust/score.mxl",
+   "name": "Schumann,_Clara/6_Lieder,_Op.23/6_O_Lust,_o_Lust",
+   "fast": false,
+   "sha256": "6d5ee677ba0e549542b6becda7f70f35845f71f6f3e138df3aba04b0b8a07935",
+   "bytes": 15507
+  },
+  {
+   "id": "lieder-0051007686",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/Lieder,_Op.12/04_Liebst_du_um_Schönheit/score.mxl",
+   "name": "Schumann,_Clara/Lieder,_Op.12/04_Liebst_du_um_Schönheit",
+   "fast": false,
+   "sha256": "65d3d1f8ca2d00237d6760fe99843937c79934438678ea4dd2a7d52072c24151",
+   "bytes": 17975
+  },
+  {
+   "id": "lieder-8e16337031",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/_/Die_gute_Nacht/score.mxl",
+   "name": "Schumann,_Clara/_/Die_gute_Nacht",
+   "fast": false,
+   "sha256": "e300506f6ca0c9964dabd55f445a69d1ff34733ebbafd06841b21b997ca0dbc3",
+   "bytes": 14494
+  },
+  {
+   "id": "lieder-0bbc50e2a8",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Clara/_/Lorelei/score.mxl",
+   "name": "Schumann,_Clara/_/Lorelei",
+   "fast": false,
+   "sha256": "1669ad98e06c046d1c4d3d80fddccf3542dff74bfcfe93aeec6a6edceb288dbd",
+   "bytes": 35565
+  },
+  {
+   "id": "lieder-df3ade9e8e",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/5_Lieder_und_Gesänge,_Op.127/1_Sängers_Trost/score.mxl",
+   "name": "Schumann,_Robert/5_Lieder_und_Gesänge,_Op.127/1_Sängers_Trost",
+   "fast": false,
+   "sha256": "c211a93d19358c84311b78c7ae4fd84ab862ce01bade43bc5d7f3b58091b47c0",
+   "bytes": 13682
+  },
+  {
+   "id": "lieder-7bb5489fef",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/5_Lieder_und_Gesänge,_Op.127/2_Dein_Angesicht/score.mxl",
+   "name": "Schumann,_Robert/5_Lieder_und_Gesänge,_Op.127/2_Dein_Angesicht",
+   "fast": true,
+   "sha256": "4e17db51b5469cf7bb65b74d975a415fd60754baddeba7bc682f0b050e3b0d10",
+   "bytes": 12627
+  },
+  {
+   "id": "lieder-c3353647c4",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/5_Lieder_und_Gesänge,_Op.127/3_Es_leuchtet_meine_Liebe/score.mxl",
+   "name": "Schumann,_Robert/5_Lieder_und_Gesänge,_Op.127/3_Es_leuchtet_meine_Liebe",
+   "fast": false,
+   "sha256": "665e568d3e9ef52b432b13a97f51397b4f3f1b7437b3d1cfb224fd2273ca1ffc",
+   "bytes": 25655
+  },
+  {
+   "id": "lieder-d59c2f2d3d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/5_Lieder_und_Gesänge,_Op.127/4_Mein_altes_Ross/score.mxl",
+   "name": "Schumann,_Robert/5_Lieder_und_Gesänge,_Op.127/4_Mein_altes_Ross",
+   "fast": false,
+   "sha256": "d19f01f8aa0616a3fa9f1ee934027bda975df6e50d6cf2f8e82a372cdb6fb832",
+   "bytes": 28002
+  },
+  {
+   "id": "lieder-1dca60c9c5",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/5_Lieder_und_Gesänge,_Op.127/5_Schlusslied_des_Narren/score.mxl",
+   "name": "Schumann,_Robert/5_Lieder_und_Gesänge,_Op.127/5_Schlusslied_des_Narren",
+   "fast": false,
+   "sha256": "fd98593d052e49ed7e7eb732c849c364847018d47db4044556060fb4f125978f",
+   "bytes": 11766
+  },
+  {
+   "id": "lieder-a6a43806e2",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/01_Im_wunderschönen_Monat_Mai/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/01_Im_wunderschönen_Monat_Mai",
+   "fast": false,
+   "sha256": "b3bc41d71b8efd5a0ee02d3c2c884576f03d6d781cdd2e4efd0a3ab0ccd59469",
+   "bytes": 10850
+  },
+  {
+   "id": "lieder-90636d4134",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/02_Aus_meinen_Tränen_sprießen/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/02_Aus_meinen_Tränen_sprießen",
+   "fast": false,
+   "sha256": "1bbc54be4f2776910a1cf4e3b316b3f51270268f5ce208f31b71a099318a9728",
+   "bytes": 7193
+  },
+  {
+   "id": "lieder-92de8ebc1a",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/03_Die_Rose,_die_Lilie/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/03_Die_Rose,_die_Lilie",
+   "fast": false,
+   "sha256": "96344d30e86e3982fd1b5b49efc8d47a4727a2f1983035c1216c368890b705b1",
+   "bytes": 8817
+  },
+  {
+   "id": "lieder-5ac4409d95",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/04_Wenn_ich_in_deine_Augen_seh’/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/04_Wenn_ich_in_deine_Augen_seh’",
+   "fast": false,
+   "sha256": "cfcccab74f2a7b518e6f6a6f8e7250f29817b8d786ecb3476c7d983dc1053938",
+   "bytes": 10053
+  },
+  {
+   "id": "lieder-7bbface712",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/05_Ich_will_meine_Seele_tauchen/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/05_Ich_will_meine_Seele_tauchen",
+   "fast": false,
+   "sha256": "dbf710d673c2f4ef8de24634c176f64ba495da9eff4602c061989021456366bf",
+   "bytes": 10590
+  },
+  {
+   "id": "lieder-76e8865e08",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/06_Im_Rhein,_im_heiligen_Strome/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/06_Im_Rhein,_im_heiligen_Strome",
+   "fast": false,
+   "sha256": "5d74d31c36d59a103a809d9666d6a5dfb3064e58c9a91efff98c56f31fe229d4",
+   "bytes": 13563
+  },
+  {
+   "id": "lieder-3678143328",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/07_Ich_grolle_nicht/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/07_Ich_grolle_nicht",
+   "fast": false,
+   "sha256": "8df9361fb910cd534e573db2455420bf3d3a78f4f9a2df00289e97d10727a067",
+   "bytes": 16645
+  },
+  {
+   "id": "lieder-76cd99a02f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/08_Und_wüssten’s_die_Blumen/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/08_Und_wüssten’s_die_Blumen",
+   "fast": false,
+   "sha256": "3815936ac06f1dc2ce7ad2d6dd7a924bdf34e5e44d586ffcd8338c28f803134e",
+   "bytes": 19489
+  },
+  {
+   "id": "lieder-dce43d8dac",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/09_Das_ist_ein_Flöten_und_Geigen/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/09_Das_ist_ein_Flöten_und_Geigen",
+   "fast": false,
+   "sha256": "9e5da2e91a9e7a7228c37b8be351b8ab53b76593ec1b09c3668639690ca0b1b0",
+   "bytes": 21632
+  },
+  {
+   "id": "lieder-bd0386458f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/10_Hör’_ich_das_Liedchen_klingen/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/10_Hör’_ich_das_Liedchen_klingen",
+   "fast": false,
+   "sha256": "e63940b14110f92fa64e2e1b6b3d29ebb658567538ba67ba6513d055bd98ff81",
+   "bytes": 9703
+  },
+  {
+   "id": "lieder-d7d6a7afa8",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/11_Ein_Jüngling_liebt_ein_Mädchen/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/11_Ein_Jüngling_liebt_ein_Mädchen",
+   "fast": false,
+   "sha256": "6c236d58ceb3dd0e269fc7585785c937e1656c2991fd3354c6837b16e3363402",
+   "bytes": 11127
+  },
+  {
+   "id": "lieder-f979e2b360",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/12_Am_leuchtenden_Sommermorgen/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/12_Am_leuchtenden_Sommermorgen",
+   "fast": false,
+   "sha256": "5f095e090ded614226a196f9eef9efe9d2815bb4b7a3db3e118b8e7cc4383a2f",
+   "bytes": 12330
+  },
+  {
+   "id": "lieder-ee0155837f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/13_Ich_hab’_im_Traum_geweinet/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/13_Ich_hab’_im_Traum_geweinet",
+   "fast": false,
+   "sha256": "db7877d09b8f8c281d375feec0f1aaa7ad6f5d8f428fe69ed361c24d01886717",
+   "bytes": 10402
+  },
+  {
+   "id": "lieder-a033615ba5",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/14_Allnächtlich_im_Traume/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/14_Allnächtlich_im_Traume",
+   "fast": false,
+   "sha256": "1e3ab4f0a191bb3a8ac77885a9ee79c8f8b4b2c65c6e8af2b93eac17a448084c",
+   "bytes": 11629
+  },
+  {
+   "id": "lieder-a876c4b990",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/15_Aus_alten_Märchen_winkt_es/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/15_Aus_alten_Märchen_winkt_es",
+   "fast": false,
+   "sha256": "c60ce75281047eca8a7366ec9cf25875e816f0097cca2c17cbd55b7c2ab36b2f",
+   "bytes": 28770
+  },
+  {
+   "id": "lieder-97db423676",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Dichterliebe,_Op.48/16_Die_alten,_bösen_Lieder/score.mxl",
+   "name": "Schumann,_Robert/Dichterliebe,_Op.48/16_Die_alten,_bösen_Lieder",
+   "fast": false,
+   "sha256": "b7cbb99f16b325474a050cfe65b2e85836f3b33cc7b3c25030016f3d64fd7ab1",
+   "bytes": 26861
+  },
+  {
+   "id": "lieder-0ad41303f5",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/1_Seit_ich_ihn_gesehen/score.mxl",
+   "name": "Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/1_Seit_ich_ihn_gesehen",
+   "fast": true,
+   "sha256": "690755fba20e0139822042ef0e7073f813e3bf9a50fd4d78196f050a327c8020",
+   "bytes": 12687
+  },
+  {
+   "id": "lieder-177cb62c80",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/2_Er,_der_Herrlichste_von_allen/score.mxl",
+   "name": "Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/2_Er,_der_Herrlichste_von_allen",
+   "fast": false,
+   "sha256": "f6ff5b7097d2c691bd3d72cecd93c7f9f91f9e6e6e0d6cf65a2d23edadbf7c65",
+   "bytes": 33310
+  },
+  {
+   "id": "lieder-9540ed0958",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/3_Ich_kann’s_nicht_fassen/score.mxl",
+   "name": "Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/3_Ich_kann’s_nicht_fassen",
+   "fast": false,
+   "sha256": "e1e17652e0ee9341886b4d3aa2641b5ba1319e4c2fc28d9649a8792f3a1c24fc",
+   "bytes": 14797
+  },
+  {
+   "id": "lieder-0baf10fb6c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/4_Du_Ring_an_meinem_Finger/score.mxl",
+   "name": "Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/4_Du_Ring_an_meinem_Finger",
+   "fast": false,
+   "sha256": "404397a7fe744b9d45ed19ed207cea6552b0b50e2f2502ed4b1416d17f586ef6",
+   "bytes": 19039
+  },
+  {
+   "id": "lieder-b067012658",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/5_Helft_mir,_ihr_Schwestern/score.mxl",
+   "name": "Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/5_Helft_mir,_ihr_Schwestern",
+   "fast": false,
+   "sha256": "9cdecc501c0bce802ae1dd8d91fddbbe06995d1e4b2b778401fdaf735cbb519d",
+   "bytes": 21577
+  },
+  {
+   "id": "lieder-e077bd1f75",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/6_Süsser_Freund,_du_blickest/score.mxl",
+   "name": "Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/6_Süsser_Freund,_du_blickest",
+   "fast": false,
+   "sha256": "97336ee5cdbe4dbcc0bf7c8341c00865d8c8587927b5b0b62d1940473b034166",
+   "bytes": 21180
+  },
+  {
+   "id": "lieder-7fe733edd9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/7_An_meinem_Herzen/score.mxl",
+   "name": "Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/7_An_meinem_Herzen",
+   "fast": false,
+   "sha256": "1fcba964fb67c02d65eb4f80e02dab125d9e60647b58abd81d94c621c0256ef7",
+   "bytes": 16952
+  },
+  {
+   "id": "lieder-12961a1943",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/8_Nun_hast_du_mir_den_ersten_Schmerz_getan/score.mxl",
+   "name": "Schumann,_Robert/Frauenliebe_und_Leben,_Op.42/8_Nun_hast_du_mir_den_ersten_Schmerz_getan",
+   "fast": false,
+   "sha256": "f6dd7db4334fb023a64c24c274ff0a8e9d5964e12fbd03f367d25cc80c3ed2e1",
+   "bytes": 13387
+  },
+  {
+   "id": "lieder-ff00a28d63",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Schumann,_Robert/Myrthen,_Op.25/16_Rätsel/score.mxl",
+   "name": "Schumann,_Robert/Myrthen,_Op.25/16_Rätsel",
+   "fast": false,
+   "sha256": "1fc922b513296988cce76b2f74835858a71b09b2ffc9208e58fa4b18268950ba",
+   "bytes": 15995
+  },
+  {
+   "id": "lieder-910a29d63b",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Viardot,_Pauline/6_Mélodies,_VWV_1133-11371176/1_À_la_Fontaine,_VWV_1133/score.mxl",
+   "name": "Viardot,_Pauline/6_Mélodies,_VWV_1133-11371176/1_À_la_Fontaine,_VWV_1133",
+   "fast": false,
+   "sha256": "be8c9eebf82fe1f1ce28a63ea931631a5dbb8467d7d8451a2cecb940ff73615d",
+   "bytes": 19754
+  },
+  {
+   "id": "lieder-f73e6f809a",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Viardot,_Pauline/6_Mélodies,_VWV_1133-11371176/2_Belle_Yoli,_VWV_1134/score.mxl",
+   "name": "Viardot,_Pauline/6_Mélodies,_VWV_1133-11371176/2_Belle_Yoli,_VWV_1134",
+   "fast": false,
+   "sha256": "ad9adcd3fcccd1f4df7ef522147bba85ff8c5129c2e41ce91a5626df72461ab5",
+   "bytes": 22303
+  },
+  {
+   "id": "lieder-1d394efc32",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Viardot,_Pauline/6_Mélodies,_VWV_1133-11371176/3_Ici-bas_tous_les_lilas_meurent,_VWV_1176/score.mxl",
+   "name": "Viardot,_Pauline/6_Mélodies,_VWV_1133-11371176/3_Ici-bas_tous_les_lilas_meurent,_VWV_1176",
+   "fast": false,
+   "sha256": "be6c52589811afa376c6366660fe3803aaf03f23911f12947a802d4c6f3f0661",
+   "bytes": 13288
+  },
+  {
+   "id": "lieder-4db9dff38f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Viardot,_Pauline/6_Mélodies,_VWV_1133-11371176/4_Sérénade_à_Rosine,_VWV_1137/score.mxl",
+   "name": "Viardot,_Pauline/6_Mélodies,_VWV_1133-11371176/4_Sérénade_à_Rosine,_VWV_1137",
+   "fast": false,
+   "sha256": "10a9d6bafea41b9715b2019f91985e0d01ded440fb57c9aa3b5e2d1d95d4eae3",
+   "bytes": 22231
+  },
+  {
+   "id": "lieder-1e504bb38c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Viardot,_Pauline/6_Mélodies,_VWV_1133-11371176/5_Madrid,_VWV_1136/score.mxl",
+   "name": "Viardot,_Pauline/6_Mélodies,_VWV_1133-11371176/5_Madrid,_VWV_1136",
+   "fast": false,
+   "sha256": "00d8f256c365169aeda2244e7ea18c756cb07c063bb30604b5201ca894395bca",
+   "bytes": 34150
+  },
+  {
+   "id": "lieder-20726b0237",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Viardot,_Pauline/6_Mélodies,_VWV_1133-11371176/6_Les_filles_de_Cadix,_VWV_1135/score.mxl",
+   "name": "Viardot,_Pauline/6_Mélodies,_VWV_1133-11371176/6_Les_filles_de_Cadix,_VWV_1135",
+   "fast": false,
+   "sha256": "adf7abe451980c917dd204c6a18c750237d91bbf5e1f37d9e94b55b2ad3ecfd4",
+   "bytes": 22594
+  },
+  {
+   "id": "lieder-91fc8dea7f",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/White,_Maude_Valérie/3_Little_Songs/1_When_the_Swallows_Homeward_Fly/score.mxl",
+   "name": "White,_Maude_Valérie/3_Little_Songs/1_When_the_Swallows_Homeward_Fly",
+   "fast": false,
+   "sha256": "3102e62dbe9644f6e647ecf76d74b848f780451bd471d5b532ca0b74614e9bd1",
+   "bytes": 17611
+  },
+  {
+   "id": "lieder-14a6d4b9ec",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/White,_Maude_Valérie/3_Little_Songs/2_A_Memory/score.mxl",
+   "name": "White,_Maude_Valérie/3_Little_Songs/2_A_Memory",
+   "fast": false,
+   "sha256": "ee52a1499c32dd57ca3fdefdccd8032baee37c42041da0ef289f5f094a8f4945",
+   "bytes": 14606
+  },
+  {
+   "id": "lieder-54ba47fd18",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/White,_Maude_Valérie/3_Little_Songs/3_Let_Us_Forget/score.mxl",
+   "name": "White,_Maude_Valérie/3_Little_Songs/3_Let_Us_Forget",
+   "fast": false,
+   "sha256": "c492e271fabfb14b4db42a17a3973912696a5d7b2e506ed141c473bb011faa75",
+   "bytes": 13048
+  },
+  {
+   "id": "lieder-dafe2c4b06",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/01_Der_Freund/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/01_Der_Freund",
+   "fast": false,
+   "sha256": "9bf437bde39205e4c021f5c1d4500a94232336754cccad1e46e209a431f4c824",
+   "bytes": 23445
+  },
+  {
+   "id": "lieder-9d138d943d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/02_Der_Musikant/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/02_Der_Musikant",
+   "fast": false,
+   "sha256": "5c5487d2c849786721be80a5678ac286e7e9266bab426c8cb4dc2a3ee8f038db",
+   "bytes": 18859
+  },
+  {
+   "id": "lieder-849a91601c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/03_Verschwiegene_Liebe/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/03_Verschwiegene_Liebe",
+   "fast": true,
+   "sha256": "1fa104494b3cbb109e8a2d0bc10d200f36bdafd84f2f2a77e2434a3184accb73",
+   "bytes": 16726
+  },
+  {
+   "id": "lieder-2e5a651c73",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/04_Das_Ständchen/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/04_Das_Ständchen",
+   "fast": false,
+   "sha256": "f25b3a2465945567c6917b9dfb1054c10d370c663471d51c91428e31bbcf895d",
+   "bytes": 21539
+  },
+  {
+   "id": "lieder-c850cd445d",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/05_Der_Soldat_I/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/05_Der_Soldat_I",
+   "fast": false,
+   "sha256": "40ac2c7ed386be89b6b2f63150cc730f187b8f9a612ef6e3c50dc6c3bd57a436",
+   "bytes": 19890
+  },
+  {
+   "id": "lieder-df452599a9",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/06_Der_Soldat_II/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/06_Der_Soldat_II",
+   "fast": false,
+   "sha256": "9643e1ee7bc80206bb73d151940b725c659c5f9fc1f01bf5aaa49a2e11ec639c",
+   "bytes": 14664
+  },
+  {
+   "id": "lieder-c80aacd8cd",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/07_Die_Zigeunerin/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/07_Die_Zigeunerin",
+   "fast": false,
+   "sha256": "76c73b6d99958e1959c61e13ecf480d4a77c88093351f91e4bfa7b291efcae49",
+   "bytes": 34897
+  },
+  {
+   "id": "lieder-1fd05c0eab",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/08_Nachtzauber/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/08_Nachtzauber",
+   "fast": false,
+   "sha256": "388d74af62459cb096bf7b9cb0c7127b817d7e832a8dff440a6ed800ee51f540",
+   "bytes": 33701
+  },
+  {
+   "id": "lieder-78094c6d48",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/09_Der_Schreckenberger/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/09_Der_Schreckenberger",
+   "fast": false,
+   "sha256": "a808336511e6e51f1b1a6dc9e27e2c66c9087f4710ad972dd886028fd27799dd",
+   "bytes": 22345
+  },
+  {
+   "id": "lieder-10dc9d4d05",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/10_Der_Glücksritter/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/10_Der_Glücksritter",
+   "fast": false,
+   "sha256": "b37f5272a9893481b974ae47631dd09c828177fc435b28360bb1ad43728fc4b4",
+   "bytes": 31908
+  },
+  {
+   "id": "lieder-396d966e6c",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/11_Lieber_Alles/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/11_Lieber_Alles",
+   "fast": false,
+   "sha256": "21f089062156deab8e4bbe964cdd6d2829acd1897353eda300fa44c9799abffd",
+   "bytes": 16407
+  },
+  {
+   "id": "lieder-155c13de73",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/12_Heimweh/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/12_Heimweh",
+   "fast": false,
+   "sha256": "037e509329d7faa1b176b63a59080cb4031b1aeb23a257217a683cef062bd556",
+   "bytes": 21066
+  },
+  {
+   "id": "lieder-b9874abc30",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/13_Der_Scholar/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/13_Der_Scholar",
+   "fast": false,
+   "sha256": "afd5f8ba1ed8f711d01a15a11533d98b0912a7f84c67d37f01dd5d69bf133be9",
+   "bytes": 24022
+  },
+  {
+   "id": "lieder-ed5eb1e534",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/14_Der_verzweifelte_Liebhaber/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/14_Der_verzweifelte_Liebhaber",
+   "fast": false,
+   "sha256": "fbda5822d9a7c36dd95639051417e5996d82fffef3df35e155c73383b61e9851",
+   "bytes": 13350
+  },
+  {
+   "id": "lieder-746768c026",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/15_Unfall/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/15_Unfall",
+   "fast": false,
+   "sha256": "cf67fa83b31cbc34e6e039006d8e4e80f6e8d33d756b86176ec6ff2a98193ff1",
+   "bytes": 15951
+  },
+  {
+   "id": "lieder-fc7f7c57d7",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/16_Liebesglück/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/16_Liebesglück",
+   "fast": false,
+   "sha256": "cdb040a90fa881867aa7745c6171386e1ecf22911bb0178f0d11aaf01d982b58",
+   "bytes": 22951
+  },
+  {
+   "id": "lieder-de26fd96f4",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/17_Seemans_Abschied/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/17_Seemans_Abschied",
+   "fast": false,
+   "sha256": "ab830eb771b6fbeb5f79687151f881504760ccf69a98b76c794f33d3cee948a6",
+   "bytes": 35358
+  },
+  {
+   "id": "lieder-f7d8146cbd",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/18_Erwartung/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/18_Erwartung",
+   "fast": false,
+   "sha256": "d05270baf5a765316f65c399fa93b5f1cf3773d6fed26b45c5501beb80d57fb1",
+   "bytes": 20373
+  },
+  {
+   "id": "lieder-6a74728715",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/19_Die_Nacht/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/19_Die_Nacht",
+   "fast": false,
+   "sha256": "90ba5fdd995af2b5117c5f5a4ecee741ba21cb233775e937362d89eb4e3cbc3c",
+   "bytes": 14898
+  },
+  {
+   "id": "lieder-20e1ec72d5",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Wolf,_Hugo/Eichendorff-Lieder/20_Waldmädchen/score.mxl",
+   "name": "Wolf,_Hugo/Eichendorff-Lieder/20_Waldmädchen",
+   "fast": false,
+   "sha256": "546100665ec649767ae6c5f9d82fcc87cf210eed00afce1abba7d0715694b019",
+   "bytes": 44199
+  },
+  {
+   "id": "lieder-70d64ac710",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Zumsteeg,_Emilie/6_Lieder,_Op.4/1_Die_Kapelle/score.mxl",
+   "name": "Zumsteeg,_Emilie/6_Lieder,_Op.4/1_Die_Kapelle",
+   "fast": false,
+   "sha256": "0f8293bdb58ea235bf2f05bd36c53c46f4c4c63c1c429c491d3c22ffda6884c3",
+   "bytes": 9870
+  },
+  {
+   "id": "lieder-c8c56f3709",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Zumsteeg,_Emilie/6_Lieder,_Op.4/2_Morgenfreude/score.mxl",
+   "name": "Zumsteeg,_Emilie/6_Lieder,_Op.4/2_Morgenfreude",
+   "fast": false,
+   "sha256": "6471e5d5a66d6a276c6621a9d34d71cc14eb7f1a4b80fe9348f10f640a729798",
+   "bytes": 11514
+  },
+  {
+   "id": "lieder-e50ca46729",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Zumsteeg,_Emilie/6_Lieder,_Op.4/3_Religion/score.mxl",
+   "name": "Zumsteeg,_Emilie/6_Lieder,_Op.4/3_Religion",
+   "fast": true,
+   "sha256": "1f9910bc7817eb8cf76cbf63403a7a903cb2aaeaea30739e9be7b4599f1e1a2c",
+   "bytes": 10394
+  },
+  {
+   "id": "lieder-83981af536",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Zumsteeg,_Emilie/6_Lieder,_Op.4/4_An_meine_Zither/score.mxl",
+   "name": "Zumsteeg,_Emilie/6_Lieder,_Op.4/4_An_meine_Zither",
+   "fast": false,
+   "sha256": "86c342ac0e643853b2e49efc607d90a3012522fe0742b13f72d9b9893d11519e",
+   "bytes": 12441
+  },
+  {
+   "id": "lieder-190b034439",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Zumsteeg,_Emilie/6_Lieder,_Op.4/5_Der_Sternenhimmel/score.mxl",
+   "name": "Zumsteeg,_Emilie/6_Lieder,_Op.4/5_Der_Sternenhimmel",
+   "fast": false,
+   "sha256": "ce8ec2852f566537826a0dbf2710e538c5249f2992ada51dd7e4b6b70f2b83d1",
+   "bytes": 8152
+  },
+  {
+   "id": "lieder-3d82a53216",
+   "source": "lieder",
+   "path": "Corpus/OpenScore-LiederCorpus/Zumsteeg,_Emilie/6_Lieder,_Op.4/6_Lied_in_der_Ferne/score.mxl",
+   "name": "Zumsteeg,_Emilie/6_Lieder,_Op.4/6_Lied_in_der_Ferne",
+   "fast": false,
+   "sha256": "110df099facee0815f939642c88aafbb4513c68bcfb4f8fb756441d646cecf5e",
+   "bytes": 7918
+  },
+  {
+   "id": "lilypond-b339ae73c5",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/01a-Pitches-Pitches.xml",
+   "name": "01a-Pitches-Pitches.xml",
+   "fast": true,
+   "sha256": "ca77d3d279175451411b3c1730a05d375072a92fe2e1d68be7ce77afe1a0bc17",
+   "bytes": 30624
+  },
+  {
+   "id": "lilypond-0d22c14a69",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/01b-Pitches-Intervals.xml",
+   "name": "01b-Pitches-Intervals.xml",
+   "fast": false,
+   "sha256": "d925a36c215c638673d67ebd55e8b398f56a8e25710efd320248713e9dcf9db6",
+   "bytes": 22558
+  },
+  {
+   "id": "lilypond-ca073e5882",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/01c-Pitches-NoVoiceElement.xml",
+   "name": "01c-Pitches-NoVoiceElement.xml",
+   "fast": false,
+   "sha256": "238efcbfc1b1a1f63366a4c5650ae05195252584d40cc69facda173e5f847085",
+   "bytes": 1314
+  },
+  {
+   "id": "lilypond-c39a8ce84b",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/01d-Pitches-Microtones.xml",
+   "name": "01d-Pitches-Microtones.xml",
+   "fast": false,
+   "sha256": "1d19f51757677182996d9bc8c58b78c0a91cd031197b75c0273aa6f77de3e65c",
+   "bytes": 3262
+  },
+  {
+   "id": "lilypond-81a973fd47",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/01e-Pitches-ParenthesizedAccidentals.xml",
+   "name": "01e-Pitches-ParenthesizedAccidentals.xml",
+   "fast": false,
+   "sha256": "76c4977cab6cf9f68c53cc6785dfa830675462e291f990224880ae2ccf535de5",
+   "bytes": 6444
+  },
+  {
+   "id": "lilypond-6bca1f5fcb",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/01f-Pitches-ParenthesizedMicrotoneAccidentals.xml",
+   "name": "01f-Pitches-ParenthesizedMicrotoneAccidentals.xml",
+   "fast": false,
+   "sha256": "ba8ab15092f24a686de784270b73d9fc548c80ef18765eb6e4bfe81aba5e2ea9",
+   "bytes": 6253
+  },
+  {
+   "id": "lilypond-dff93d5f40",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/02a-Rests-Durations.xml",
+   "name": "02a-Rests-Durations.xml",
+   "fast": false,
+   "sha256": "e3ea4e142675886b0b0f231d70e5e2acbd0a00f543f703543fdf140a5bc0151c",
+   "bytes": 5699
+  },
+  {
+   "id": "lilypond-eb322e7a0e",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/02b-Rests-PitchedRests.xml",
+   "name": "02b-Rests-PitchedRests.xml",
+   "fast": false,
+   "sha256": "e588e009cc4620f56f2223360846af1b5bc6c007f48fa180bfd5ecc6894ccc9b",
+   "bytes": 2835
+  },
+  {
+   "id": "lilypond-8c3ef4f83d",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/02c-Rests-MultiMeasureRests.xml",
+   "name": "02c-Rests-MultiMeasureRests.xml",
+   "fast": false,
+   "sha256": "44bd4ccd8db51dd5887c91d6b06855497a9c029b24a2328759983f61bb8921b6",
+   "bytes": 8741
+  },
+  {
+   "id": "lilypond-206f43848f",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/02d-Rests-Multimeasure-TimeSignatures.xml",
+   "name": "02d-Rests-Multimeasure-TimeSignatures.xml",
+   "fast": false,
+   "sha256": "4685e5a403982c9f60aa03ef081d6d80935aa2e336ebf493c27549cf77914aed",
+   "bytes": 4123
+  },
+  {
+   "id": "lilypond-11dc975b69",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/02e-Rests-NoType.xml",
+   "name": "02e-Rests-NoType.xml",
+   "fast": false,
+   "sha256": "1a4c740d7b6b026158f2594f00633c31c71c1070ea11f005bdbea9074d9685fe",
+   "bytes": 2605
+  },
+  {
+   "id": "lilypond-b2eba2db23",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/03a-Rhythm-Durations.xml",
+   "name": "03a-Rhythm-Durations.xml",
+   "fast": true,
+   "sha256": "2ffa3b72ee544da943215c6e04a7f8d7970801dfb5765ce7515468373839122b",
+   "bytes": 11749
+  },
+  {
+   "id": "lilypond-90395f6dea",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/03b-Rhythm-Backup.xml",
+   "name": "03b-Rhythm-Backup.xml",
+   "fast": false,
+   "sha256": "6a03c9a2f22997145f45695dc03bb2a6ef790dded508d9f8e133e02b9af58bda",
+   "bytes": 2004
+  },
+  {
+   "id": "lilypond-037fa40027",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/03c-Rhythm-DivisionChange.xml",
+   "name": "03c-Rhythm-DivisionChange.xml",
+   "fast": false,
+   "sha256": "9795a6ffef846fc5d38947f3123d9b635d098763600a7bf72e5f10f0ab2fed8d",
+   "bytes": 2898
+  },
+  {
+   "id": "lilypond-825cfbab85",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/03d-Rhythm-DottedDurations-Factors.xml",
+   "name": "03d-Rhythm-DottedDurations-Factors.xml",
+   "fast": false,
+   "sha256": "1a84fcdae4bb6ee04ba19ec6a506ef40d2a85e6ad2f1996bbae398067d91ce34",
+   "bytes": 7925
+  },
+  {
+   "id": "lilypond-06af072186",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/03e-Rhythm-No-Divisions.xml",
+   "name": "03e-Rhythm-No-Divisions.xml",
+   "fast": false,
+   "sha256": "d993c4af8d773d7570ece7f31c17179f58181a301c366358243c27e9aa327bf4",
+   "bytes": 1212
+  },
+  {
+   "id": "lilypond-c232737527",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/03f-Rhythm-Forward.xml",
+   "name": "03f-Rhythm-Forward.xml",
+   "fast": false,
+   "sha256": "22d6f261c21208b3690241a1f37fe3790ef2c66f42be242213279077536006c1",
+   "bytes": 2019
+  },
+  {
+   "id": "lilypond-52a9fe882f",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/11a-TimeSignatures.xml",
+   "name": "11a-TimeSignatures.xml",
+   "fast": true,
+   "sha256": "2d9dccb46e08e05c36e339a3a5dab61de2ede11b48e20ea5d7f4664fa8b9f80d",
+   "bytes": 5571
+  },
+  {
+   "id": "lilypond-f947b6add3",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/11b-TimeSignatures-NoTime.xml",
+   "name": "11b-TimeSignatures-NoTime.xml",
+   "fast": false,
+   "sha256": "6038ef114c04d0e526b9435eb457572bfc1baffbe302d01150773c17a9102fef",
+   "bytes": 3296
+  },
+  {
+   "id": "lilypond-d0475fe3a5",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/11c-TimeSignatures-Complex.xml",
+   "name": "11c-TimeSignatures-Complex.xml",
+   "fast": false,
+   "sha256": "91b1664913466d87b1dcce2506c2d5ab1a05c13b6b3493453751bc5ec1cc588c",
+   "bytes": 3447
+  },
+  {
+   "id": "lilypond-99d7dea799",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/11d-TimeSignatures-ComplexMultiple.xml",
+   "name": "11d-TimeSignatures-ComplexMultiple.xml",
+   "fast": false,
+   "sha256": "6ace5ecb41bfb9602cde51443e0cfca8d2f2f414b36282cfda1378fcec795458",
+   "bytes": 4030
+  },
+  {
+   "id": "lilypond-996b8b8ff4",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/11e-TimeSignatures-ComplexMixed.xml",
+   "name": "11e-TimeSignatures-ComplexMixed.xml",
+   "fast": false,
+   "sha256": "ae541bc0bf49d6207c4d61f12bacdfec1ce700d09a461021491924f49f84ed65",
+   "bytes": 3035
+  },
+  {
+   "id": "lilypond-ea6e034589",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/11f-TimeSignatures-SymbolMeaning.xml",
+   "name": "11f-TimeSignatures-SymbolMeaning.xml",
+   "fast": false,
+   "sha256": "a97bf953b08f017155631f39bb8a687bd9bdd0db1b3e79f026f60f2414bea1bb",
+   "bytes": 2387
+  },
+  {
+   "id": "lilypond-8e5d647ed8",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/11g-TimeSignatures-SingleNumber.xml",
+   "name": "11g-TimeSignatures-SingleNumber.xml",
+   "fast": false,
+   "sha256": "bad3e78bc80b57f01b628d724c03d9817fd2229858eed62e9725fdfc4e544028",
+   "bytes": 3498
+  },
+  {
+   "id": "lilypond-ccb6922a65",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/11h-TimeSignatures-SenzaMisura.xml",
+   "name": "11h-TimeSignatures-SenzaMisura.xml",
+   "fast": false,
+   "sha256": "ffd0d9dede09f0af87ef39034217f541494359d012f9539a81460c2ba82790e3",
+   "bytes": 7497
+  },
+  {
+   "id": "lilypond-b4ace93f60",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/11i-TimeSignatures-Alternate.xml",
+   "name": "11i-TimeSignatures-Alternate.xml",
+   "fast": false,
+   "sha256": "3b51106f790378b35dfe8b2675517b30839f2842ebd98993703c263fe29c0710",
+   "bytes": 4711
+  },
+  {
+   "id": "lilypond-ea1cbce861",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/12a-Clefs.xml",
+   "name": "12a-Clefs.xml",
+   "fast": false,
+   "sha256": "ef439e5debbf5f9abeb5aaf03c53426dd61f94a98698d89872dc32af366b65e3",
+   "bytes": 8666
+  },
+  {
+   "id": "lilypond-abc7c3ad4f",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/12b-Clefs-NoKeyOrClef.xml",
+   "name": "12b-Clefs-NoKeyOrClef.xml",
+   "fast": false,
+   "sha256": "f1bf7e18f9207472686d57bc0dca79968f803c635c1551f5c1da110d1200cd17",
+   "bytes": 1308
+  },
+  {
+   "id": "lilypond-9a65f6976c",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/13a-KeySignatures.xml",
+   "name": "13a-KeySignatures.xml",
+   "fast": true,
+   "sha256": "7e7abc0c164ac5d8835f92989f2dfc896a6fff1b43c32478d5d5823e56baba81",
+   "bytes": 17799
+  },
+  {
+   "id": "lilypond-d1d7a49333",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/13b-KeySignatures-ChurchModes.xml",
+   "name": "13b-KeySignatures-ChurchModes.xml",
+   "fast": false,
+   "sha256": "0833c300cd1a03633115ceac8b7820c24af9495658c14bf85eefece2c5e6f6f9",
+   "bytes": 4988
+  },
+  {
+   "id": "lilypond-0c8a7dcc24",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/13c-KeySignatures-NonTraditional.xml",
+   "name": "13c-KeySignatures-NonTraditional.xml",
+   "fast": false,
+   "sha256": "55d06fc5a7dcbb7f8554a96166ab8edddab6e785b5fbd067a041c29bb08cc061",
+   "bytes": 2601
+  },
+  {
+   "id": "lilypond-eaa2c2c8be",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/13d-KeySignatures-Microtones.xml",
+   "name": "13d-KeySignatures-Microtones.xml",
+   "fast": false,
+   "sha256": "4a1e57b89ad4e745ca8bf1ddb09abe38fa0706dad3298de944c253075affa7e4",
+   "bytes": 1883
+  },
+  {
+   "id": "lilypond-ed78cb5ce1",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/13e-KeySignatures-Cancel.xml",
+   "name": "13e-KeySignatures-Cancel.xml",
+   "fast": false,
+   "sha256": "90b4e555eb7149a94679605e2ba73b5c48f81a76b3e74b8d680b363e4f1112a7",
+   "bytes": 3603
+  },
+  {
+   "id": "lilypond-e91db30add",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/13f-KeySignatures-Visible.xml",
+   "name": "13f-KeySignatures-Visible.xml",
+   "fast": false,
+   "sha256": "e669b4a0d7f5cddf69b6e6d5648383595ab4a32755425dbc65187466aaa6373c",
+   "bytes": 2747
+  },
+  {
+   "id": "lilypond-279615f713",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/14a-StaffDetails-LineChanges.xml",
+   "name": "14a-StaffDetails-LineChanges.xml",
+   "fast": false,
+   "sha256": "16d63b8dee3be38bd134fc93c3d359c07d5c6cdc964ba8e737c6b29e6b6b6954",
+   "bytes": 5429
+  },
+  {
+   "id": "lilypond-0719644cfc",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/21a-Chord-Basic.xml",
+   "name": "21a-Chord-Basic.xml",
+   "fast": true,
+   "sha256": "c915fc752d4e2e942489e6e499e7c85227a8d939b60957bbd384572fbac078d9",
+   "bytes": 1440
+  },
+  {
+   "id": "lilypond-11d6abf901",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/21b-Chords-TwoNotes.xml",
+   "name": "21b-Chords-TwoNotes.xml",
+   "fast": false,
+   "sha256": "754bdda665be91eb90c3af09b4999ae9572596e2d31c7516a5ba4a49175b0327",
+   "bytes": 7681
+  },
+  {
+   "id": "lilypond-d53f7dc0de",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/21c-Chords-ThreeNotesDuration.xml",
+   "name": "21c-Chords-ThreeNotesDuration.xml",
+   "fast": false,
+   "sha256": "2bf7dc831866bba8ff93aa879f44c1406258f53a6cc77d99fb312e52f7b6f278",
+   "bytes": 5410
+  },
+  {
+   "id": "lilypond-3e8ec63621",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/21d-Chords-SchubertStabatMater.xml",
+   "name": "21d-Chords-SchubertStabatMater.xml",
+   "fast": false,
+   "sha256": "07325229b78933c7d2daef46a0de83bf69d38a6f3f33e973f0ed2ac460eb2ce9",
+   "bytes": 3891
+  },
+  {
+   "id": "lilypond-1e231cfdc2",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/21e-Chords-PickupMeasures.xml",
+   "name": "21e-Chords-PickupMeasures.xml",
+   "fast": false,
+   "sha256": "c529b4f7c3956604a8d38c5d34212a18dc0ebb96f5ec102de1921a2c3035377e",
+   "bytes": 2247
+  },
+  {
+   "id": "lilypond-aeb779907f",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/21f-Chord-ElementInBetween.xml",
+   "name": "21f-Chord-ElementInBetween.xml",
+   "fast": false,
+   "sha256": "9e481826c8fe018d16a891376d3c261a22ae9168396c05410e444a6999217b86",
+   "bytes": 2237
+  },
+  {
+   "id": "lilypond-1e29022ce8",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/21g-Chords-Tremolos.xml",
+   "name": "21g-Chords-Tremolos.xml",
+   "fast": false,
+   "sha256": "3507d7dbacc23b6acf907b7ff4426647573ccee7bc2e65a4d66813f5499ff694",
+   "bytes": 5831
+  },
+  {
+   "id": "lilypond-26b1deb1ea",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/21h-Chord-Accidentals.xml",
+   "name": "21h-Chord-Accidentals.xml",
+   "fast": false,
+   "sha256": "71ffc67e76b681a805134a1b47d9b013d380616c1f53ea5e9ec0811294002373",
+   "bytes": 1747
+  },
+  {
+   "id": "lilypond-d79da47ed4",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/21i-Chord-DifferentVoices.xml",
+   "name": "21i-Chord-DifferentVoices.xml",
+   "fast": false,
+   "sha256": "110dc468aa4d34a264055b74809d6c57e1ccedcc3036a691085eabad19557b1f",
+   "bytes": 1893
+  },
+  {
+   "id": "lilypond-09aebb609e",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/22a-Noteheads.xml",
+   "name": "22a-Noteheads.xml",
+   "fast": true,
+   "sha256": "6cd9846cc8e03e7f4ad23e0cdbb51274d0e77f8ec56b5177e2c174b216dc9abe",
+   "bytes": 35784
+  },
+  {
+   "id": "lilypond-331068012c",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/22b-Staff-Notestyles.xml",
+   "name": "22b-Staff-Notestyles.xml",
+   "fast": false,
+   "sha256": "35b86b131a2005668e70f102284480ec26c599cd726443797993284ad85db798",
+   "bytes": 8638
+  },
+  {
+   "id": "lilypond-1038a6ab71",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/22c-Noteheads-Chords.xml",
+   "name": "22c-Noteheads-Chords.xml",
+   "fast": false,
+   "sha256": "e6e45947b2028bf8f60e80912da48939694264c6ec6870d5199be0ad996221ea",
+   "bytes": 7462
+  },
+  {
+   "id": "lilypond-53793df408",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/22d-Parenthesized-Noteheads.xml",
+   "name": "22d-Parenthesized-Noteheads.xml",
+   "fast": false,
+   "sha256": "d80aaeb960c5d55da1ea6f492ddd4394f62c332321f63b682522805691616b44",
+   "bytes": 3865
+  },
+  {
+   "id": "lilypond-807e7a6d98",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/23a-Tuplets.xml",
+   "name": "23a-Tuplets.xml",
+   "fast": true,
+   "sha256": "4abf43cb9d119047fc138f0b4768deb5b3805cb4120b7c34c13266d7b2b66f10",
+   "bytes": 12688
+  },
+  {
+   "id": "lilypond-8045119fe7",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/23b-Tuplets-Styles.xml",
+   "name": "23b-Tuplets-Styles.xml",
+   "fast": false,
+   "sha256": "5633f6f032a05fb83797722043fb5f420bde8016fdc91c547b46729debc7cdeb",
+   "bytes": 28154
+  },
+  {
+   "id": "lilypond-6a8fb10c9b",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/23c-Tuplet-Display-NonStandard.xml",
+   "name": "23c-Tuplet-Display-NonStandard.xml",
+   "fast": false,
+   "sha256": "1ba540d975814fd19624482ea599a3eccf9ffd17b2fd5a939ad93a1f5d701ebd",
+   "bytes": 18498
+  },
+  {
+   "id": "lilypond-c6d307088a",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/23d-Tuplets-Nested.xml",
+   "name": "23d-Tuplets-Nested.xml",
+   "fast": false,
+   "sha256": "fdf7a2bebd1808090b4ace160e8349f424a1a0a0ad06d36939be80f0bf4e64fd",
+   "bytes": 14936
+  },
+  {
+   "id": "lilypond-b8e27ca876",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/23e-Tuplets-Tremolo.xml",
+   "name": "23e-Tuplets-Tremolo.xml",
+   "fast": false,
+   "sha256": "93b448376a600c5ef1e9457e85a2c9f91cc98ef272639014792fdcf56fae5e02",
+   "bytes": 13110
+  },
+  {
+   "id": "lilypond-0fec344527",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/23f-Tuplets-DurationButNoBracket.xml",
+   "name": "23f-Tuplets-DurationButNoBracket.xml",
+   "fast": false,
+   "sha256": "76a0bdb03c403f2de831694e3acc08583658e1e74cd620aa1839e741c5ab92fe",
+   "bytes": 8543
+  },
+  {
+   "id": "lilypond-96493f513f",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/24a-GraceNotes.xml",
+   "name": "24a-GraceNotes.xml",
+   "fast": true,
+   "sha256": "872293a5844f5983351cf1836e227b94e0f68bcf9e7228591ff250537fde760e",
+   "bytes": 8143
+  },
+  {
+   "id": "lilypond-69400c3982",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/24b-ChordAsGraceNote.xml",
+   "name": "24b-ChordAsGraceNote.xml",
+   "fast": false,
+   "sha256": "8b182b7f484fb18008602f603f3f3448471e282d7bd2e4ca21b657c11baef454",
+   "bytes": 4641
+  },
+  {
+   "id": "lilypond-f775aa67be",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/24c-GraceNote-MeasureEnd.xml",
+   "name": "24c-GraceNote-MeasureEnd.xml",
+   "fast": false,
+   "sha256": "d7aa3dec93a1601ca51b094780dd39e5b5b0a78653222379fe9516169064669d",
+   "bytes": 2253
+  },
+  {
+   "id": "lilypond-d00f8a7300",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/24d-AfterGrace.xml",
+   "name": "24d-AfterGrace.xml",
+   "fast": false,
+   "sha256": "bd385f38d91b45425bb7bb3d6b0d13f8b349dc4caf1750f3e7b62c831bfbaf1f",
+   "bytes": 3008
+  },
+  {
+   "id": "lilypond-7ab5744d8d",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/24e-GraceNote-StaffChange.xml",
+   "name": "24e-GraceNote-StaffChange.xml",
+   "fast": false,
+   "sha256": "e67053812338df5d090c6cefddd18a45c7da55c5574bbf42303b630002f8e295",
+   "bytes": 2584
+  },
+  {
+   "id": "lilypond-b211ecaee1",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/24f-GraceNote-Slur.xml",
+   "name": "24f-GraceNote-Slur.xml",
+   "fast": false,
+   "sha256": "cc36ca009a06ed474b7ade56931ce62495680d3af9eeba2e9afb0376ba0e9fbd",
+   "bytes": 2112
+  },
+  {
+   "id": "lilypond-43303fd876",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/24g-GraceNote-Dynamics.xml",
+   "name": "24g-GraceNote-Dynamics.xml",
+   "fast": false,
+   "sha256": "20d93574d3ff7081874f847e6034fb0f15c0de22e23a8a7423429841a1d8502f",
+   "bytes": 3270
+  },
+  {
+   "id": "lilypond-94446ab2e0",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/24h-GraceNote-Simultaneous.xml",
+   "name": "24h-GraceNote-Simultaneous.xml",
+   "fast": false,
+   "sha256": "0f0e102375b689883769d633c1e44f195f18ffeb754f6b212f2e5aaf427153ff",
+   "bytes": 4834
+  },
+  {
+   "id": "lilypond-c57dea1b51",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/31a-Directions.xml",
+   "name": "31a-Directions.xml",
+   "fast": false,
+   "sha256": "830db690e37a793b091f4361ea0467129abda4205e34ce9512900bd800574818",
+   "bytes": 26695
+  },
+  {
+   "id": "lilypond-e33317c7fa",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/31b-Directions-Order.xml",
+   "name": "31b-Directions-Order.xml",
+   "fast": false,
+   "sha256": "4330dc0ef3a0b2b9e9b89a02d05f6dee07bce5bcea629cba02e408bd91990e89",
+   "bytes": 3656
+  },
+  {
+   "id": "lilypond-340710f760",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/31c-MetronomeMarks.xml",
+   "name": "31c-MetronomeMarks.xml",
+   "fast": false,
+   "sha256": "e58b8b4b4dc80fd032b5f84aab36671a45948ab5f8993d6892f90825974f5cba",
+   "bytes": 4646
+  },
+  {
+   "id": "lilypond-55f66f347c",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/31d-Directions-Compounds.xml",
+   "name": "31d-Directions-Compounds.xml",
+   "fast": false,
+   "sha256": "7b9a6952ed0fb4ed64f28eac334256686a341089228ab1124251235f68011504",
+   "bytes": 9093
+  },
+  {
+   "id": "lilypond-b18b3b40b3",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/31f-Direction-Multiline-Compounds.xml",
+   "name": "31f-Direction-Multiline-Compounds.xml",
+   "fast": false,
+   "sha256": "5dce5e6ef91a4c8466b9f74a0def68f293ef70b7bb8a39efc20aad308b5e7210",
+   "bytes": 2420
+  },
+  {
+   "id": "lilypond-cd9c32ac71",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/32a-Notations.xml",
+   "name": "32a-Notations.xml",
+   "fast": true,
+   "sha256": "9aef3fe055338c1d40016b5ca3a968395f486f3185fbe91f925e1a9f1c88f449",
+   "bytes": 46400
+  },
+  {
+   "id": "lilypond-750ecf13ac",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/32b-Articulations-Texts.xml",
+   "name": "32b-Articulations-Texts.xml",
+   "fast": false,
+   "sha256": "43f0976252ab1d68832c021beed819dadf6ff365184e945a95b4f5bc00d9a326",
+   "bytes": 3762
+  },
+  {
+   "id": "lilypond-34b3472db0",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/32c-MultipleNotationChildren.xml",
+   "name": "32c-MultipleNotationChildren.xml",
+   "fast": false,
+   "sha256": "7ebeb0dcb2b244fffa9061fda33c04a0e33d7ad69ad2f016bc3324a77175e5f7",
+   "bytes": 2588
+  },
+  {
+   "id": "lilypond-e4b9697a85",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/32d-Arpeggio.xml",
+   "name": "32d-Arpeggio.xml",
+   "fast": false,
+   "sha256": "acf452bc172e562cea3bf8f03438f9333b04bac359e041a12129c1ad835fdef6",
+   "bytes": 7051
+  },
+  {
+   "id": "lilypond-a476aa6222",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/32e-Arpeggios-Cross.xml",
+   "name": "32e-Arpeggios-Cross.xml",
+   "fast": false,
+   "sha256": "fd0e3f4a16552b2eefbc1616014a5f4b2369b9c6147d10f58f6ec37451d3c2c8",
+   "bytes": 11891
+  },
+  {
+   "id": "lilypond-ef6d21086b",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/33a-Spanners.xml",
+   "name": "33a-Spanners.xml",
+   "fast": true,
+   "sha256": "74406710c8c642fd53781236b0b73de167b67a5632437ea624d0e08087f856e3",
+   "bytes": 24226
+  },
+  {
+   "id": "lilypond-a9d6c1e41e",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/33b-Spanners-Tie.xml",
+   "name": "33b-Spanners-Tie.xml",
+   "fast": false,
+   "sha256": "748af2952913be4023f6e43993cc92668fb41f9ca4d639a80c284f85c393f70e",
+   "bytes": 1386
+  },
+  {
+   "id": "lilypond-0445e1d5ef",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/33c-Spanners-Slurs.xml",
+   "name": "33c-Spanners-Slurs.xml",
+   "fast": false,
+   "sha256": "103a6a750f7de792d5dd7684a7f724278327ebe78f94a57d58f4d45b5e21fcda",
+   "bytes": 5533
+  },
+  {
+   "id": "lilypond-ed6672d6bc",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/33da-Spanners-OctaveShifts-before.xml",
+   "name": "33da-Spanners-OctaveShifts-before.xml",
+   "fast": false,
+   "sha256": "6cc3fa07400decc5e2e5e05a25532dc0b0d56a84b64b41de52701374a91498f4",
+   "bytes": 5547
+  },
+  {
+   "id": "lilypond-34cc676805",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/33db-Spanners-OctaveShifts-after.xml",
+   "name": "33db-Spanners-OctaveShifts-after.xml",
+   "fast": false,
+   "sha256": "8d759a150ccb11ab265447ab234835c91c8cf9173042d490797d499a41d721bd",
+   "bytes": 5544
+  },
+  {
+   "id": "lilypond-f65e051853",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/33e-Spanners-OctaveShifts-InvalidSize.xml",
+   "name": "33e-Spanners-OctaveShifts-InvalidSize.xml",
+   "fast": false,
+   "sha256": "fcde3113d0d6c8f46a42ca65289c2f85dc29b12643a3b0445d4dcbfec0317987",
+   "bytes": 2407
+  },
+  {
+   "id": "lilypond-455369d43d",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/33f-Trill-EndingOnGraceNote.xml",
+   "name": "33f-Trill-EndingOnGraceNote.xml",
+   "fast": false,
+   "sha256": "1f40fdb834077ff30e49eb8a8dfa29d9570bfdff31388879709a23230745cd71",
+   "bytes": 3653
+  },
+  {
+   "id": "lilypond-a079f287fe",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/33g-Slur-ChordedNotes.xml",
+   "name": "33g-Slur-ChordedNotes.xml",
+   "fast": false,
+   "sha256": "2d4b797bbb093f37e74ad261371cfc82e928c3bf7fb4a5e06531deccd01950c4",
+   "bytes": 3587
+  },
+  {
+   "id": "lilypond-31aeb1892d",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/33h-Spanners-Glissando.xml",
+   "name": "33h-Spanners-Glissando.xml",
+   "fast": false,
+   "sha256": "478c3c1e33081506a9c1bdde2556e160565f7dccc9ec604a35daad84f5d2ae11",
+   "bytes": 8518
+  },
+  {
+   "id": "lilypond-08aec777c5",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/33i-Ties-NotEnded.xml",
+   "name": "33i-Ties-NotEnded.xml",
+   "fast": false,
+   "sha256": "7ca5ff5968e6f9273f971f3e702d06595a13b40b851231f38bb53f0e2e32c0f7",
+   "bytes": 3821
+  },
+  {
+   "id": "lilypond-37fb7c4e90",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/33j-Beams-Tremolos.xml",
+   "name": "33j-Beams-Tremolos.xml",
+   "fast": false,
+   "sha256": "68aa7b6c7681d293b15481908bf6d4fdc9bc0e7dfe3a5d62af3f5202b09d9822",
+   "bytes": 10050
+  },
+  {
+   "id": "lilypond-f4e15af2e6",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/33k-Tie-Types.xml",
+   "name": "33k-Tie-Types.xml",
+   "fast": false,
+   "sha256": "67f4d3c8748f2e42c73cf2fcba686fa56485ec2fa2af17f190dfe62abb45c64c",
+   "bytes": 7481
+  },
+  {
+   "id": "lilypond-7138d702cf",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/34a-Print-Object-Spanners.xml",
+   "name": "34a-Print-Object-Spanners.xml",
+   "fast": false,
+   "sha256": "17d84531ddb017979a53d55dbaa45763d6c9944a8d95604b7a43d779be2a318a",
+   "bytes": 16270
+  },
+  {
+   "id": "lilypond-59ec914084",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/34b-Colors.xml",
+   "name": "34b-Colors.xml",
+   "fast": false,
+   "sha256": "f840afaf5f48a0192ad243f7fdf2ffd52b30334e5016f3e19e2aae7cbb5cf71c",
+   "bytes": 28864
+  },
+  {
+   "id": "lilypond-ee9fdbb788",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/34c-Font-Size.xml",
+   "name": "34c-Font-Size.xml",
+   "fast": false,
+   "sha256": "24fb2a729f78bc9b7b87e856c2a1d9b8daa68dd5c317f420715bb8fbba83c8af",
+   "bytes": 16697
+  },
+  {
+   "id": "lilypond-7447db3c4c",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/34d-Note-Attributes.xml",
+   "name": "34d-Note-Attributes.xml",
+   "fast": false,
+   "sha256": "d4724608161a7d67236cc3f653ebafbd00eef2ca2b9ff83db3ce815e2a6d7b0f",
+   "bytes": 7468
+  },
+  {
+   "id": "lilypond-469de2bf3a",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/41a-MultiParts-Partorder.xml",
+   "name": "41a-MultiParts-Partorder.xml",
+   "fast": true,
+   "sha256": "5dd7787f0bf6f0072a30c93f9ce30f7a8c1217d718b7445e061d585e878792c2",
+   "bytes": 4232
+  },
+  {
+   "id": "lilypond-3bde68531b",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/41b-MultiParts-MoreThan10.xml",
+   "name": "41b-MultiParts-MoreThan10.xml",
+   "fast": false,
+   "sha256": "38e83e7b34ec139d5c24049809451a6108d614ac2709a14ece3957f2137aad36",
+   "bytes": 10997
+  },
+  {
+   "id": "lilypond-db3a7c73bd",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/41c-StaffGroups.xml",
+   "name": "41c-StaffGroups.xml",
+   "fast": false,
+   "sha256": "a287ea7ad2adb2e41fc835ef8c4d9f356af14d4dc52ee36faf312c6830f1a488",
+   "bytes": 39294
+  },
+  {
+   "id": "lilypond-7b3255a19a",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/41d-StaffGroups-Nested.xml",
+   "name": "41d-StaffGroups-Nested.xml",
+   "fast": false,
+   "sha256": "d4d755f1516c5051cb577fc19620adbbcacd1b6eb0d7e8369aae951f7813c745",
+   "bytes": 7827
+  },
+  {
+   "id": "lilypond-937142f144",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/41e-StaffGroups-InstrumentNames-Linebroken.xml",
+   "name": "41e-StaffGroups-InstrumentNames-Linebroken.xml",
+   "fast": false,
+   "sha256": "68a0fbc79b114f922edb98deab2b75bdb4cede855d1f8b82773cf8e503c03d19",
+   "bytes": 8523
+  },
+  {
+   "id": "lilypond-40d48872a2",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/41f-StaffGroups-Overlapping.xml",
+   "name": "41f-StaffGroups-Overlapping.xml",
+   "fast": false,
+   "sha256": "29a0e7f078a7236c624e3f670ad6480963cb8ff38b14f49a279d19e3ff2648b4",
+   "bytes": 5122
+  },
+  {
+   "id": "lilypond-e7e615e25a",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/41g-StaffGroups-NestingOrder.xml",
+   "name": "41g-StaffGroups-NestingOrder.xml",
+   "fast": false,
+   "sha256": "08aed223d74ca15356e8d43398676c2693efa94930891498b0e0ca3d7d081eb1",
+   "bytes": 10575
+  },
+  {
+   "id": "lilypond-aeced86ded",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/41h-TooManyParts.xml",
+   "name": "41h-TooManyParts.xml",
+   "fast": false,
+   "sha256": "674d864d68659bbece5136f2044b93623d9d26bc2b66ce81815dcaaaf27ca596",
+   "bytes": 1339
+  },
+  {
+   "id": "lilypond-4138d84db3",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/41i-PartNameDisplay-Override.xml",
+   "name": "41i-PartNameDisplay-Override.xml",
+   "fast": false,
+   "sha256": "198351e790caebda19ee679a240f5254725b9a6d9b25aaa2ac0dfdb9a2ba1070",
+   "bytes": 3101
+  },
+  {
+   "id": "lilypond-7d8d0e3c75",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/41j-PartNameDisplay-Multiple-DisplayText-Children.xml",
+   "name": "41j-PartNameDisplay-Multiple-DisplayText-Children.xml",
+   "fast": false,
+   "sha256": "d2787ec80587e8d4ba17cd0d3b8f5664f2b26e0799304c0c1f3c0748eed5722b",
+   "bytes": 1588
+  },
+  {
+   "id": "lilypond-6b18276127",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/41k-PartName-Print.xml",
+   "name": "41k-PartName-Print.xml",
+   "fast": false,
+   "sha256": "e0fe718580a7fb4e15d88c6025a0c00a818950bc99d7288744d35c154b042135",
+   "bytes": 2068
+  },
+  {
+   "id": "lilypond-d9bface13d",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/41l-GroupNameDisplay-Override.xml",
+   "name": "41l-GroupNameDisplay-Override.xml",
+   "fast": false,
+   "sha256": "14dd7ed59fdb94ba3f047b4eaae7f1aa10e0702190e99479e42895352ee5571f",
+   "bytes": 4817
+  },
+  {
+   "id": "lilypond-bc2463a76a",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/42a-MultiVoice-TwoVoicesOnStaff-Lyrics.xml",
+   "name": "42a-MultiVoice-TwoVoicesOnStaff-Lyrics.xml",
+   "fast": false,
+   "sha256": "1f21a23a83b5fab73489f191085cbd51ac381887af1d5574e5ff5e932b084b25",
+   "bytes": 7305
+  },
+  {
+   "id": "lilypond-25ee6ba5fc",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/42b-MultiVoice-MidMeasureClefChange.xml",
+   "name": "42b-MultiVoice-MidMeasureClefChange.xml",
+   "fast": false,
+   "sha256": "79fa5c12bc681485c4be9280de29eea9bc7f900aa67c3077cb5b2561da9aae00",
+   "bytes": 11128
+  },
+  {
+   "id": "lilypond-59f8373695",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/43a-PianoStaff.xml",
+   "name": "43a-PianoStaff.xml",
+   "fast": true,
+   "sha256": "820450630ce05ea3bbc53c5ac63c0a8ac6597d7db4c232201d54f0ca162d1503",
+   "bytes": 1596
+  },
+  {
+   "id": "lilypond-de7b875dc9",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/43b-MultiStaff-DifferentKeys.xml",
+   "name": "43b-MultiStaff-DifferentKeys.xml",
+   "fast": false,
+   "sha256": "d1dc5aba271a85c4b72a5932e4742276d87f52b96fa444e9549efea3f2eddfc2",
+   "bytes": 1772
+  },
+  {
+   "id": "lilypond-0921c8f919",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/43c-MultiStaff-DifferentKeysAfterBackup.xml",
+   "name": "43c-MultiStaff-DifferentKeysAfterBackup.xml",
+   "fast": false,
+   "sha256": "9dde2a9b94406bedf5b8c86dddd0e79eda5e1fd55d602151b0481c2b4500d7b4",
+   "bytes": 1939
+  },
+  {
+   "id": "lilypond-871457eb38",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/43d-MultiStaff-StaffChange.xml",
+   "name": "43d-MultiStaff-StaffChange.xml",
+   "fast": false,
+   "sha256": "da9cb2b59e98c2b643c6b5936c1e3d6487714993ef3fb45e8fa56e1f9c827676",
+   "bytes": 8420
+  },
+  {
+   "id": "lilypond-8cc12596a2",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/43e-Multistaff-ClefDynamics.xml",
+   "name": "43e-Multistaff-ClefDynamics.xml",
+   "fast": false,
+   "sha256": "5c62e463b0951d805c14474db367d66f4136cf0d543ca6fb0aa0a4978dd5849e",
+   "bytes": 8989
+  },
+  {
+   "id": "lilypond-5822ad9e7f",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/43f-MultiStaff-Lyrics.xml",
+   "name": "43f-MultiStaff-Lyrics.xml",
+   "fast": false,
+   "sha256": "13d1cf0a363e3e79047c2e4482c51b86e5379cfd02cbcc238b46ef6aad617979",
+   "bytes": 7144
+  },
+  {
+   "id": "lilypond-41af05c874",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/43g-MultiStaff-PartSymbol.xml",
+   "name": "43g-MultiStaff-PartSymbol.xml",
+   "fast": false,
+   "sha256": "ffd39bd55184f2730a1aa8e688065d71485e349c839c2b485bae0c0021500e36",
+   "bytes": 2984
+  },
+  {
+   "id": "lilypond-204b78abb6",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/43h-MultiStaff-Chords.xml",
+   "name": "43h-MultiStaff-Chords.xml",
+   "fast": false,
+   "sha256": "b14a8020797c339d3f4e53bb3dd853f09bd59a3a148910dcddfaafc7116d10a8",
+   "bytes": 19743
+  },
+  {
+   "id": "lilypond-fdaccaa5e9",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/43i-MultiStaff-StaffChange-SingleVoice.xml",
+   "name": "43i-MultiStaff-StaffChange-SingleVoice.xml",
+   "fast": false,
+   "sha256": "f53dc35670c2c92be5db65b733197c0cb0338133a30f4c6d64d54b9f7e364a62",
+   "bytes": 3407
+  },
+  {
+   "id": "lilypond-1c001cdce3",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/43j-MultiStaff-TimeSignatureAfterBackup.xml",
+   "name": "43j-MultiStaff-TimeSignatureAfterBackup.xml",
+   "fast": false,
+   "sha256": "bee057305df312598ba4ed68b63b74fc1d7d6a17c911636fa7ff3a6c5d05a045",
+   "bytes": 1665
+  },
+  {
+   "id": "lilypond-acd48ccafa",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/45a-SimpleRepeat.xml",
+   "name": "45a-SimpleRepeat.xml",
+   "fast": false,
+   "sha256": "7274c51cb5dd284419210aec9c9e1ddd4afc8b15aeedc9447e6cf30828d6c101",
+   "bytes": 1711
+  },
+  {
+   "id": "lilypond-30217622a7",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/45b-RepeatWithAlternatives.xml",
+   "name": "45b-RepeatWithAlternatives.xml",
+   "fast": false,
+   "sha256": "2dd2a4bc1c25ad01e6e1856692ff01f06703204e1e27da9fbb48139f5a43c24c",
+   "bytes": 2784
+  },
+  {
+   "id": "lilypond-db51c280bb",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/45c-SimpleRepeat-Nested.xml",
+   "name": "45c-SimpleRepeat-Nested.xml",
+   "fast": false,
+   "sha256": "1f9d541194d8e1175d09ce54e40a5d3a77b0bffa32088dae8ffc4c962f4773bd",
+   "bytes": 3358
+  },
+  {
+   "id": "lilypond-a35cf683b9",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/45d-Repeats-MultipleEndings.xml",
+   "name": "45d-Repeats-MultipleEndings.xml",
+   "fast": false,
+   "sha256": "c720348fd52c2fa002e5f384565794e5cd42d25ade86dd4ec9c19883f713b2a7",
+   "bytes": 5194
+  },
+  {
+   "id": "lilypond-9279b09412",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/45e-Repeats-Combination.xml",
+   "name": "45e-Repeats-Combination.xml",
+   "fast": false,
+   "sha256": "fb5f35beb4ca2785ce2c745968dc2231658001c4496054cb7dc3b13be118aa5b",
+   "bytes": 5320
+  },
+  {
+   "id": "lilypond-a7d8f632c4",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/45f-Repeats-InvalidEndings.xml",
+   "name": "45f-Repeats-InvalidEndings.xml",
+   "fast": false,
+   "sha256": "3b8e7780809740fdb101ee157698ac74fdc49064f9877d6d9410de91b57f267a",
+   "bytes": 6373
+  },
+  {
+   "id": "lilypond-ebe56aedba",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/45g-Repeats-NotEnded.xml",
+   "name": "45g-Repeats-NotEnded.xml",
+   "fast": false,
+   "sha256": "6702649055090e974c942d3dd0c23aa629e6843f4cf4b37abd5bc55a07e294ac",
+   "bytes": 1849
+  },
+  {
+   "id": "lilypond-3e05a6ec7d",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/45h-Repeats-Partial.xml",
+   "name": "45h-Repeats-Partial.xml",
+   "fast": false,
+   "sha256": "a06d729c92ea5a1eda196e11f53b080d7998fdc7a316b055c50cc42af03faf0f",
+   "bytes": 2952
+  },
+  {
+   "id": "lilypond-75bcc97a10",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/45i-Repeats-Nested.xml",
+   "name": "45i-Repeats-Nested.xml",
+   "fast": false,
+   "sha256": "475d54df9963d22194fdebe490c297f0377e2cd68b7432b64e6254444f5cfa3c",
+   "bytes": 4274
+  },
+  {
+   "id": "lilypond-2267d362b4",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/45j-SimpleRepeat-Start.xml",
+   "name": "45j-SimpleRepeat-Start.xml",
+   "fast": false,
+   "sha256": "2f10fc0723f34d50a326efaca7de32b2b75cfacdbee3ec7182cfd2f1d7acfd45",
+   "bytes": 1794
+  },
+  {
+   "id": "lilypond-7a05ed7f65",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/45k-Repeats-Chords-FiguredBass.xml",
+   "name": "45k-Repeats-Chords-FiguredBass.xml",
+   "fast": false,
+   "sha256": "ccc7ab77b8701bef008570d5265dc94f54722cfb41f48a0ad096ec95d55d1364",
+   "bytes": 4137
+  },
+  {
+   "id": "lilypond-045c1cc065",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/46a-Barlines.xml",
+   "name": "46a-Barlines.xml",
+   "fast": true,
+   "sha256": "74dafd5be0b9f07051bbc14fb3c79dbc65ff365734e41fd67a3c98e852222491",
+   "bytes": 4812
+  },
+  {
+   "id": "lilypond-074ad9bc9b",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/46b-MidmeasureBarline.xml",
+   "name": "46b-MidmeasureBarline.xml",
+   "fast": false,
+   "sha256": "827edf72a3d2a3f213597e771068be5793fdac7e8dfcfdc2ac89b0f0b0f4e5a3",
+   "bytes": 1922
+  },
+  {
+   "id": "lilypond-3f302fde6c",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/46c-Midmeasure-Clef.xml",
+   "name": "46c-Midmeasure-Clef.xml",
+   "fast": false,
+   "sha256": "c85de3ba5b6c265e4daf8e189cd4368f491917878dc9a05c819f89fd953e0fa9",
+   "bytes": 3810
+  },
+  {
+   "id": "lilypond-469b80165a",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/46d-PickupMeasure-ImplicitMeasures.xml",
+   "name": "46d-PickupMeasure-ImplicitMeasures.xml",
+   "fast": false,
+   "sha256": "4b2967a9ae59902e9d9b75cae887c04c2f0d380783aec4447284f8f21296b1b0",
+   "bytes": 3674
+  },
+  {
+   "id": "lilypond-8879f37910",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/46e-PickupMeasure-SecondVoiceStartsLater.xml",
+   "name": "46e-PickupMeasure-SecondVoiceStartsLater.xml",
+   "fast": false,
+   "sha256": "4feacb57c52ae67990971abfde7f54b113d30b732d3fb1112abbb746400ff92b",
+   "bytes": 2633
+  },
+  {
+   "id": "lilypond-f502c7de8a",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/46f-IncompleteMeasures.xml",
+   "name": "46f-IncompleteMeasures.xml",
+   "fast": false,
+   "sha256": "8cdd0fe092e4fe27609ff5fcac7de95e2abd34fa23a097196cbf244caf118610",
+   "bytes": 4266
+  },
+  {
+   "id": "lilypond-3a18a5ad55",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/46g-PickupMeasure-Chordnames-FiguredBass.xml",
+   "name": "46g-PickupMeasure-Chordnames-FiguredBass.xml",
+   "fast": false,
+   "sha256": "b50c33fe2d1cecbbb2bee41799d356a32cf88a41951445c41389819a28b3fd5b",
+   "bytes": 2925
+  },
+  {
+   "id": "lilypond-b1323ca6d0",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/46h-Barline-Fermata.xml",
+   "name": "46h-Barline-Fermata.xml",
+   "fast": false,
+   "sha256": "bde669dc8f8df54e8081758ed580db14a1eeaf29d691664c6b727c3ce7d0082b",
+   "bytes": 2522
+  },
+  {
+   "id": "lilypond-2a69aa788c",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/46i-OverfullMeasures.xml",
+   "name": "46i-OverfullMeasures.xml",
+   "fast": false,
+   "sha256": "a9eabdeaf2abfc54eeec9f251edb670667efb8b1d96774707da0c26a1b3a1f16",
+   "bytes": 5456
+  },
+  {
+   "id": "lilypond-eb261c6be1",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/46j-EmptyMeasure.xml",
+   "name": "46j-EmptyMeasure.xml",
+   "fast": false,
+   "sha256": "7f899ac6ce4fb3700fd31445ae420e3d801e6c709836ce16ccbd1b184394303f",
+   "bytes": 3642
+  },
+  {
+   "id": "lilypond-b6586c038a",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/51a-Header-Credits.xml",
+   "name": "51a-Header-Credits.xml",
+   "fast": false,
+   "sha256": "bb86755fb0a2eb7475c28a0746be2e02fe5dfbb227b590bc59274e6910e489a6",
+   "bytes": 5175
+  },
+  {
+   "id": "lilypond-46a1776c76",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/51b-Header-Quotes.xml",
+   "name": "51b-Header-Quotes.xml",
+   "fast": false,
+   "sha256": "1b3207d3ae0761680bf3ff17af88763781bb40909069a96637f256de166b8b25",
+   "bytes": 1601
+  },
+  {
+   "id": "lilypond-78776b49aa",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/51c-MultipleMetadata.xml",
+   "name": "51c-MultipleMetadata.xml",
+   "fast": false,
+   "sha256": "f8a1ed459af8c91cd4217b683bd44e2c4822ad7034a753a65cc6eb3640c00d94",
+   "bytes": 1450
+  },
+  {
+   "id": "lilypond-1cc62baab3",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/51d-EmptyTitle.xml",
+   "name": "51d-EmptyTitle.xml",
+   "fast": false,
+   "sha256": "3e335c7748c1cfd1c4850948ab26be8cd809b56803fde2a476fa1f70515e84b2",
+   "bytes": 1332
+  },
+  {
+   "id": "lilypond-2ef576d9f6",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/52a-PageLayout.xml",
+   "name": "52a-PageLayout.xml",
+   "fast": false,
+   "sha256": "5c6608bddc77db7f7e5ca7b187d3e1c1a00f7c081306a93c4f7df1543506e03b",
+   "bytes": 4938
+  },
+  {
+   "id": "lilypond-b97615028c",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/52b-Breaks.xml",
+   "name": "52b-Breaks.xml",
+   "fast": false,
+   "sha256": "f47026d4ec31d9f0bd11bef9a9d5de7ac71221d5dc9eaf37d5e6df325c6f6f67",
+   "bytes": 1893
+  },
+  {
+   "id": "lilypond-47ce6ff2ba",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/61a-Lyrics.xml",
+   "name": "61a-Lyrics.xml",
+   "fast": true,
+   "sha256": "4128f432175b1a9d30e08459c68fc3321b378fba854fcb80668e42233b922d80",
+   "bytes": 4838
+  },
+  {
+   "id": "lilypond-441f6096c9",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/61b-MultipleLyrics.xml",
+   "name": "61b-MultipleLyrics.xml",
+   "fast": false,
+   "sha256": "8f80f2cfad1be46f8689d7c0d52094b822c76252b1ca2b63074e310f07f5d6ac",
+   "bytes": 6004
+  },
+  {
+   "id": "lilypond-fffab1dff3",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/61c-Lyrics-Pianostaff.xml",
+   "name": "61c-Lyrics-Pianostaff.xml",
+   "fast": false,
+   "sha256": "fc88f004d2f92f74a4013b6c60714b9a49150374f71b15a1efb188488e626721",
+   "bytes": 4178
+  },
+  {
+   "id": "lilypond-07e26ffac5",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/61d-Lyrics-Melisma.xml",
+   "name": "61d-Lyrics-Melisma.xml",
+   "fast": false,
+   "sha256": "b3f356bc04e558a7669a8db96edbe6e85ec56ca16499489dc8b9dab2e0440284",
+   "bytes": 4314
+  },
+  {
+   "id": "lilypond-d8fca69d7a",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/61e-Lyrics-Chords.xml",
+   "name": "61e-Lyrics-Chords.xml",
+   "fast": false,
+   "sha256": "2a4623855c1b58b58fcee563d90a81113e3c97e292800cb9cd32d95db4cd3386",
+   "bytes": 3288
+  },
+  {
+   "id": "lilypond-a5166f650a",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/61f-Lyrics-GracedNotes.xml",
+   "name": "61f-Lyrics-GracedNotes.xml",
+   "fast": false,
+   "sha256": "b807c1b1dad9e13b191fd5812fbdc736a9583512cc8016361c4c37687b461152",
+   "bytes": 4814
+  },
+  {
+   "id": "lilypond-8a2bf258f8",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/61g-Lyrics-NameNumber.xml",
+   "name": "61g-Lyrics-NameNumber.xml",
+   "fast": false,
+   "sha256": "c64c2f523bd0c892d6c0dd91b98f7944c213dd40cd4e55041fb94a5059573bc5",
+   "bytes": 4728
+  },
+  {
+   "id": "lilypond-22e76f9932",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/61h-Lyrics-BeamsMelismata.xml",
+   "name": "61h-Lyrics-BeamsMelismata.xml",
+   "fast": false,
+   "sha256": "20f8d807534ce996c03db27dc3fe3ab36e3b05360782f1fa9f6223c6b766ec3c",
+   "bytes": 9528
+  },
+  {
+   "id": "lilypond-8d46ff7124",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/61i-Lyrics-Chords.xml",
+   "name": "61i-Lyrics-Chords.xml",
+   "fast": false,
+   "sha256": "78ece6f83e8bc728db5b3160df0432c2597deab23549a248745ea1e4faf2fb52",
+   "bytes": 2181
+  },
+  {
+   "id": "lilypond-993922844b",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/61j-Lyrics-Elisions.xml",
+   "name": "61j-Lyrics-Elisions.xml",
+   "fast": false,
+   "sha256": "cf127d9499e7bfe302f16832b59c99a3771e1a21b12815e4f1eb2dbe2bc71830",
+   "bytes": 3563
+  },
+  {
+   "id": "lilypond-3ead3dba1b",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/61k-Lyrics-SpannersExtenders.xml",
+   "name": "61k-Lyrics-SpannersExtenders.xml",
+   "fast": false,
+   "sha256": "bd0c71baa7a03cb84bf178b731668f0475453b2f757daff4c5824ab7c73213e1",
+   "bytes": 4724
+  },
+  {
+   "id": "lilypond-a9432ff0b6",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/71a-Chordnames.xml",
+   "name": "71a-Chordnames.xml",
+   "fast": false,
+   "sha256": "770401c947622ee1b7b3ae5ae00f6b9bfd10a4b2939db8d5d2c394a16274ae50",
+   "bytes": 4673
+  },
+  {
+   "id": "lilypond-d1c0e615a4",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/71b-Chordnames-Kinds.xml",
+   "name": "71b-Chordnames-Kinds.xml",
+   "fast": false,
+   "sha256": "d3100cb3ffae04798f67481c71c71f881f1cd7caf83e3a7b1c23930e8fc514c9",
+   "bytes": 15506
+  },
+  {
+   "id": "lilypond-7ceafa4cd4",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/71c-ChordsFrets.xml",
+   "name": "71c-ChordsFrets.xml",
+   "fast": false,
+   "sha256": "ceef5a595c5b8f623e965dd691e6cbe9e09bc6f8e695b888ac27c63b396e7933",
+   "bytes": 11218
+  },
+  {
+   "id": "lilypond-e66480b0d4",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/71d-ChordsFrets-Multistaff.xml",
+   "name": "71d-ChordsFrets-Multistaff.xml",
+   "fast": false,
+   "sha256": "25db454972074afc44cea407d902818e5a9e4f740052094ed12756b0bacfb940",
+   "bytes": 8840
+  },
+  {
+   "id": "lilypond-7da6503336",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/71e-TabStaves.xml",
+   "name": "71e-TabStaves.xml",
+   "fast": false,
+   "sha256": "eb61292fba64189b3cc55688a5b2c3f8eac0bc3ed6fb63b7c888e2f43ef76c1b",
+   "bytes": 38580
+  },
+  {
+   "id": "lilypond-00320f4d89",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/71f-AllChordTypes.xml",
+   "name": "71f-AllChordTypes.xml",
+   "fast": false,
+   "sha256": "867719721a5ab99468597576e2f2c6fa114609a7b895a312b4a7d6f0e3d23d7f",
+   "bytes": 16744
+  },
+  {
+   "id": "lilypond-08f45af59d",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/71g-MultipleChordnames.xml",
+   "name": "71g-MultipleChordnames.xml",
+   "fast": false,
+   "sha256": "ad0b6292dfd54c8815ab467b9d75e3e4fd5f71ea339813fa4841bf08ba5504f0",
+   "bytes": 2613
+  },
+  {
+   "id": "lilypond-a873c55f05",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/72a-TransposingInstruments.xml",
+   "name": "72a-TransposingInstruments.xml",
+   "fast": false,
+   "sha256": "3713dcf60d197129b8ec029672db90af953914f83ed9409875d5c5bdb263bfd4",
+   "bytes": 8183
+  },
+  {
+   "id": "lilypond-6a218a3ce9",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/72b-TransposingInstruments-Full.xml",
+   "name": "72b-TransposingInstruments-Full.xml",
+   "fast": false,
+   "sha256": "8433d842cb632fd8c63b0093335e71244ac66d9b8d8fd4fa247411286b3f787c",
+   "bytes": 11757
+  },
+  {
+   "id": "lilypond-a5b0b50ae2",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/72c-TransposingInstruments-Change.xml",
+   "name": "72c-TransposingInstruments-Change.xml",
+   "fast": false,
+   "sha256": "804bd28631b4ae57eee0273ad4eb7bdfaa29c89dabca7e12da0febcd2131ade7",
+   "bytes": 3457
+  },
+  {
+   "id": "lilypond-e5a9669e31",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/73a-Percussion.xml",
+   "name": "73a-Percussion.xml",
+   "fast": false,
+   "sha256": "755137ada60c85f314e85ece2cd00cbc17102cda73dde0567191f249a7545e88",
+   "bytes": 5529
+  },
+  {
+   "id": "lilypond-058d33fe52",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/74a-FiguredBass.xml",
+   "name": "74a-FiguredBass.xml",
+   "fast": false,
+   "sha256": "11232d48b196806158d3a284ccbfc03a09377f7b726e95c797528a1f702442b7",
+   "bytes": 2981
+  },
+  {
+   "id": "lilypond-ec8d0e2c16",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/75a-AccordionRegistrations.xml",
+   "name": "75a-AccordionRegistrations.xml",
+   "fast": false,
+   "sha256": "dc92ed9068ce1677c0735fe4d667b039bcb0c961153c483acca4c655bd37fc54",
+   "bytes": 9086
+  },
+  {
+   "id": "lilypond-da492a9bbe",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/90a-Compressed-MusicXML.mxl",
+   "name": "90a-Compressed-MusicXML.mxl",
+   "fast": false,
+   "sha256": "1747e96614d5733fff98a151e93fef582beb19dbc129cd1119f2a21afef3efbc",
+   "bytes": 28589
+  },
+  {
+   "id": "lilypond-f2e21941ac",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/99a-Sibelius5-IgnoreBeaming.xml",
+   "name": "99a-Sibelius5-IgnoreBeaming.xml",
+   "fast": false,
+   "sha256": "ac40c10720f12075a6863eeebcde77b68b595bcc5e4ee7a5ad985154855b363c",
+   "bytes": 6108
+  },
+  {
+   "id": "lilypond-4015c924c6",
+   "source": "lilypond",
+   "path": "input/regression/musicxml/99b-Lyrics-BeamsMelismata-IgnoreBeams.xml",
+   "name": "99b-Lyrics-BeamsMelismata-IgnoreBeams.xml",
+   "fast": false,
+   "sha256": "f63efa0d58b83a4f967e1584a072dcbaa781c9177160752a15dc1383ef737a8b",
+   "bytes": 8770
+  }
+ ]
+}
