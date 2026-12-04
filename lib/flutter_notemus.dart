@@ -54,7 +54,26 @@ import 'src/theme/music_score_theme.dart';
 // Architecture: everything that does not draw — the music model, the
 // importers and exporters, the MIDI mapping — lives in the pure-Dart package
 // notemus_core, and is re-exported here so that this import keeps exposing it.
-export 'package:notemus_core/notemus_core.dart';
+// The core's own layout types (on Offset2D, GlyphMetrics and TextMeasurer)
+// are hidden: this package exports a facade with the same names on Flutter's
+// Offset and SmuflMetadata (src/layout/layout_engine.dart), and the geometry
+// and metrics types stay out so that the names this import exposes are the
+// ones it always exposed. Import package:notemus_core with a prefix to reach
+// them.
+export 'package:notemus_core/notemus_core.dart'
+    hide
+        LayoutEngine,
+        PositionedElement,
+        LayoutResult,
+        LayoutCursor,
+        Offset2D,
+        Rect2D,
+        Size2D,
+        TextMeasurer,
+        ApproximateTextMeasurer,
+        GlyphMetrics,
+        GlyphBox,
+        SmuflJsonGlyphMetrics;
 // The rest of MIDI: the method-channel backend for the native audio plugins.
 export 'midi.dart';
 

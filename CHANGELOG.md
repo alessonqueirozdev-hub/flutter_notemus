@@ -57,6 +57,17 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   tempo text through a `TextMeasurer` (core interface) instead of building a
   `TextPainter` itself; `FlutterTextMeasurer` builds the same painter, so the
   widths are unchanged.
+- **`LayoutEngine` runs in `notemus_core`.** The engine moved to the core, on
+  `Offset2D`, `GlyphMetrics` and `TextMeasurer`, and `notemus_core` exports
+  it (`LayoutEngine`, `PositionedElement`, `LayoutResult`, `LayoutCursor`,
+  with `Offset2D`, `Rect2D`, `Size2D`, `GlyphMetrics`, `GlyphBox`,
+  `SmuflJsonGlyphMetrics`, `TextMeasurer`, `ApproximateTextMeasurer`).
+  `flutter_notemus` keeps its `LayoutEngine`, `PositionedElement`,
+  `LayoutResult` and `LayoutCursor` exactly as they were, as a facade that
+  converts at the boundary and hands every consumer of one layout the same
+  `PositionedElement` instances; it hides the core's names. A library that
+  imports both packages must prefix one (see the `notemus_core` README). The
+  facade is planned to give way to the core types in 4.0.
 - `MeasureValidator.printValidationReport` takes an optional `log` callback,
   defaulting to `print` (it used `debugPrint`, which a pure-Dart package
   cannot reach). Pass `log: debugPrint` for the previous behaviour.

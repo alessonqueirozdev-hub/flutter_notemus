@@ -134,7 +134,7 @@ const List<_Allowed> _allowList = <_Allowed>[
 
   // --- 3. beamOf, and the per-renderer local fallback ----------------------
   _Allowed(
-    'lib/src/layout/layout_engine.dart',
+    'packages/notemus_core/lib/src/layout/layout_engine.dart',
     r'beams\[note\] \?\? tupletBeams\[note\] \?\? note\.beam;',
     1,
     'IS LayoutEngine.beamOf - the single documented read, and the one place '
@@ -218,7 +218,7 @@ const List<_Allowed> _allowList = <_Allowed>[
         'on two bars of loose eighths.',
   ),
   _Allowed(
-    'lib/src/layout/layout_engine.dart',
+    'packages/notemus_core/lib/src/layout/layout_engine.dart',
     r'element\.beam',
     null,
     'LayoutEngine.structuralHash hashes the MODEL, on purpose: it answers '

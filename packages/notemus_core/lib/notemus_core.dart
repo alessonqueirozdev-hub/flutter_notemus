@@ -19,8 +19,11 @@
 /// final bytes = MidiFileWriter.write(midi);
 /// ```
 ///
-/// What it exports is exactly the part of `flutter_notemus`'s public surface
-/// that does not draw: no name was added or removed by the move.
+/// It also exports the layout engine on pure-Dart types (`LayoutEngine`,
+/// `PositionedElement`, `LayoutResult`, `LayoutCursor`, `Offset2D`,
+/// `GlyphMetrics`, `TextMeasurer`, ...). `flutter_notemus` hides those and
+/// keeps its own Flutter-typed `LayoutEngine` and friends, so a library that
+/// imports both packages must prefix one of them.
 library;
 
 // The music model.
@@ -56,5 +59,21 @@ export 'src/rendering/accidental_resolver.dart'
 export 'src/rendering/jianpu/jianpu_pitch_mapper.dart';
 export 'src/rendering/staff_position_calculator.dart';
 
-// SMuFL glyph categories (names only; metrics need the Flutter asset loader).
+// SMuFL glyph categories.
 export 'src/smufl/glyph_categories.dart';
+
+// Layout, without Flutter. The engine reads font metrics through GlyphMetrics
+// (SmuflJsonGlyphMetrics parses a SMuFL font's metadata JSON) and measures
+// text through a TextMeasurer, and it places elements in Offset2D.
+//
+// package:flutter_notemus hides these names and exports its own LayoutEngine,
+// PositionedElement, LayoutResult and LayoutCursor, a facade on Flutter's
+// Offset and SmuflMetadata. A library importing both packages sees two of
+// each: import one of them with a prefix (see README).
+export 'src/geometry/geometry.dart' show Offset2D, Rect2D, Size2D;
+export 'src/layout/layout_engine.dart'
+    show LayoutEngine, PositionedElement, LayoutResult, LayoutCursor;
+export 'src/layout/text_measurer.dart'
+    show TextMeasurer, ApproximateTextMeasurer;
+export 'src/smufl/glyph_metrics.dart'
+    show GlyphMetrics, GlyphBox, SmuflJsonGlyphMetrics;
