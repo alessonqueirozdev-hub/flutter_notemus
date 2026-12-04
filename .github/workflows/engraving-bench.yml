@@ -9,7 +9,7 @@ name: Engraving bench
 # corpus unless `mode: fast` is chosen.
 on:
   push:
-    branches: [master, feat/engraving-bench] # TEMP: validate before merge
+    branches: [master]
   schedule:
     - cron: '23 5 * * 1' # Mondays 05:23 UTC
   workflow_dispatch:

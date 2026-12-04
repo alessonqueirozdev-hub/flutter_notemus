@@ -59,6 +59,10 @@ Also worth a ticket:
   tempo change.
 * **MusicXML import is the slow half.** Layout alone is 1.63 ms per measure
   (median), but parse + layout is 10.1 ms against Verovio's 8.2 ms for both.
+  Timings depend on the machine and its load: this baseline ran on an 8-core
+  laptop shared with another test run, while the fast subset on the GitHub
+  runner measured 0.23 ms (layout) and 1.71 vs 1.87 ms (parse + layout). Only
+  compare speed between runs in the same environment, e.g. two CI runs.
 * **Reading fidelity is already high** (0.991 mean note agreement, 559/570
   files identical): the gaps are tablature (`71e`), percussion (`73a`), and an
   extra measure in `34b-Colors.xml`/`34c-Font-Size.xml`. Measure counts differ
