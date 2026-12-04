@@ -1,0 +1,5 @@
+# Pinned so a change in the numbers is a change in the engines, not in the tools.
+verovio==6.4.1
+numpy==2.5.5
+pillow==13.0.0
+lxml==6.2.1

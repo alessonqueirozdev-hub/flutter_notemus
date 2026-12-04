@@ -67,3 +67,10 @@ doc/OPEN_ISSUES.md
 # has to know to use the API correctly), doc/MODEL_ONLY.md, doc/MEI_V5_AUDIT.md,
 # doc/json_schema.md, doc/MAGIC_NUMBERS_REFERENCE.md and the Gregorian design
 # notes — all of them answer questions about the public surface.
+
+# --- Engraving benchmark ---
+# A maintainer tool (Python driver, corpus manifest, a `flutter test` runner)
+# and its baseline numbers. Nothing in it is reachable from the package, and a
+# local run leaves a Python venv and the downloaded corpus under `work/`.
+tool/engraving_bench/
+doc/engraving-bench/
