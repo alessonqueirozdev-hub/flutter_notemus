@@ -26,6 +26,10 @@ The changes in code:
 - New immutable geometry value types, `Offset2D`, `Size2D` and `Rect2D`
   (`src/geometry/geometry.dart`), with Flutter's own formulas, so results are
   bit-identical to `Offset`, `Size` and `Rect`.
+- `GlyphMetrics` and `SmuflJsonGlyphMetrics` (`src/smufl/glyph_metrics.dart`):
+  SMuFL font metrics read from the font's metadata JSON, with no asset
+  loader. The SMuFL positioning engine, the grace-note geometry and the beam
+  analyzer moved here and read them.
 - The spacing engine and its collision detector, the slur calculator and
   `MeasureValidator` moved here and use those types.
   `MeasureValidator.printValidationReport` sends its lines to an optional

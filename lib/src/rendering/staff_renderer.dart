@@ -110,7 +110,9 @@ class StaffRenderer {
         coordinates.staffSpace;
 
     // Initialize SMuFL positioning engine with already loaded metadata
-    positioningEngine = SMuFLPositioningEngine(metadataLoader: metadata);
+    positioningEngine = SMuFLPositioningEngine(
+      metadataLoader: metadata.glyphMetrics,
+    );
 
     // Initialize all the specialized renderers
     glyphRenderer = GlyphRenderer(metadata: metadata);

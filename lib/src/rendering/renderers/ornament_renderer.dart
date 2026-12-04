@@ -59,9 +59,9 @@ class OrnamentRenderer extends BaseGlyphRenderer {
         final graceStemUp = !graceGlyphName.contains('StemDown');
         final graceOrigin = graceGlyphOriginForNote(
           note,
-          notePos,
+          notePos.toOffset2D(),
           coordinates.staffSpace,
-        );
+        ).toOffset();
 
         drawGlyphWithBBox(
           canvas,
@@ -159,10 +159,10 @@ class OrnamentRenderer extends BaseGlyphRenderer {
         final graceTargetY = gracePlacementAbove ? highestY : lowestY;
         final graceOrigin = graceGlyphOriginForChord(
           chord,
-          chordPos,
+          chordPos.toOffset2D(),
           graceTargetY,
           coordinates.staffSpace,
-        );
+        ).toOffset();
 
         drawGlyphWithBBox(
           canvas,

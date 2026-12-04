@@ -85,12 +85,12 @@ void main() {
 
       final expected = graceSlurStartPointForNote(
         note: note,
-        notePos: adjustedNotePos,
+        notePos: adjustedNotePos.toOffset2D(),
         above: true,
         staffSpace: staffSpace,
         glyphSize: staffSpace * 4.0,
-        metadata: metadata,
-      );
+        metadata: metadata.glyphMetrics,
+      ).toOffset();
 
       final endpoint = renderer.calculateSlurEndpointForTesting(
         notePos,

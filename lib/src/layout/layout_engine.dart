@@ -1066,7 +1066,9 @@ class LayoutEngine {
     if (metadata == null) {
       throw ArgumentError('metadata é obrigatório para beaming avançado');
     }
-    final positioningEngine = SMuFLPositioningEngine(metadataLoader: metadata!);
+    final positioningEngine = SMuFLPositioningEngine(
+      metadataLoader: metadata!.glyphMetrics,
+    );
 
     // Initialise system de beaming avançado
     _beamAnalyzer = BeamAnalyzer(

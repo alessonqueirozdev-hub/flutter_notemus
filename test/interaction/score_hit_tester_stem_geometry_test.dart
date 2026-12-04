@@ -40,7 +40,7 @@ void main() {
   setUpAll(() async {
     metadata = SmuflMetadata();
     await metadata.load();
-    positioning = SMuFLPositioningEngine(metadataLoader: metadata);
+    positioning = SMuFLPositioningEngine(metadataLoader: metadata.glyphMetrics);
   });
 
   /// The pitch whose treble staff position is [target] (B4 is position 0).
