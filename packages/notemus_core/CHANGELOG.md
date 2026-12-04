@@ -18,6 +18,15 @@ without behavioural changes:
 `flutter_notemus` re-exports all of it, so apps that import
 `package:flutter_notemus/flutter_notemus.dart` see the same names as before.
 
-The one change in code: `BoundingBox`, `PointF2D` and `SizeF2D` no longer
-convert to and from Flutter's `Rect`, `Offset` and `Size` themselves. Those
-conversions are extensions in `flutter_notemus`.
+The changes in code:
+
+- `BoundingBox`, `PointF2D` and `SizeF2D` no longer convert to and from
+  Flutter's `Rect`, `Offset` and `Size` themselves. Those conversions are
+  extensions in `flutter_notemus`.
+- New immutable geometry value types, `Offset2D`, `Size2D` and `Rect2D`
+  (`src/geometry/geometry.dart`), with Flutter's own formulas, so results are
+  bit-identical to `Offset`, `Size` and `Rect`.
+- The spacing engine and its collision detector, the slur calculator and
+  `MeasureValidator` moved here and use those types.
+  `MeasureValidator.printValidationReport` sends its lines to an optional
+  `log` callback (default `print`).

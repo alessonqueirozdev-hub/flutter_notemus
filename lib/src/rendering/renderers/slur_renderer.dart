@@ -282,8 +282,8 @@ class SlurRenderer {
       );
 
       final curve = calculator.calculateSlur(
-        startPoint: nestedStart,
-        endPoint: nestedEnd,
+        startPoint: nestedStart.toOffset2D(),
+        endPoint: nestedEnd.toOffset2D(),
         placement: slurAbove,
         staffSpace: staffSpace,
       );
@@ -379,8 +379,8 @@ class SlurRenderer {
 
         final calculator = SlurCalculator(rules: rules);
         final curve = calculator.calculateTie(
-          startPoint: startPoint,
-          endPoint: endPoint,
+          startPoint: startPoint.toOffset2D(),
+          endPoint: endPoint.toOffset2D(),
           placement: tieAbove,
           staffSpace: staffSpace,
         );
@@ -556,14 +556,14 @@ class SlurRenderer {
     );
     final curve = isSlur
         ? calculator.calculateSlur(
-            startPoint: startPoint,
-            endPoint: endPoint,
+            startPoint: startPoint.toOffset2D(),
+            endPoint: endPoint.toOffset2D(),
             placement: above,
             staffSpace: staffSpace,
           )
         : calculator.calculateTie(
-            startPoint: startPoint,
-            endPoint: endPoint,
+            startPoint: startPoint.toOffset2D(),
+            endPoint: endPoint.toOffset2D(),
             placement: above,
             staffSpace: staffSpace,
           );
@@ -1253,7 +1253,7 @@ class SlurRenderer {
     for (int i = 0; i <= numPoints; i++) {
       final t = i / numPoints;
       final point = curve.pointAt(t);
-      points.add(point);
+      points.add(point.toOffset());
 
       final tCentered = 2 * t - 1;
       final factor = 1 - tCentered * tCentered;

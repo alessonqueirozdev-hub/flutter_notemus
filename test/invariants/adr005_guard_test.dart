@@ -207,7 +207,7 @@ const List<_Allowed> _allowList = <_Allowed>[
 
   // --- 5. a value the engine put on its own throw-away object --------------
   _Allowed(
-    'lib/src/layout/spacing/spacing_engine.dart',
+    'packages/notemus_core/lib/src/layout/spacing/spacing_engine.dart',
     r'element\.beam != null',
     null,
     'IntelligentSpacingEngine is handed either an explicit isBeamed override '
