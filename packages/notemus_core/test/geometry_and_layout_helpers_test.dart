@@ -4,7 +4,6 @@
 // where both types exist.
 
 import 'package:notemus_core/notemus_core.dart';
-import 'package:notemus_core/src/geometry/geometry.dart';
 import 'package:notemus_core/src/layout/measure_validator.dart';
 import 'package:notemus_core/src/layout/slur_calculator.dart';
 import 'package:notemus_core/src/layout/spacing/spacing.dart';

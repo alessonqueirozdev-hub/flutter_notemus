@@ -25,8 +25,34 @@ worker, or a WasmGC module (`dart compile wasm`).
 | MIDI | `MidiMapper`, `ChantMidiMapper`, `MidiFileWriter`, `MidiSequence`, playback plans |
 | Theory helpers | `AccidentalResolver`, `StaffPositionCalculator`, `JianpuPitchMapper` |
 
-Layout, rendering, the widgets, PDF/PNG export and the native audio backend
-are in `flutter_notemus`.
+| Layout | `LayoutEngine`, `PositionedElement`, `LayoutResult`, `LayoutCursor`, on `Offset2D`/`Rect2D`/`Size2D`, reading font metrics through `GlyphMetrics` (`SmuflJsonGlyphMetrics` parses a SMuFL font's metadata JSON) and measuring text through a `TextMeasurer` (`ApproximateTextMeasurer` when there is no text engine) |
+
+Rendering, the widgets, PDF/PNG export and the native audio backend are in
+`flutter_notemus`.
+
+## Using it next to flutter_notemus
+
+`flutter_notemus` keeps its own `LayoutEngine`, `PositionedElement`,
+`LayoutResult` and `LayoutCursor`, on Flutter's `Offset` and its
+`SmuflMetadata`, as a facade over the ones here, and hides these. So a
+library that imports **both** packages sees two classes of each name. Import
+one of the two with a prefix:
+
+```dart
+import 'package:flutter_notemus/flutter_notemus.dart';
+import 'package:notemus_core/notemus_core.dart' as core;
+
+final flutterLayout = LayoutEngine(staff, availableWidth: 600, metadata: smufl);
+final pureLayout = core.LayoutEngine(
+  staff,
+  availableWidth: 600,
+  metadata: core.SmuflJsonGlyphMetrics.fromJson(metadataJson, glyphnamesJson),
+);
+```
+
+or import only one of them. Given the same font metrics and a score without
+text, both place every element at the same position. The Flutter facade is
+planned to give way to the core types in 4.0.
 
 ## Example
 

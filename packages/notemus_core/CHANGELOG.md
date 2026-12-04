@@ -35,6 +35,11 @@ The changes in code:
 - `TextMeasurer` (`src/layout/text_measurer.dart`): the interface through which
   the layout measures text; the host implements it.
 - `GlyphMetrics.glyphAdvanceWidth`.
+- `LayoutEngine`, `PositionedElement`, `LayoutResult` and `LayoutCursor`
+  (`src/layout/layout_engine.dart`), exported with the geometry, metrics and
+  text-measurer types: the whole layout runs without Flutter.
+  `ApproximateTextMeasurer` estimates text widths when the host has no text
+  engine.
 - The spacing engine and its collision detector, the slur calculator and
   `MeasureValidator` moved here and use those types.
   `MeasureValidator.printValidationReport` sends its lines to an optional

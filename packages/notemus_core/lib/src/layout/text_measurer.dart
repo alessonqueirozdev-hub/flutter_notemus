@@ -20,3 +20,28 @@ abstract interface class TextMeasurer {
     double? letterSpacing,
   });
 }
+
+/// A [TextMeasurer] for hosts with no text engine (a server, a CLI, a Wasm
+/// module): it ESTIMATES a width from the character count, at 0.5 em per
+/// character plus the letter spacing, 10 % wider for weights of 600 and up.
+///
+/// It is an approximation, meant to keep lyrics and tempo marks from
+/// colliding, not to match any font. Where real glyph widths are available,
+/// pass a measurer that uses them; package:flutter_notemus does.
+class ApproximateTextMeasurer implements TextMeasurer {
+  /// Creates the estimator. It holds no state.
+  const ApproximateTextMeasurer();
+
+  @override
+  double measureWidth(
+    String text, {
+    required double fontSize,
+    bool italic = false,
+    int? fontWeight,
+    double? letterSpacing,
+  }) {
+    final characters = text.runes.length;
+    final bold = (fontWeight ?? 400) >= 600 ? 1.1 : 1.0;
+    return characters * (fontSize * 0.5 * bold + (letterSpacing ?? 0.0));
+  }
+}

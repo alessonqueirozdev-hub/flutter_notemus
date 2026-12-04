@@ -3,27 +3,26 @@
 // Suporte a Hierarchical BoundingBox added
 // Refactoring pass: Using tipos of the core/
 
-import 'package:flutter/widgets.dart';
-import 'package:flutter_notemus/core/core.dart';
-import 'package:flutter_notemus/src/beaming/beam_analyzer.dart';
-import 'package:flutter_notemus/src/beaming/beam_group.dart';
-import 'package:flutter_notemus/src/layout/beam_grouper.dart';
-import 'package:flutter_notemus/src/layout/measure_validator.dart'; // ✅ ADICIONADO
-import 'package:flutter_notemus/src/rendering/accidental_resolver.dart';
-// ignore: implementation_imports
-import 'package:notemus_core/src/layout/chord_geometry.dart';
-import 'package:flutter_notemus/src/rendering/staff_position_calculator.dart';
-import 'package:flutter_notemus/src/rendering/smufl_positioning_engine.dart';
-import 'package:flutter_notemus/src/smufl/smufl_metadata_loader.dart'; // ✅ ADICIONADO
-import 'package:flutter_notemus/src/utils/lru_cache.dart';
+import '../../core/core.dart';
+import '../beaming/beam_analyzer.dart';
+import '../beaming/beam_group.dart';
+import '../geometry/geometry.dart';
+import '../rendering/accidental_resolver.dart';
+import '../rendering/smufl_positioning_engine.dart';
+import '../rendering/staff_position_calculator.dart';
+import '../smufl/glyph_metrics.dart';
+import '../utils/lru_cache.dart';
+import 'beam_grouper.dart';
+import 'chord_geometry.dart';
+import 'measure_validator.dart';
 import 'onset_grid.dart';
-import 'tuplet_grid.dart';
-import 'flutter_text_measurer.dart';
 import 'spacing/spacing.dart' as spacing;
+import 'text_measurer.dart';
+import 'tuplet_grid.dart';
 
 class PositionedElement {
   final MusicalElement element;
-  final Offset position;
+  final Offset2D position;
   final int system;
 
   /// Voice number (1, 2, ...) in polyphonic contexts. Null = single voice.
@@ -93,7 +92,7 @@ class PositionedElement {
   /// displacement, multi-staff alignment) all move elements horizontally, and
   /// each used to spell the copy out by hand — so adding a field to this class
   /// meant finding every one of them or silently losing it.
-  PositionedElement movedTo(Offset newPosition) => PositionedElement(
+  PositionedElement movedTo(Offset2D newPosition) => PositionedElement(
     element,
     newPosition,
     system: system,
@@ -333,7 +332,7 @@ class LayoutCursor {
     elements.add(
       PositionedElement(
         Barline(),
-        Offset(_currentX, _currentY),
+        Offset2D(_currentX, _currentY),
         system: _currentSystem,
         onset: onset,
         measureIndex: currentMeasureIndex,
@@ -351,7 +350,7 @@ class LayoutCursor {
     elements.add(
       PositionedElement(
         Barline(type: BarlineType.final_),
-        Offset(_currentX, _currentY),
+        Offset2D(_currentX, _currentY),
         system: _currentSystem,
         onset: onset,
         measureIndex: currentMeasureIndex,
@@ -442,7 +441,7 @@ class LayoutCursor {
       elements.add(
         PositionedElement(
           element,
-          Offset(_currentX, _currentY),
+          Offset2D(_currentX, _currentY),
           system: _currentSystem,
           voiceNumber: voiceNumber,
           onset: onset,
@@ -476,7 +475,7 @@ class LayoutCursor {
     elements.add(
       PositionedElement(
         element,
-        Offset(_currentX, elementY),
+        Offset2D(_currentX, elementY),
         system: _currentSystem,
         voiceNumber: voiceNumber,
         onset: onset,
@@ -491,7 +490,7 @@ class LayoutEngine {
   final Staff staff;
   final double availableWidth;
   final double staffSpace;
-  final SmuflMetadata? metadata; // ✅ Tipagem correta aplicada
+  final GlyphMetrics? metadata;
 
   // System de Intelligent spacing
   late final spacing.IntelligentSpacingEngine _spacingEngine;
@@ -838,7 +837,7 @@ class LayoutEngine {
     final geometry = ChordLayout.resolveGeometry(
       chord: chord,
       clef: clef,
-      metadata: metadata!.glyphMetrics,
+      metadata: metadata!,
       staffSpace: staffSpace,
       extraOctaveShift: extraOctaveShift,
       voiceNumber: voiceNumber,
@@ -1052,7 +1051,8 @@ class LayoutEngine {
     this.measureNumberOffset = 0,
     this.continuesAfter = false,
     spacing.SpacingPreferences? spacingPreferences,
-  }) {
+    TextMeasurer? textMeasurer,
+  }) : textMeasurer = textMeasurer ?? const ApproximateTextMeasurer() {
     // Initialise spacing engine
     _spacingPreferences =
         spacingPreferences ?? spacing.SpacingPreferences.normal;
@@ -1066,9 +1066,7 @@ class LayoutEngine {
     if (metadata == null) {
       throw ArgumentError('metadata é obrigatório para beaming avançado');
     }
-    final positioningEngine = SMuFLPositioningEngine(
-      metadataLoader: metadata!.glyphMetrics,
-    );
+    final positioningEngine = SMuFLPositioningEngine(metadataLoader: metadata!);
 
     // Initialise system de beaming avançado
     _beamAnalyzer = BeamAnalyzer(
@@ -1095,7 +1093,7 @@ class LayoutEngine {
   /// Gets width de glifo dinamicamente of the metadata or Returns fallback
   double _getGlyphWidth(String glyphName, double fallback) {
     if (metadata != null && metadata!.hasGlyph(glyphName)) {
-      return metadata!.getGlyphWidth(glyphName);
+      return metadata!.glyphWidth(glyphName);
     }
     return fallback;
   }
@@ -1653,7 +1651,7 @@ class LayoutEngine {
 
         final ratio = (dx - contentStartX) / span;
         elements[i] = positioned.movedTo(
-          Offset(dx + extraSpace * ratio, positioned.position.dy),
+          Offset2D(dx + extraSpace * ratio, positioned.position.dy),
         );
       }
     }
@@ -1711,7 +1709,7 @@ class LayoutEngine {
 
       final newX = leftBound + (available - restWidth) / 2;
       elements[restIdx] = positioned.movedTo(
-        Offset(newX, positioned.position.dy),
+        Offset2D(newX, positioned.position.dy),
       );
     }
   }
@@ -1797,7 +1795,7 @@ class LayoutEngine {
         if (n.voice != lowerVoice) continue;
         final pe = elements[n.idx];
         elements[n.idx] = pe.movedTo(
-          Offset(pe.position.dx - noteW, pe.position.dy),
+          Offset2D(pe.position.dx - noteW, pe.position.dy),
         );
       }
     }
@@ -2625,7 +2623,7 @@ class LayoutEngine {
   /// were already sitting in `bravura_metadata.json`.
   double _accidentalAdvanceWidth(String glyphName) {
     if (metadata != null && metadata!.hasGlyph(glyphName)) {
-      return metadata!.getGlyphWidth(glyphName);
+      return metadata!.glyphWidth(glyphName);
     }
     // Fallbacks are the Bravura values, used only when metadata is missing.
     const fallbacks = <String, double>{
@@ -2796,7 +2794,7 @@ class LayoutEngine {
       // over-reserved and the heavily flagged ones under-reserved.
       final glyph = RestGlyphs.glyphNameFor(element.duration.type);
       var width =
-          (metadata?.getGlyphAdvanceWidth(glyph) ??
+          (metadata?.glyphAdvanceWidth(glyph) ??
               _restAdvanceFallbacks[glyph] ??
               1.5) *
           staffSpace;
@@ -3281,14 +3279,17 @@ class LayoutEngine {
   ///
   /// The measurement is cached: a syllable is re-measured on every relayout
   /// otherwise, and a `TextPainter.layout()` is not free.
-  static final LruCache<String, double> _textWidthCache = LruCache(512);
+  static final Map<TextMeasurer, LruCache<String, double>> _textWidthCaches =
+      {};
 
-  /// Measures text for the layout. A [TextMeasurer] so that the layout does
-  /// not depend on Flutter's `TextPainter` directly; the Flutter one is
-  /// configured exactly as this method used to configure its own painter.
-  /// Static, like [_textWidthCache], so the cache can never hold a width that
-  /// another measurer produced.
-  static const TextMeasurer _textMeasurer = FlutterTextMeasurer();
+  /// One cache per measurer, so widths from two measurers never mix.
+  LruCache<String, double> get _textWidthCache =>
+      _textWidthCaches.putIfAbsent(textMeasurer, () => LruCache(512));
+
+  /// How the layout measures lyrics and tempo text: whatever the host
+  /// passes (package:flutter_notemus passes a `TextPainter`-backed measurer),
+  /// else [ApproximateTextMeasurer].
+  final TextMeasurer textMeasurer;
 
   double _measuredTextWidth(
     String text,
@@ -3303,7 +3304,7 @@ class LayoutEngine {
     final cached = _textWidthCache.get(key);
     if (cached != null) return cached;
 
-    final width = _textMeasurer.measureWidth(
+    final width = textMeasurer.measureWidth(
       text,
       fontSize: fontSize,
       italic: italic,
@@ -3694,8 +3695,7 @@ class LayoutEngine {
 
     // The numeral sits 0.95 SS past the bracket line, behind an opaque mask
     // 0.55 SS taller than the digit's own bounding box.
-    final digitHeight =
-        metadata?.getGlyphBoundingBox('tuplet3')?.height ?? 1.16;
+    final digitHeight = metadata?.glyphBox('tuplet3')?.height ?? 1.16;
     final numberReach =
         (staffSpace * 0.95) +
         ((digitHeight * staffSpace) + staffSpace * 0.55) / 2;
