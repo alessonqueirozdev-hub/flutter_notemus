@@ -11,6 +11,7 @@
 //    those facade twins, and tapping where the painter drew a note reports
 //    that very note object.
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_notemus/flutter_notemus.dart' hide Duration;
 import 'package:flutter_notemus/src/layout/positioned_element_bridge.dart';
