@@ -1,6 +1,6 @@
 // lib/src/beaming/beat_position_calculator.dart
 
-import 'package:flutter_notemus/core/core.dart';
+import 'package:notemus_core/core/core.dart';
 
 /// Information about the beat position of a musical event.
 class BeatPositionInfo {

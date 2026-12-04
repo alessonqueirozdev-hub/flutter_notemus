@@ -6,6 +6,27 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — the Flutter-free core is its own package
+
+- **New package `notemus_core`** (in `packages/notemus_core`, a pub
+  workspace member). It holds the music model, the MusicXML, MEI, JSON and
+  GABC importers and exporters, and the MIDI mapping, and depends on no part
+  of Flutter: it runs under `dart test` and compiles with `dart compile wasm`.
+  `flutter_notemus` depends on it and re-exports it, so
+  `import 'package:flutter_notemus/flutter_notemus.dart'` exposes exactly the
+  same names as before (checked by comparing every exported name and member
+  signature) and the old `package:flutter_notemus/src/...` paths still work.
+- `BoundingBox`, `PointF2D` and `SizeF2D` moved with the model and no longer
+  convert to Flutter types themselves. `toRect()`, `toRectWithMargin()`,
+  `setFromRect()`, `toOffset()` and `toSize()` are now extensions that
+  `package:flutter_notemus/src/layout/bounding_box.dart` provides, and the
+  factories `BoundingBox.fromRect`, `PointF2D.fromOffset` and
+  `SizeF2D.fromSize` became `rect.toBoundingBox()`, `offset.toPointF2D()` and
+  `size.toSizeF2D()`. None of these types is exported from the public
+  library, and nothing in the package called the factories.
+- `archive` and `xml` are now dependencies of `notemus_core` rather than of
+  `flutter_notemus`.
+
 ## [3.0.0] - 2026-11-28
 
 Common and cut time, end to end, from two first-time contributors.

@@ -24,18 +24,28 @@ environment:
   sdk: ^3.8.1
   flutter: ">=3.0.0"
 
+# A pub workspace: the pure-Dart core lives in packages/notemus_core and is
+# resolved together with this package. The example app is NOT a member; it
+# resolves on its own (see example/pubspec.yaml).
+workspace:
+  - packages/notemus_core
+
 dependencies:
+  # The model, parsers and MIDI mapping. Held to one minor version: the two
+  # packages are released together, in lockstep, and this one re-exports the
+  # core's libraries under their old paths.
+  notemus_core: ">=3.0.0 <3.1.0"
   collection: ^1.19.1
   flutter:
     sdk: flutter
   flutter_web_plugins:
     sdk: flutter
-  archive: ^4.0.9
-  xml: '>=6.5.0 <8.0.0'
   pdf: ^3.11.1
   printing: ^5.13.2
 
 dev_dependencies:
+  # Used by test/parsers/musicxml_mxl_import_test.dart to build .mxl archives.
+  archive: ^4.0.9
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

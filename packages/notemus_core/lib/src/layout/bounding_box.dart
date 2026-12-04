@@ -1,7 +1,9 @@
 // lib/src/layout/bounding_box.dart
+//
+// Pure Dart. The conversions to and from Flutter's Offset, Size and Rect live
+// in package:flutter_notemus (lib/src/layout/bounding_box.dart), as extensions.
 
 import 'dart:math' as math;
-import 'package:flutter/widgets.dart';
 
 /// Point 2D for posicionamento
 class PointF2D {
@@ -14,12 +16,6 @@ class PointF2D {
 
   /// Creates cópia of the point
   PointF2D copy() => PointF2D(x, y);
-
-  /// Converts for Offset
-  Offset toOffset() => Offset(x, y);
-
-  /// Creates from Offset
-  factory PointF2D.fromOffset(Offset offset) => PointF2D(offset.dx, offset.dy);
 
   /// Adds other point
   PointF2D operator +(PointF2D other) => PointF2D(x + other.x, y + other.y);
@@ -66,12 +62,6 @@ class SizeF2D {
 
   /// Creates cópia of the size
   SizeF2D copy() => SizeF2D(width, height);
-
-  /// Converts for Size
-  Size toSize() => Size(width, height);
-
-  /// Creates from Size
-  factory SizeF2D.fromSize(Size size) => SizeF2D(size.width, size.height);
 
   @override
   String toString() => 'SizeF2D($width, $height)';
@@ -163,18 +153,6 @@ class BoundingBox {
   // ====================
 
   BoundingBox();
-
-  /// Creates BoundingBox from Rect
-  factory BoundingBox.fromRect(Rect rect) {
-    final box = BoundingBox();
-    box.relativePosition = PointF2D(rect.left, rect.top);
-    box.size = SizeF2D(rect.width, rect.height);
-    box.borderLeft = 0;
-    box.borderRight = rect.width;
-    box.borderTop = 0;
-    box.borderBottom = rect.height;
-    return box;
-  }
 
   // ====================
   // MethodS DE HIERARQUIA
@@ -412,39 +390,9 @@ class BoundingBox {
   PointF2D get absoluteCenter =>
       PointF2D(absolutePosition.x + centerX, absolutePosition.y + centerY);
 
-  /// Converts for Rect (absoluto)
-  Rect toRect() {
-    return Rect.fromLTRB(
-      absolutePosition.x + borderLeft,
-      absolutePosition.y + borderTop,
-      absolutePosition.x + borderRight,
-      absolutePosition.y + borderBottom,
-    );
-  }
-
-  /// Converts for Rect with margin (absoluto)
-  Rect toRectWithMargin() {
-    return Rect.fromLTRB(
-      absolutePosition.x + borderMarginLeft,
-      absolutePosition.y + borderMarginTop,
-      absolutePosition.x + borderMarginRight,
-      absolutePosition.y + borderMarginBottom,
-    );
-  }
-
   // ====================
   // UTILITÁRIOS
   // ====================
-
-  /// Define o bounding box from a Rect
-  void setFromRect(Rect rect) {
-    borderLeft = rect.left;
-    borderRight = rect.right;
-    borderTop = rect.top;
-    borderBottom = rect.bottom;
-    size.width = rect.width;
-    size.height = rect.height;
-  }
 
   /// Define margin uniforme
   void setUniformMargin(double margin) {

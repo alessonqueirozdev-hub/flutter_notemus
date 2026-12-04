@@ -118,7 +118,8 @@ void main() {
         normalNotes: 2,
         elements: figure(),
         bracketConfig: config,
-        // ignore: deprecated_member_use_from_same_package
+        // Tuplet lives in notemus_core now, so this is a cross-package use.
+        // ignore: deprecated_member_use
         showBracket: !suppress,
       ),
     ),

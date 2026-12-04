@@ -40,8 +40,8 @@
 //     `<eu>`/`<nlba>` block markers: all are skipped without breaking the
 //     surrounding neume.
 
-import 'package:flutter_notemus/core/musical_element.dart';
-import 'package:flutter_notemus/core/neume.dart';
+import 'package:notemus_core/core/musical_element.dart';
+import 'package:notemus_core/core/neume.dart';
 
 // Only the clef model is needed here, and it lives in a Flutter-free library,
 // so GABC import stays usable outside a UI (CLI tools, tests, MIDI export).

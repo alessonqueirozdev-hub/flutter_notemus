@@ -51,27 +51,19 @@ import 'src/rendering/staff_coordinate_system.dart';
 import 'src/smufl/smufl_metadata_loader.dart';
 import 'src/theme/music_score_theme.dart';
 
-// Architecture: all music theory types live in core/
-export 'core/core.dart';
+// Architecture: everything that does not draw — the music model, the
+// importers and exporters, the MIDI mapping — lives in the pure-Dart package
+// notemus_core, and is re-exported here so that this import keeps exposing it.
+export 'package:notemus_core/notemus_core.dart';
+// The rest of MIDI: the method-channel backend for the native audio plugins.
 export 'midi.dart';
 
 // Public API exports
 export 'src/theme/music_score_theme.dart';
 export 'src/layout/layout_engine.dart';
-export 'src/parsers/json_parser.dart';
-export 'src/parsers/mei_parser.dart';
-export 'src/parsers/musicxml_parser.dart';
-export 'src/parsers/notation_format.dart';
-export 'src/parsers/notation_parser.dart';
-export 'src/smufl/glyph_categories.dart';
 export 'src/smufl/smufl_metadata_loader.dart';
-export 'src/rendering/staff_position_calculator.dart';
 export 'src/rendering/staff_coordinate_system.dart';
 export 'src/rendering/staff_renderer.dart';
-// `LayoutEngine.accidentalDecisions` returns a Map<Note, AccidentalDisplay>, so
-// the enum is part of the public surface and has to be exported with it.
-export 'src/rendering/accidental_resolver.dart'
-    show AccidentalDisplay, AccidentalResolver;
 
 // Where sung text goes. Exported because it is the one number an embedding
 // needs in order to draw anything of its own under a staff — a karaoke
@@ -100,14 +92,12 @@ export 'src/rendering/renderers/base_glyph_renderer.dart';
 // in `lib/`. Measured before: 26 exports, 0 of them naming
 // `MusicTextFallback`.
 export 'src/rendering/text_font.dart';
-export 'src/rendering/jianpu/jianpu_pitch_mapper.dart';
 export 'src/rendering/jianpu/jianpu_renderer.dart' show JianpuTheme;
 export 'src/rendering/jianpu/jianpu_score.dart';
 export 'src/rendering/gregorian/gregorian_renderer.dart'
     show GregorianTheme, ChantClef, ChantClefType, ChantClefChange;
 export 'src/rendering/gregorian/chant_score.dart';
 export 'src/rendering/gregorian/chant_playback.dart';
-export 'src/rendering/gregorian/gabc_parser.dart' show GabcParser, GabcResult;
 export 'src/layout/collision_detector.dart';
 // Selection / hit-testing over a laid-out score (editor infrastructure).
 export 'src/interaction/score_hit_tester.dart';

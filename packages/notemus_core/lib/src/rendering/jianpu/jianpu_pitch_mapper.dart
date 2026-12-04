@@ -7,7 +7,7 @@
 // the accidental is the note's chromatic deviation from that degree in the
 // key — so enharmonics and key-cancelling naturals are spelled correctly.
 
-import 'package:flutter_notemus/core/core.dart';
+import 'package:notemus_core/core/core.dart';
 
 /// A pitch expressed in Jianpu terms.
 class JianpuNote {
