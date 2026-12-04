@@ -47,12 +47,13 @@ void main() {
       final elements = result.elements;
       expect(elements, isNotEmpty);
 
-      final cores = allToCore(elements);
+      final twins = twinsOf(engine);
+      final cores = twins.allToCore(elements);
       for (var i = 0; i < elements.length; i++) {
         // Back to the very same facade instance...
-        expect(identical(fromCore(cores[i]), elements[i]), isTrue);
+        expect(identical(twins.fromCore(cores[i]), elements[i]), isTrue);
         // ...and to the very same core instance, however often it is asked.
-        expect(identical(toCore(elements[i]), cores[i]), isTrue);
+        expect(identical(twins.toCore(elements[i]), cores[i]), isTrue);
         expect(cores[i].position.dx, elements[i].position.dx);
         expect(cores[i].position.dy, elements[i].position.dy);
       }
@@ -60,7 +61,7 @@ void main() {
       engine.contentTopOverflow(elements);
       engine.contentWidth(elements);
       for (var i = 0; i < elements.length; i++) {
-        expect(identical(toCore(elements[i]), cores[i]), isTrue);
+        expect(identical(twins.toCore(elements[i]), cores[i]), isTrue);
       }
       // The facade's signature function agrees with the core's.
       expect(PositionedElement.computeSignature(elements), result.signature);
@@ -104,12 +105,18 @@ void main() {
     final painter =
         tester.widget<CustomPaint>(canvas).painter! as MusicScorePainter;
     final drawn = painter.positionedElements;
+    final twins = twinsOf(painter.layoutEngine!);
     final drawnNotes = drawn.where((e) => e.element is Note).toList();
     expect(drawnNotes, hasLength(notes.length));
 
     for (final positioned in drawnNotes) {
-      // What the painter received is the facade twin of a core element.
-      expect(identical(fromCore(toCore(positioned)), positioned), isTrue);
+      // What the painter received is the facade twin of an element of the
+      // core layout run by the very engine the painter (and the hit-tester)
+      // was given.
+      expect(
+        identical(twins.fromCore(twins.toCore(positioned)), positioned),
+        isTrue,
+      );
 
       await tester.tapAt(
         tester.getTopLeft(canvas) +

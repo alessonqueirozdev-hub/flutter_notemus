@@ -5,6 +5,14 @@
 // ONE facade instance per core instance, so the renderer, the hit-tester and
 // the measurement methods of one layout all see the same objects. A separate
 // library so the test that proves it can reach it.
+//
+// The links are owned by one engine (or one cursor), found with a single
+// Expando lookup per call rather than one per element: an Expando per element
+// cost 0.41 µs against 0.02-0.05 µs for building the element itself, and
+// identity maps filled per element still 0.28 µs. See LayoutTwins for how the
+// common path avoids per-element bookkeeping entirely.
+
+import 'dart:collection';
 
 // ignore: implementation_imports
 import 'package:notemus_core/src/layout/layout_engine.dart' as core;
@@ -12,16 +20,85 @@ import 'package:notemus_core/src/layout/layout_engine.dart' as core;
 import '../geometry/flutter_geometry.dart';
 import 'layout_engine.dart';
 
-final Expando<core.PositionedElement> _coreTwin = Expando(
-  'PositionedElement.core',
-);
-final Expando<PositionedElement> _facadeTwin = Expando(
-  'PositionedElement.facade',
-);
+final Expando<LayoutTwins> _twinsOf = Expando('LayoutTwins');
 
-/// The core element [e] stands for, created once and then reused.
-core.PositionedElement toCore(PositionedElement e) =>
-    _coreTwin[e] ??= core.PositionedElement(
+/// The links kept for [owner] (a facade LayoutEngine or LayoutCursor).
+LayoutTwins twinsOf(Object owner) => _twinsOf[owner] ??= LayoutTwins();
+
+/// Facade <-> core element links for one engine or cursor.
+///
+/// Converting a layout builds the facade elements and records the two lists
+/// side by side; nothing per element beyond the element itself. Consumers
+/// almost always hand the engine back the very list it returned, which
+/// [allToCore] answers with the recorded core list. Per-element lookups (a
+/// sublist, a single element) build identity maps from the recorded pairs the
+/// first time they are needed.
+class LayoutTwins {
+  final List<List<core.PositionedElement>> _coreLists = [];
+  final List<List<PositionedElement>> _facadeLists = [];
+  Map<core.PositionedElement, PositionedElement>? _facadeOf;
+  Map<PositionedElement, core.PositionedElement>? _coreOf;
+
+  static PositionedElement _build(core.PositionedElement c) =>
+      PositionedElement(
+        c.element,
+        c.position.toOffset(),
+        system: c.system,
+        voiceNumber: c.voiceNumber,
+        onset: c.onset,
+        measureIndex: c.measureIndex,
+        staffBaselineY: c.staffBaselineY,
+      );
+
+  /// Converts [elements] and records the pair.
+  List<PositionedElement> allFromCore(List<core.PositionedElement> elements) {
+    final facade = [for (final c in elements) _build(c)];
+    _coreLists.add(elements);
+    _facadeLists.add(facade);
+    final facadeOf = _facadeOf, coreOf = _coreOf;
+    if (facadeOf != null && coreOf != null) {
+      for (var i = 0; i < facade.length; i++) {
+        facadeOf[elements[i]] = facade[i];
+        coreOf[facade[i]] = elements[i];
+      }
+    }
+    return facade;
+  }
+
+  void _index() {
+    if (_facadeOf != null) return;
+    final facadeOf =
+        HashMap<core.PositionedElement, PositionedElement>.identity();
+    final coreOf =
+        HashMap<PositionedElement, core.PositionedElement>.identity();
+    for (var l = 0; l < _coreLists.length; l++) {
+      final cs = _coreLists[l], fs = _facadeLists[l];
+      for (var i = 0; i < cs.length; i++) {
+        facadeOf[cs[i]] = fs[i];
+        coreOf[fs[i]] = cs[i];
+      }
+    }
+    _facadeOf = facadeOf;
+    _coreOf = coreOf;
+  }
+
+  /// The facade element standing for [c]: the one made when [c]'s layout was
+  /// converted, else one made now and kept, so `toCore(fromCore(c))` is [c].
+  PositionedElement fromCore(core.PositionedElement c) {
+    _index();
+    final existing = _facadeOf![c];
+    if (existing != null) return existing;
+    final e = _build(c);
+    _facadeOf![c] = e;
+    _coreOf![e] = c;
+    return e;
+  }
+
+  /// The core element [e] stands for: its twin when [e] came from a layout
+  /// converted here, else a core copy made once and kept.
+  core.PositionedElement toCore(PositionedElement e) {
+    _index();
+    return _coreOf![e] ??= core.PositionedElement(
       e.element,
       e.position.toOffset2D(),
       system: e.system,
@@ -30,27 +107,24 @@ core.PositionedElement toCore(PositionedElement e) =>
       measureIndex: e.measureIndex,
       staffBaselineY: e.staffBaselineY,
     );
+  }
 
-/// The facade element standing for [c], created once and then reused; it is
-/// linked back, so `toCore(fromCore(c))` is [c] itself.
-PositionedElement fromCore(core.PositionedElement c) {
-  final existing = _facadeTwin[c];
-  if (existing != null) return existing;
-  final e = PositionedElement(
-    c.element,
-    c.position.toOffset(),
-    system: c.system,
-    voiceNumber: c.voiceNumber,
-    onset: c.onset,
-    measureIndex: c.measureIndex,
-    staffBaselineY: c.staffBaselineY,
-  );
-  _facadeTwin[c] = e;
-  _coreTwin[e] = c;
-  return e;
+  /// The core elements for [elements]: the recorded core list itself when
+  /// [elements] is a list this object returned, else [toCore] per element.
+  List<core.PositionedElement> allToCore(List<PositionedElement> elements) {
+    for (var l = _facadeLists.length - 1; l >= 0; l--) {
+      if (identical(_facadeLists[l], elements)) return _coreLists[l];
+    }
+    return [for (final e in elements) toCore(e)];
+  }
+
+  /// Forgets every link. Called before each new layout: a layout's elements
+  /// are never asked for again once the engine has laid out anew, and the
+  /// links must not keep every layout's elements alive.
+  void clear() {
+    _coreLists.clear();
+    _facadeLists.clear();
+    _facadeOf = null;
+    _coreOf = null;
+  }
 }
-
-/// [toCore] over a list.
-List<core.PositionedElement> allToCore(List<PositionedElement> elements) => [
-  for (final e in elements) toCore(e),
-];

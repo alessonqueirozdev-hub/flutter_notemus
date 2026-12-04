@@ -314,7 +314,7 @@ class LayoutCursor {
     // fresh one and what it appended is converted and appended here.
     final added = <core.PositionedElement>[];
     _core.addBarline(added, onset: onset);
-    elements.addAll(added.map(fromCore));
+    elements.addAll(twinsOf(this).allFromCore(added));
   }
 
   /// Adds double barline final (end of the peça)
@@ -326,7 +326,7 @@ class LayoutCursor {
     // fresh one and what it appended is converted and appended here.
     final added = <core.PositionedElement>[];
     _core.addDoubleBarline(added, onset: onset);
-    elements.addAll(added.map(fromCore));
+    elements.addAll(twinsOf(this).allFromCore(added));
   }
 
   void addElement(
@@ -339,7 +339,7 @@ class LayoutCursor {
     // fresh one and what it appended is converted and appended here.
     final added = <core.PositionedElement>[];
     _core.addElement(element, added, voiceNumber: voiceNumber, onset: onset);
-    elements.addAll(added.map(fromCore));
+    elements.addAll(twinsOf(this).allFromCore(added));
   }
 }
 
@@ -706,14 +706,16 @@ class LayoutEngine {
   /// exactly 1.0 — the raw law, untouched.
   Map<Tuplet, double> get tupletContextFloor => _core.tupletContextFloor;
 
-  List<PositionedElement> layout() => [
-    for (final e in _core.layout()) fromCore(e),
-  ];
+  List<PositionedElement> layout() {
+    final twins = twinsOf(this)..clear();
+    return twins.allFromCore(_core.layout());
+  }
 
   LayoutResult layoutWithSignature() {
     final result = _core.layoutWithSignature();
+    final twins = twinsOf(this)..clear();
     return LayoutResult(
-      elements: [for (final e in result.elements) fromCore(e)],
+      elements: twins.allFromCore(result.elements),
       signature: result.signature,
     );
   }
@@ -830,12 +832,12 @@ class LayoutEngine {
   /// contributed 153.21 px — 23.42 px of phantom width, exactly the accidental
   /// it draws BEHIND itself, reported once again in front.
   double contentWidth(List<PositionedElement> elements) =>
-      _core.contentWidth(allToCore(elements));
+      _core.contentWidth(twinsOf(this).allToCore(elements));
 
   /// Whether the laid-out music is wider than the line it was given, i.e. the
   /// host must provide horizontal scrolling for all of it to be reachable.
   bool overflowsAvailableWidth(List<PositionedElement> elements) =>
-      _core.overflowsAvailableWidth(allToCore(elements));
+      _core.overflowsAvailableWidth(twinsOf(this).allToCore(elements));
 
   /// How much taller than the default headroom this score needs above the first
   /// staff line, in pixels. Zero when everything fits.
@@ -847,7 +849,7 @@ class LayoutEngine {
   /// above the top edge. Callers add this to their canvas height and translate
   /// the origin down by the same amount.
   double contentTopOverflow(List<PositionedElement> elements) =>
-      _core.contentTopOverflow(allToCore(elements));
+      _core.contentTopOverflow(twinsOf(this).allToCore(elements));
 
   /// How much taller than the default bottom margin this score needs below the
   /// last staff line, in pixels. Zero when everything fits.
@@ -856,10 +858,10 @@ class LayoutEngine {
   /// on a canvas the old formula sized at 192 px, so it was cut off exactly the
   /// same way — the bug simply had two sides.
   double contentBottomOverflow(List<PositionedElement> elements) =>
-      _core.contentBottomOverflow(allToCore(elements));
+      _core.contentBottomOverflow(twinsOf(this).allToCore(elements));
 
   double calculateTotalHeight(List<PositionedElement> elements) =>
-      _core.calculateTotalHeight(allToCore(elements));
+      _core.calculateTotalHeight(twinsOf(this).allToCore(elements));
 
   /// Sorts a measure's OPENING run of system elements into engraving order:
   /// clef, then key signature, then time signature (Behind Bars p.78; the same
