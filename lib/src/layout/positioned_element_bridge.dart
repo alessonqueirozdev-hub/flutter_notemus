@@ -6,11 +6,12 @@
 // the measurement methods of one layout all see the same objects. A separate
 // library so the test that proves it can reach it.
 //
-// The links are owned by one engine (or one cursor), found with a single
-// Expando lookup per call rather than one per element: an Expando per element
-// cost 0.41 µs against 0.02-0.05 µs for building the element itself, and
-// identity maps filled per element still 0.28 µs. See LayoutTwins for how the
-// common path avoids per-element bookkeeping entirely.
+// The links are owned by one engine (or one cursor), in a private field of it:
+// an Expando per element cost 0.41 µs against 0.02-0.05 µs for building the
+// element itself, identity maps filled per element still 0.28 µs, and even an
+// Expando per ENGINE showed up (+4.7 % of layout time on a Lied, from the weak
+// reference each of GrandStaffPainter's many engines left behind). See
+// LayoutTwins for how the common path avoids per-element bookkeeping.
 
 import 'dart:collection';
 
@@ -20,10 +21,16 @@ import 'package:notemus_core/src/layout/layout_engine.dart' as core;
 import '../geometry/flutter_geometry.dart';
 import 'layout_engine.dart';
 
-final Expando<LayoutTwins> _twinsOf = Expando('LayoutTwins');
+LayoutTwins Function(Object owner)? _lookup;
 
-/// The links kept for [owner] (a facade LayoutEngine or LayoutCursor).
-LayoutTwins twinsOf(Object owner) => _twinsOf[owner] ??= LayoutTwins();
+/// Called once by layout_engine.dart, whose engines and cursors keep their
+/// [LayoutTwins] in a private field (an Expando keyed by engine cost a weak
+/// reference per engine, and GrandStaffPainter makes hundreds of engines).
+void registerTwinsLookup(LayoutTwins Function(Object owner) lookup) =>
+    _lookup = lookup;
+
+/// The links kept by [owner], a facade LayoutEngine or LayoutCursor.
+LayoutTwins twinsOf(Object owner) => _lookup!(owner);
 
 /// Facade <-> core element links for one engine or cursor.
 ///
