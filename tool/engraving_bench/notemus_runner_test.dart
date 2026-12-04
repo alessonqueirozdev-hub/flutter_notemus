@@ -30,7 +30,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_notemus/flutter_notemus.dart' hide Duration;
 import 'package:flutter_test/flutter_test.dart';
