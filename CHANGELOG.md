@@ -39,6 +39,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   and `SlurCalculator`/`CubicBezierCurve` take and return `Offset2D`, with
   `toPath()` kept as an extension. None of these is exported from a public
   library, and the public API is unchanged.
+- **Glyph metrics without Flutter.** `notemus_core` has a `GlyphMetrics`
+  interface (anchors, boxes, widths, engraving defaults, in staff spaces) and
+  `SmuflJsonGlyphMetrics`, which reads a SMuFL font's metadata JSON and
+  `glyphnames.json` from strings. In Flutter, `SmuflMetadata` keeps loading
+  from the asset bundle and is unchanged; an internal adapter answers for it.
+  With that, the SMuFL positioning engine, the grace-note geometry and the beam
+  analyzer moved to the core. Their old `src/` paths still resolve; code that
+  imported them directly now passes `metadata.glyphMetrics` instead of the
+  `SmuflMetadata` to `SMuFLPositioningEngine`, and gets `Offset2D` back. None
+  of these is exported from a public library.
 - `MeasureValidator.printValidationReport` takes an optional `log` callback,
   defaulting to `print` (it used `debugPrint`, which a pure-Dart package
   cannot reach). Pass `log: debugPrint` for the previous behaviour.
