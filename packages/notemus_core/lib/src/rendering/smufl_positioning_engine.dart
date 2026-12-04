@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:flutter/widgets.dart' show Offset;
-import '../smufl/smufl_metadata_loader.dart';
+import '../geometry/geometry.dart';
+import '../smufl/glyph_metrics.dart';
 
 /// Class responsible for calculating precise positions using SMuFL metadata
 /// and professional music typography rules.
@@ -80,7 +80,7 @@ class SMuFLPositioningEngine {
   static const double kFallbackBeamSpacingSpaces = 0.25;
 
   // Reference to the metadata loader (required)
-  final SmuflMetadata _metadataLoader;
+  final GlyphMetrics _metadataLoader;
 
   // Values loaded dynamically from SMuFL metadata
   // Previously were hardcoded static constants, now loaded from engravingDefaults
@@ -146,7 +146,7 @@ class SMuFLPositioningEngine {
   late final double tupletNumberDistance;
 
   // Constructor now REQUIRES metadata loader
-  SMuFLPositioningEngine({required SmuflMetadata metadataLoader})
+  SMuFLPositioningEngine({required GlyphMetrics metadataLoader})
     : _metadataLoader = metadataLoader {
     // Load values from SMuFL metadata
     // Stem lengths are NOT part of engravingDefaults (see the dartdoc on
@@ -210,7 +210,7 @@ class SMuFLPositioningEngine {
   /// Loads a value from engravingDefaults with fallback.
   /// This method eliminates hardcoding by consulting the real metadata.
   double _loadEngravingDefault(String key, double fallback) {
-    final value = _metadataLoader.getEngravingDefaultValue(key);
+    final value = _metadataLoader.engravingDefaultValue(key);
     return value ?? fallback;
   }
 
@@ -220,44 +220,38 @@ class SMuFLPositioningEngine {
   /// Returns the stemUpSE anchor point for a notehead
   /// (lower right corner where the upward stem should connect)
   /// Returns coordinates in STAFF SPACES (SMuFL units)
-  Offset getStemUpAnchor(String noteheadGlyphName) {
+  Offset2D getStemUpAnchor(String noteheadGlyphName) {
     // Always use metadata loader (now required)
-    final anchor = _metadataLoader.getGlyphAnchor(
-      noteheadGlyphName,
-      'stemUpSE',
-    );
+    final anchor = _metadataLoader.glyphAnchor(noteheadGlyphName, 'stemUpSE');
     if (anchor != null) {
       return anchor; // Already in staff spaces
     }
 
     // Final fallback: default noteheadBlack from Bravura metadata
     // stemUpSE for noteheadBlack: [1.18, 0.168] per bravura_metadata.json
-    return const Offset(1.18, 0.168);
+    return const Offset2D(1.18, 0.168);
   }
 
   /// Returns the stemDownNW anchor point for a notehead
   /// (upper left corner where the downward stem should connect)
   /// Returns coordinates in STAFF SPACES (SMuFL units)
-  Offset getStemDownAnchor(String noteheadGlyphName) {
+  Offset2D getStemDownAnchor(String noteheadGlyphName) {
     // Always use metadata loader (now required)
-    final anchor = _metadataLoader.getGlyphAnchor(
-      noteheadGlyphName,
-      'stemDownNW',
-    );
+    final anchor = _metadataLoader.glyphAnchor(noteheadGlyphName, 'stemDownNW');
     if (anchor != null) {
       return anchor; // Already in staff spaces
     }
 
     // Final fallback: default noteheadBlack from Bravura metadata
     // stemDownNW for noteheadBlack: [0.0, -0.168] per bravura_metadata.json
-    return const Offset(0.0, -0.168);
+    return const Offset2D(0.0, -0.168);
   }
 
   /// Returns the notehead-to-stem attachment offset in pixels.
   ///
   /// The returned offset is relative to the notehead drawing origin used by the
   /// renderers in this package.
-  Offset calculateStemAttachmentOffset({
+  Offset2D calculateStemAttachmentOffset({
     required String noteheadGlyphName,
     required bool stemUp,
     required double staffSpace,
@@ -277,7 +271,7 @@ class SMuFLPositioningEngine {
     final halfStemSS = stemThickness / 2; // in staff spaces
     final xAdjust = stemUp ? -halfStemSS : halfStemSS;
 
-    return Offset(
+    return Offset2D(
       (stemAnchor.dx + xAdjust) * staffSpace,
       -stemAnchor.dy * staffSpace, // invert Y for Flutter (Y+ down)
     );
@@ -316,7 +310,7 @@ class SMuFLPositioningEngine {
   /// Returns the anchor point for flags (eighth notes, sixteenth notes, etc.)
   /// Flags are registered with y=0 at the end of a standard stem length (3.5 spaces)
   /// Returns coordinates in STAFF SPACES (SMuFL units)
-  Offset getFlagAnchor(String flagGlyphName) {
+  Offset2D getFlagAnchor(String flagGlyphName) {
     String anchorName;
 
     // For upward flags, use stemUpNW
@@ -327,16 +321,16 @@ class SMuFLPositioningEngine {
     else if (flagGlyphName.contains('Down')) {
       anchorName = 'stemDownSW';
     } else {
-      return Offset.zero;
+      return Offset2D.zero;
     }
 
     // Always use metadata loader (now required)
-    final anchor = _metadataLoader.getGlyphAnchor(flagGlyphName, anchorName);
+    final anchor = _metadataLoader.glyphAnchor(flagGlyphName, anchorName);
     if (anchor != null) {
       return anchor; // Already in staff spaces
     }
 
-    return Offset.zero;
+    return Offset2D.zero;
   }
 
   /// Calculates the stem length based on the note's position in the staff
@@ -432,13 +426,13 @@ class SMuFLPositioningEngine {
   /// Based on professional music typography practices.
   /// Behind Bars: 0.16-0.20 staff spaces from the notehead.
   /// Returns coordinates in STAFF SPACES (SMuFL units)
-  Offset calculateAccidentalPosition({
+  Offset2D calculateAccidentalPosition({
     required String accidentalGlyph,
     required String noteheadGlyph,
     required double staffPosition,
   }) {
     // Use metadata loader (now required)
-    double accidentalWidth = _metadataLoader.getGlyphWidth(accidentalGlyph);
+    double accidentalWidth = _metadataLoader.glyphWidth(accidentalGlyph);
     if (accidentalWidth == 0.0) {
       // Fallback if not found
       accidentalWidth = 1.0;
@@ -449,7 +443,7 @@ class SMuFLPositioningEngine {
 
     // Use cutOutNW of the notehead for advanced optical spacing.
     // Cut-outs allow positioning the accidental closer when there is empty space in the notehead.
-    final cutOutNW = _metadataLoader.getGlyphAnchor(noteheadGlyph, 'cutOutNW');
+    final cutOutNW = _metadataLoader.glyphAnchor(noteheadGlyph, 'cutOutNW');
 
     if (cutOutNW != null && cutOutNW.dx > 0) {
       // There is empty space to the left of the notehead, we can bring the accidental closer
@@ -459,7 +453,7 @@ class SMuFLPositioningEngine {
     // Y aligned with the note's staff position
     final double yOffset = 0.0;
 
-    return Offset(xOffset, yOffset);
+    return Offset2D(xOffset, yOffset);
   }
 
   /// Calculates the angle of a beam based on note positions.
@@ -637,7 +631,7 @@ class SMuFLPositioningEngine {
   }
 
   /// Calculates the position of an ornament relative to the note
-  Offset calculateOrnamentPosition({
+  Offset2D calculateOrnamentPosition({
     required String ornamentGlyph,
     required int staffPosition,
     required bool hasAccidentalAbove,
@@ -658,11 +652,11 @@ class SMuFLPositioningEngine {
       yOffset -= 0.5;
     }
 
-    return Offset(0.0, yOffset);
+    return Offset2D(0.0, yOffset);
   }
 
   /// Calculates the position of an articulation (staccato, accent, etc.)
-  Offset calculateArticulationPosition({
+  Offset2D calculateArticulationPosition({
     required String articulationGlyph,
     required int staffPosition,
     required bool stemUp,
@@ -696,14 +690,14 @@ class SMuFLPositioningEngine {
       }
     }
 
-    return Offset(0.0, yOffset);
+    return Offset2D(0.0, yOffset);
   }
 
   /// Calculates control points for a smooth slur curve.
   /// Returns [startPoint, controlPoint1, controlPoint2, endPoint] for a cubic Bézier curve.
-  List<Offset> calculateSlurControlPoints({
-    required Offset startPosition,
-    required Offset endPosition,
+  List<Offset2D> calculateSlurControlPoints({
+    required Offset2D startPosition,
+    required Offset2D endPosition,
     required bool curveUp,
     required double intensity, // 0.0 to 1.0, how curved the slur is
   }) {
@@ -720,12 +714,12 @@ class SMuFLPositioningEngine {
 
     // Control points for cubic Bézier curve.
     // Based on music typography practices: asymmetric curves are more natural.
-    final Offset cp1 = Offset(
+    final Offset2D cp1 = Offset2D(
       startPosition.dx + dx * 0.25,
       startPosition.dy + dy * 0.25 + direction * curveHeight * 0.7,
     );
 
-    final Offset cp2 = Offset(
+    final Offset2D cp2 = Offset2D(
       startPosition.dx + dx * 0.75,
       startPosition.dy + dy * 0.75 + direction * curveHeight * 0.9,
     );
@@ -752,7 +746,7 @@ class SMuFLPositioningEngine {
 
   /// Calculates the position and layout of a tuplet
   Map<String, dynamic> calculateTupletLayout({
-    required List<Offset> notePositions,
+    required List<Offset2D> notePositions,
     required bool stemsUp,
     required int tupletNumber,
   }) {
@@ -776,9 +770,9 @@ class SMuFLPositioningEngine {
 
     return {
       'show': true,
-      'bracketStart': Offset(firstX, extremeY),
-      'bracketEnd': Offset(lastX, extremeY),
-      'numberPosition': Offset(
+      'bracketStart': Offset2D(firstX, extremeY),
+      'bracketEnd': Offset2D(lastX, extremeY),
+      'numberPosition': Offset2D(
         centerX,
         extremeY + (stemsUp ? -tupletNumberDistance : tupletNumberDistance),
       ),
@@ -789,18 +783,18 @@ class SMuFLPositioningEngine {
 
   /// Calculates the width of a glyph using the metadata loader
   double getGlyphWidth(String glyphName) {
-    return _metadataLoader.getGlyphWidth(glyphName);
+    return _metadataLoader.glyphWidth(glyphName);
   }
 
   /// Calculates the height of a glyph based on its bounding box
   double _getGlyphHeight(String glyphName) {
-    return _metadataLoader.getGlyphHeight(glyphName);
+    return _metadataLoader.glyphHeight(glyphName);
   }
 
   /// Gets the optical center of a glyph (for precise centering)
-  Offset? getOpticalCenter(String glyphName) {
+  Offset2D? getOpticalCenter(String glyphName) {
     // Always use metadata loader (now required)
-    return _metadataLoader.getGlyphAnchor(glyphName, 'opticalCenter');
+    return _metadataLoader.glyphAnchor(glyphName, 'opticalCenter');
   }
 
   /// Calculates the position of repeat signs
@@ -833,10 +827,10 @@ class SMuFLPositioningEngine {
     required int endingNumber,
   }) {
     return {
-      'lineStart': Offset(startX, -2.0), // Above the staff
-      'lineEnd': Offset(endX, -2.0),
+      'lineStart': Offset2D(startX, -2.0), // Above the staff
+      'lineEnd': Offset2D(endX, -2.0),
       'hookHeight': 1.0, // Height of the vertical hook
-      'numberPosition': Offset(startX + 0.5, -2.5),
+      'numberPosition': Offset2D(startX + 0.5, -2.5),
       'number': endingNumber.toString(),
       'thickness': _loadEngravingDefault('repeatEndingLineThickness', 0.16),
     };
@@ -851,8 +845,8 @@ class SMuFLPositioningEngine {
     // Time signatures are centered in the staff.
     // Numerator on line 2 (upper space), denominator on line 4 (lower space).
     return {
-      'numeratorPosition': Offset(xPosition, 2.0),
-      'denominatorPosition': Offset(xPosition, 4.0),
+      'numeratorPosition': Offset2D(xPosition, 2.0),
+      'denominatorPosition': Offset2D(xPosition, 4.0),
       'numerator': numerator,
       'denominator': denominator,
       'spacing': 0.2, // Horizontal space after the time signature
@@ -867,11 +861,11 @@ class SMuFLPositioningEngine {
   }
 
   /// Gets the cut-outs of a glyph (for advanced spacing calculations)
-  Map<String, Offset> getGlyphCutOuts(String glyphName) {
-    final Map<String, Offset> cutOuts = {};
+  Map<String, Offset2D> getGlyphCutOuts(String glyphName) {
+    final Map<String, Offset2D> cutOuts = {};
 
     for (final corner in ['cutOutNE', 'cutOutSE', 'cutOutSW', 'cutOutNW']) {
-      final anchor = _metadataLoader.getGlyphAnchor(glyphName, corner);
+      final anchor = _metadataLoader.glyphAnchor(glyphName, corner);
       if (anchor != null) {
         cutOuts[corner] = anchor;
       }

@@ -37,7 +37,9 @@ class GroupRenderer {
     this.collisionDetector, // CORREÇÃO: Parâmetro opcional
   }) {
     // Initialize with already loaded metadata
-    positioningEngine = SMuFLPositioningEngine(metadataLoader: metadata);
+    positioningEngine = SMuFLPositioningEngine(
+      metadataLoader: metadata.glyphMetrics,
+    );
   }
 
   /// Collects the runs of notes joined by a single beam.

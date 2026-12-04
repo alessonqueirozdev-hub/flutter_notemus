@@ -11,7 +11,7 @@ void main() {
   setUpAll(() async {
     metadata = SmuflMetadata();
     await metadata.load();
-    engine = SMuFLPositioningEngine(metadataLoader: metadata);
+    engine = SMuFLPositioningEngine(metadataLoader: metadata.glyphMetrics);
   });
 
   group('SMuFLPositioningEngine.calculateAccidentalPosition', () {

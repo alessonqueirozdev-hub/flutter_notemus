@@ -24,7 +24,9 @@ void main() {
       staffSpace: staffSpace,
       staffBaseline: const Offset(0, 200),
     );
-    final positioningEngine = SMuFLPositioningEngine(metadataLoader: metadata);
+    final positioningEngine = SMuFLPositioningEngine(
+      metadataLoader: metadata.glyphMetrics,
+    );
     final ornamentRenderer = OrnamentRenderer(
       coordinates: coordinates,
       metadata: metadata,

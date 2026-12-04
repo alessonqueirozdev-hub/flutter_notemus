@@ -1053,12 +1053,12 @@ class SlurRenderer {
     if (isStart && effectiveGraceSlur) {
       return graceSlurStartPointForNote(
         note: note,
-        notePos: Offset(notePos.dx, noteY),
+        notePos: Offset2D(notePos.dx, noteY),
         above: above,
         staffSpace: staffSpace,
         glyphSize: staffSpace * 4.0,
-        metadata: metadata,
-      );
+        metadata: metadata.glyphMetrics,
+      ).toOffset();
     }
 
     final resolvedStemUp = stemUp ?? _resolveStemUp(note, staffPos);

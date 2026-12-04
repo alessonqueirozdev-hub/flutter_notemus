@@ -28,7 +28,9 @@ void main() {
     theme: const MusicScoreTheme(),
     staffSpace: staffSpace,
     noteheadWidth: metadata.getGlyphWidth('noteheadBlack') * staffSpace,
-    positioningEngine: SMuFLPositioningEngine(metadataLoader: metadata),
+    positioningEngine: SMuFLPositioningEngine(
+      metadataLoader: metadata.glyphMetrics,
+    ),
   );
 
   group('BeamRenderer geometry comes from engravingDefaults', () {

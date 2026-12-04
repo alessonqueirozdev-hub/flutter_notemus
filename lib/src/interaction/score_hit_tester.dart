@@ -178,7 +178,7 @@ class ScoreHitTester {
   SMuFLPositioningEngine? _buildPositioning() {
     final metadata = engine?.metadata;
     if (metadata == null) return null;
-    return SMuFLPositioningEngine(metadataLoader: metadata);
+    return SMuFLPositioningEngine(metadataLoader: metadata.glyphMetrics);
   }
 
   /// Box a given element occupies, derived from what is actually DRAWN.

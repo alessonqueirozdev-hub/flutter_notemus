@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:flutter/widgets.dart';
+import '../geometry/geometry.dart';
 
 import '../../core/core.dart';
-import '../smufl/smufl_metadata_loader.dart';
+import '../smufl/glyph_metrics.dart';
 
 String? resolveGraceGlyphNameFromOrnaments(Iterable<Ornament> ornaments) {
   for (final ornament in ornaments) {
@@ -42,19 +42,23 @@ double graceLeadFor(Note note, double staffSpace) {
   return graceLead(hasAccidental: hasAccidental, staffSpace: staffSpace);
 }
 
-Offset graceGlyphOrigin({
+Offset2D graceGlyphOrigin({
   required double anchorX,
   required double anchorY,
   required double staffSpace,
   required bool hasAccidental,
 }) {
-  return Offset(
+  return Offset2D(
     anchorX - graceLead(hasAccidental: hasAccidental, staffSpace: staffSpace),
     anchorY,
   );
 }
 
-Offset graceGlyphOriginForNote(Note note, Offset notePos, double staffSpace) {
+Offset2D graceGlyphOriginForNote(
+  Note note,
+  Offset2D notePos,
+  double staffSpace,
+) {
   return graceGlyphOrigin(
     anchorX: notePos.dx,
     anchorY: notePos.dy,
@@ -63,9 +67,9 @@ Offset graceGlyphOriginForNote(Note note, Offset notePos, double staffSpace) {
   );
 }
 
-Offset graceGlyphOriginForChord(
+Offset2D graceGlyphOriginForChord(
   Chord chord,
-  Offset chordPos,
+  Offset2D chordPos,
   double anchorY,
   double staffSpace,
 ) {
@@ -77,24 +81,24 @@ Offset graceGlyphOriginForChord(
   );
 }
 
-Offset graceSlurStartPointForNote({
+Offset2D graceSlurStartPointForNote({
   required Note note,
-  required Offset notePos,
+  required Offset2D notePos,
   required bool above,
   required double staffSpace,
   required double glyphSize,
-  required SmuflMetadata metadata,
+  required GlyphMetrics metadata,
 }) {
   final origin = graceGlyphOriginForNote(note, notePos, staffSpace);
   final scaleFactor = graceGlyphSize(glyphSize) / glyphSize;
-  final noteheadBox = metadata.getGlyphBoundingBox('noteheadBlack');
+  final noteheadBox = metadata.glyphBox('noteheadBlack');
   final noteheadWidth = (noteheadBox?.width ?? 1.18) * staffSpace * scaleFactor;
   final noteheadHeight =
       (noteheadBox?.height ?? 0.88) * staffSpace * scaleFactor;
   final edgeInset = math.min(noteheadWidth * 0.16, staffSpace * 0.08);
   final clearance = math.max(noteheadHeight * 0.22, staffSpace * 0.12);
 
-  return Offset(
+  return Offset2D(
     origin.dx + noteheadWidth - edgeInset,
     notePos.dy + (above ? -clearance : clearance),
   );

@@ -1,11 +1,11 @@
-import 'package:flutter_notemus/core/note.dart';
-import 'package:flutter_notemus/core/time_signature.dart';
-import 'package:flutter_notemus/core/duration.dart';
-import 'package:flutter_notemus/src/beaming/beam_group.dart';
-import 'package:flutter_notemus/src/beaming/beam_segment.dart';
-import 'package:flutter_notemus/src/beaming/beam_types.dart';
-import 'package:flutter_notemus/src/beaming/beat_position_calculator.dart';
-import 'package:flutter_notemus/src/rendering/smufl_positioning_engine.dart';
+import 'package:notemus_core/core/note.dart';
+import 'package:notemus_core/core/time_signature.dart';
+import 'package:notemus_core/core/duration.dart';
+import 'package:notemus_core/src/beaming/beam_group.dart';
+import 'package:notemus_core/src/beaming/beam_segment.dart';
+import 'package:notemus_core/src/beaming/beam_types.dart';
+import 'package:notemus_core/src/beaming/beat_position_calculator.dart';
+import 'package:notemus_core/src/rendering/smufl_positioning_engine.dart';
 
 /// Analyzes note groups and determines beam geometry and structure.
 class BeamAnalyzer {
