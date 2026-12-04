@@ -10,8 +10,8 @@ import 'package:flutter_notemus/src/beaming/beam_group.dart';
 import 'package:flutter_notemus/src/layout/beam_grouper.dart';
 import 'package:flutter_notemus/src/layout/measure_validator.dart'; // ✅ ADICIONADO
 import 'package:flutter_notemus/src/rendering/accidental_resolver.dart';
-import 'package:flutter_notemus/src/rendering/renderers/chord_renderer.dart';
-import 'package:flutter_notemus/src/rendering/renderers/rest_renderer.dart';
+// ignore: implementation_imports
+import 'package:notemus_core/src/layout/chord_geometry.dart';
 import 'package:flutter_notemus/src/rendering/staff_position_calculator.dart';
 import 'package:flutter_notemus/src/rendering/smufl_positioning_engine.dart';
 import 'package:flutter_notemus/src/smufl/smufl_metadata_loader.dart'; // ✅ ADICIONADO
@@ -835,10 +835,10 @@ class LayoutEngine {
     int extraOctaveShift,
     int? voiceNumber,
   ) {
-    final geometry = ChordRenderer.resolveGeometry(
+    final geometry = ChordLayout.resolveGeometry(
       chord: chord,
       clef: clef,
-      metadata: metadata!,
+      metadata: metadata!.glyphMetrics,
       staffSpace: staffSpace,
       extraOctaveShift: extraOctaveShift,
       voiceNumber: voiceNumber,
@@ -2794,7 +2794,7 @@ class LayoutEngine {
       // while Bravura measures `restWhole` 1.132, `restQuarter` 1.08,
       // `rest8th` 1.0 and `rest64th` 1.696: the short rests were
       // over-reserved and the heavily flagged ones under-reserved.
-      final glyph = RestRenderer.glyphNameFor(element.duration.type);
+      final glyph = RestGlyphs.glyphNameFor(element.duration.type);
       var width =
           (metadata?.getGlyphAdvanceWidth(glyph) ??
               _restAdvanceFallbacks[glyph] ??

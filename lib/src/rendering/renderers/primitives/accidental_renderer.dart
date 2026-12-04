@@ -8,6 +8,9 @@ import '../../accidental_resolver.dart';
 import '../../smufl_positioning_engine.dart';
 import '../base_glyph_renderer.dart';
 import '../chord_renderer.dart';
+// ignore: implementation_imports
+import 'package:notemus_core/src/layout/chord_geometry.dart'
+    show AccidentalGlyphs;
 
 /// Specialized renderer for accidentals.
 ///
@@ -19,7 +22,8 @@ class AccidentalRenderer extends BaseGlyphRenderer {
   final SMuFLPositioningEngine positioningEngine;
 
   /// Gap, in staff spaces, left between an enclosing sign and the accidental.
-  static const double parenthesisGapSpaces = 0.16;
+  static const double parenthesisGapSpaces =
+      AccidentalGlyphs.parenthesisGapSpaces;
 
   AccidentalRenderer({
     required super.metadata,
@@ -33,23 +37,13 @@ class AccidentalRenderer extends BaseGlyphRenderer {
   /// the accidental is not enclosed.
   ///
   /// Both names are real SMuFL glyphs present in `assets/smufl/glyphnames.json`.
-  static String? leftSignGlyph(AccidentalParenthesis paren) {
-    return switch (paren) {
-      AccidentalParenthesis.none => null,
-      AccidentalParenthesis.parentheses => 'accidentalParensLeft',
-      AccidentalParenthesis.brackets => 'accidentalBracketLeft',
-    };
-  }
+  static String? leftSignGlyph(AccidentalParenthesis paren) =>
+      AccidentalGlyphs.leftSignGlyph(paren);
 
   /// SMuFL glyph drawn to the RIGHT of an accidental for [paren], or null when
   /// the accidental is not enclosed.
-  static String? rightSignGlyph(AccidentalParenthesis paren) {
-    return switch (paren) {
-      AccidentalParenthesis.none => null,
-      AccidentalParenthesis.parentheses => 'accidentalParensRight',
-      AccidentalParenthesis.brackets => 'accidentalBracketRight',
-    };
-  }
+  static String? rightSignGlyph(AccidentalParenthesis paren) =>
+      AccidentalGlyphs.rightSignGlyph(paren);
 
   /// Width of [glyphName] in staff spaces: the real bounding box when
   /// [metadata] carries one, the advance width otherwise, and 1.0 as the
@@ -58,11 +52,8 @@ class AccidentalRenderer extends BaseGlyphRenderer {
   /// Static and metadata-only so the LAYOUT — which never holds a renderer —
   /// can ask the same question and get the same answer. Every width used to
   /// reserve accidental space funnels through here.
-  static double glyphWidthSpacesFor(SmuflMetadata metadata, String glyphName) {
-    final box = metadata.getGlyphInfo(glyphName)?.boundingBox;
-    final width = box?.width ?? metadata.getGlyphAdvanceWidth(glyphName) ?? 0.0;
-    return width > 0 ? width : 1.0;
-  }
+  static double glyphWidthSpacesFor(SmuflMetadata metadata, String glyphName) =>
+      AccidentalGlyphs.glyphWidthSpacesFor(metadata.glyphMetrics, glyphName);
 
   /// Instance form of [glyphWidthSpacesFor], bound to this renderer's metadata.
   double glyphWidthSpaces(String glyphName) =>
