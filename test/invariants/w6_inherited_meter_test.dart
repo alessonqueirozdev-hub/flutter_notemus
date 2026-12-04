@@ -455,7 +455,13 @@ void main() {
       final offenders = <String>[];
       final counts = <String, int>{};
 
-      for (final entity in Directory('lib').listSync(recursive: true)) {
+      // The model and the parsers moved to the pure-Dart core, which this
+      // package re-exports, so the guard scans it too.
+      final libraries = [
+        for (final root in const ['lib', 'packages/notemus_core/lib'])
+          ...Directory(root).listSync(recursive: true),
+      ];
+      for (final entity in libraries) {
         if (entity is! File || !entity.path.endsWith('.dart')) continue;
         final path = entity.path.replaceAll(r'\', '/');
         final lines = _stripComments(entity.readAsStringSync()).split('\n');
