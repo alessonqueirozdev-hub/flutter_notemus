@@ -51,6 +51,11 @@ void main() {
       expect(pure.hasGlyph(name), flutter.hasGlyph(name), reason: name);
       expect(pure.glyphBox(name), flutter.glyphBox(name), reason: name);
       expect(pure.glyphWidth(name), flutter.glyphWidth(name), reason: name);
+      expect(
+        pure.glyphAdvanceWidth(name),
+        flutter.glyphAdvanceWidth(name),
+        reason: name,
+      );
       expect(pure.glyphHeight(name), flutter.glyphHeight(name), reason: name);
       if (flutter.glyphBox(name) != null) boxes++;
     }

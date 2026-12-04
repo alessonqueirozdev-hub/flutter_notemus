@@ -10,15 +10,15 @@ import 'package:flutter_notemus/src/beaming/beam_group.dart';
 import 'package:flutter_notemus/src/layout/beam_grouper.dart';
 import 'package:flutter_notemus/src/layout/measure_validator.dart'; // ✅ ADICIONADO
 import 'package:flutter_notemus/src/rendering/accidental_resolver.dart';
-import 'package:flutter_notemus/src/rendering/renderers/chord_renderer.dart';
-import 'package:flutter_notemus/src/rendering/renderers/rest_renderer.dart';
+// ignore: implementation_imports
+import 'package:notemus_core/src/layout/chord_geometry.dart';
 import 'package:flutter_notemus/src/rendering/staff_position_calculator.dart';
 import 'package:flutter_notemus/src/rendering/smufl_positioning_engine.dart';
 import 'package:flutter_notemus/src/smufl/smufl_metadata_loader.dart'; // ✅ ADICIONADO
-import 'package:flutter_notemus/src/rendering/text_font.dart';
 import 'package:flutter_notemus/src/utils/lru_cache.dart';
 import 'onset_grid.dart';
 import 'tuplet_grid.dart';
+import 'flutter_text_measurer.dart';
 import 'spacing/spacing.dart' as spacing;
 
 class PositionedElement {
@@ -835,10 +835,10 @@ class LayoutEngine {
     int extraOctaveShift,
     int? voiceNumber,
   ) {
-    final geometry = ChordRenderer.resolveGeometry(
+    final geometry = ChordLayout.resolveGeometry(
       chord: chord,
       clef: clef,
-      metadata: metadata!,
+      metadata: metadata!.glyphMetrics,
       staffSpace: staffSpace,
       extraOctaveShift: extraOctaveShift,
       voiceNumber: voiceNumber,
@@ -2794,7 +2794,7 @@ class LayoutEngine {
       // while Bravura measures `restWhole` 1.132, `restQuarter` 1.08,
       // `rest8th` 1.0 and `rest64th` 1.696: the short rests were
       // over-reserved and the heavily flagged ones under-reserved.
-      final glyph = RestRenderer.glyphNameFor(element.duration.type);
+      final glyph = RestGlyphs.glyphNameFor(element.duration.type);
       var width =
           (metadata?.getGlyphAdvanceWidth(glyph) ??
               _restAdvanceFallbacks[glyph] ??
@@ -3091,7 +3091,7 @@ class LayoutEngine {
         tempoText,
         staffSpace * 1.3,
         true,
-        fontWeight: FontWeight.w600,
+        fontWeight: 600, // FontWeight.w600
         letterSpacing: 0.15,
       );
       final floor = 2.4 * staffSpace;
@@ -3283,34 +3283,33 @@ class LayoutEngine {
   /// otherwise, and a `TextPainter.layout()` is not free.
   static final LruCache<String, double> _textWidthCache = LruCache(512);
 
+  /// Measures text for the layout. A [TextMeasurer] so that the layout does
+  /// not depend on Flutter's `TextPainter` directly; the Flutter one is
+  /// configured exactly as this method used to configure its own painter.
+  /// Static, like [_textWidthCache], so the cache can never hold a width that
+  /// another measurer produced.
+  static const TextMeasurer _textMeasurer = FlutterTextMeasurer();
+
   double _measuredTextWidth(
     String text,
     double fontSize,
     bool italic, {
-    FontWeight? fontWeight,
+    int? fontWeight,
     double? letterSpacing,
   }) {
     final key =
         '${fontSize.toStringAsFixed(2)}|${italic ? 'i' : 'r'}'
-        '|${fontWeight?.value ?? -1}|${letterSpacing ?? 0}|$text';
+        '|${fontWeight ?? -1}|${letterSpacing ?? 0}|$text';
     final cached = _textWidthCache.get(key);
     if (cached != null) return cached;
 
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          fontSize: fontSize,
-          fontStyle: italic ? FontStyle.italic : FontStyle.normal,
-          fontWeight: fontWeight,
-          letterSpacing: letterSpacing,
-          height: 1.0,
-        ).withMusicTextFallback(),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
+    final width = _textMeasurer.measureWidth(
+      text,
+      fontSize: fontSize,
+      italic: italic,
+      fontWeight: fontWeight,
+      letterSpacing: letterSpacing,
+    );
     _textWidthCache.put(key, width);
     return width;
   }

@@ -49,6 +49,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   imported them directly now passes `metadata.glyphMetrics` instead of the
   `SmuflMetadata` to `SMuFLPositioningEngine`, and gets `Offset2D` back. None
   of these is exported from a public library.
+- **Chord geometry and text measurement without Flutter.** The chord-layout
+  rules `LayoutEngine` shares with `ChordRenderer` (stem direction, clusters
+  of seconds, accidental columns, extents) are now `ChordLayout` in
+  `notemus_core`, with `AccidentalGlyphs` and `RestGlyphs`; the renderer's
+  statics keep their names and delegate. `LayoutEngine` measures lyrics and
+  tempo text through a `TextMeasurer` (core interface) instead of building a
+  `TextPainter` itself; `FlutterTextMeasurer` builds the same painter, so the
+  widths are unchanged.
 - `MeasureValidator.printValidationReport` takes an optional `log` callback,
   defaulting to `print` (it used `debugPrint`, which a pure-Dart package
   cannot reach). Pass `log: debugPrint` for the previous behaviour.

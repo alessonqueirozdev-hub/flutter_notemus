@@ -66,6 +66,10 @@ abstract interface class GlyphMetrics {
   /// but no entry in `glyphnames.json`.
   GlyphBox? glyphBox(String glyphName);
 
+  /// The advance width the font publishes for [glyphName]
+  /// (`glyphAdvanceWidths`), or null.
+  double? glyphAdvanceWidth(String glyphName);
+
   /// The advance width if the font publishes one, else the box width, else 0.
   double glyphWidth(String glyphName);
 
@@ -140,11 +144,14 @@ class SmuflJsonGlyphMetrics implements GlyphMetrics {
   });
 
   @override
-  double glyphWidth(String glyphName) {
+  double? glyphAdvanceWidth(String glyphName) {
     final advance = _advanceWidths?[glyphName];
-    if (advance is num) return advance.toDouble();
-    return glyphBox(glyphName)?.width ?? 0.0;
+    return advance is num ? advance.toDouble() : null;
   }
+
+  @override
+  double glyphWidth(String glyphName) =>
+      glyphAdvanceWidth(glyphName) ?? glyphBox(glyphName)?.width ?? 0.0;
 
   @override
   double glyphHeight(String glyphName) => glyphBox(glyphName)?.height ?? 0.0;

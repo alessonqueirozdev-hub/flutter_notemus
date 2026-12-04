@@ -15,6 +15,8 @@ import '../../theme/music_score_theme.dart';
 import '../staff_coordinate_system.dart';
 import 'base_glyph_renderer.dart';
 import 'ornament_renderer.dart';
+// ignore: implementation_imports
+import 'package:notemus_core/src/layout/chord_geometry.dart' show RestGlyphs;
 
 class RestRenderer extends BaseGlyphRenderer {
   final MusicScoreTheme theme;
@@ -51,26 +53,8 @@ class RestRenderer extends BaseGlyphRenderer {
   /// renderer has always drawn for them; the reservation matches the drawing
   /// by construction, and adding the missing `rest128th`/`rest256th`/… glyphs
   /// is a rendering change, not a spacing one.
-  static String glyphNameFor(DurationType durationType) {
-    switch (durationType) {
-      case DurationType.whole:
-        return 'restWhole';
-      case DurationType.half:
-        return 'restHalf';
-      case DurationType.quarter:
-        return 'restQuarter';
-      case DurationType.eighth:
-        return 'rest8th';
-      case DurationType.sixteenth:
-        return 'rest16th';
-      case DurationType.thirtySecond:
-        return 'rest32nd';
-      case DurationType.sixtyFourth:
-        return 'rest64th';
-      default:
-        return 'restQuarter';
-    }
-  }
+  static String glyphNameFor(DurationType durationType) =>
+      RestGlyphs.glyphNameFor(durationType);
 
   /// Staff position the rest glyph hangs from / sits on, per Behind Bars
   /// (Gould p.109-110) and the SMuFL baseline convention documented in

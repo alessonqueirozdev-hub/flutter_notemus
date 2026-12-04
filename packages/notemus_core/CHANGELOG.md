@@ -30,6 +30,11 @@ The changes in code:
   SMuFL font metrics read from the font's metadata JSON, with no asset
   loader. The SMuFL positioning engine, the grace-note geometry and the beam
   analyzer moved here and read them.
+- `ChordLayout` and `ChordGeometry` (`src/layout/chord_geometry.dart`): the
+  horizontal geometry of a chord, plus `AccidentalGlyphs` and `RestGlyphs`.
+- `TextMeasurer` (`src/layout/text_measurer.dart`): the interface through which
+  the layout measures text; the host implements it.
+- `GlyphMetrics.glyphAdvanceWidth`.
 - The spacing engine and its collision detector, the slur calculator and
   `MeasureValidator` moved here and use those types.
   `MeasureValidator.printValidationReport` sends its lines to an optional

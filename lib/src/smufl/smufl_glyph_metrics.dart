@@ -41,6 +41,10 @@ class SmuflMetadataGlyphMetrics implements GlyphMetrics {
   }
 
   @override
+  double? glyphAdvanceWidth(String glyphName) =>
+      metadata.getGlyphAdvanceWidth(glyphName);
+
+  @override
   double glyphWidth(String glyphName) => metadata.getGlyphWidth(glyphName);
 
   @override
