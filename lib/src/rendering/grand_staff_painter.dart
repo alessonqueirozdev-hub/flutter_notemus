@@ -930,9 +930,9 @@ class GrandStaffPainter extends CustomPainter {
   /// systems on the benchmark's fast subset; at an ideal of 0.6 it is about
   /// 1.13. A score that fits on one system keeps its natural spacing.
   static const SystemBreakerOptions _breakerOptions = SystemBreakerOptions(
-    idealScale: 0.6,
-    minimumScale: 0.45,
-    stretchTolerance: 1.3,
+    idealScale: 0.85,
+    minimumScale: 0.6,
+    stretchTolerance: 1.5,
   );
 
   /// Width a system may take: the canvas width minus the brace gutter and
@@ -1062,8 +1062,9 @@ class GrandStaffPainter extends CustomPainter {
 
   /// Lays out [line] at the scale that makes it [width] wide, measuring the
   /// real system and correcting the scale (secant steps) when the breaker's
-  /// estimate was off. A system that is narrower than [width] and is not the
-  /// last is stretched to it. Returns null when a system of two or more
+  /// estimate was off. A system narrower than [width] that is not the last is
+  /// stretched to it by moving its events apart ([_justify]), never laid out
+  /// looser than natural spacing. Returns null when a system of two or more
   /// measures cannot be squeezed into [width].
   ({List<_StaffLayout> layouts, double scale})? _fitSystem(
     SystemLine line,
@@ -1083,7 +1084,7 @@ class GrandStaffPainter extends CustomPainter {
     if (isLast && previousScale != null && previousScale < scale) {
       scale = previousScale;
     }
-    scale = scale.clamp(_hardMinimumScale, 4.0);
+    scale = scale.clamp(_hardMinimumScale, 1.0);
 
     var layouts = _layoutAligned(line.start, line.end, scale);
     var right = _systemRight(layouts);
@@ -1152,6 +1153,11 @@ class GrandStaffPainter extends CustomPainter {
     double map(double x) => x <= start ? x : start + (x - start) * factor;
 
     final engines = [for (final l in layouts) l.engine];
+    // How far each note moved, so the beams can follow: a beam group keeps
+    // the x of its first and last note from layout time, and the renderer
+    // reads the beam's height there. Left alone, a stretched group's beam
+    // was extrapolated past its own ends and ran through the noteheads.
+    final shifts = <Note, double>{};
     for (var s = 0; s < layouts.length; s++) {
       final moved = <PositionedElement>[];
       for (final pe in layouts[s].elements) {
@@ -1162,12 +1168,14 @@ class GrandStaffPainter extends CustomPainter {
         final e = pe.element;
         final shift = nx - x;
         if (e is Note) {
+          shifts[e] = shift;
           for (final engine in engines) {
             final old = engine.noteXPositions[e];
             if (old != null) engine.overrideNoteX(e, old + shift);
           }
         } else if (e is Chord) {
           for (final note in e.notes) {
+            shifts[note] = shift;
             for (final engine in engines) {
               final old = engine.noteXPositions[note];
               if (old != null) engine.overrideNoteX(note, old + shift);
@@ -1178,6 +1186,13 @@ class GrandStaffPainter extends CustomPainter {
         }
       }
       layouts[s] = _StaffLayout(moved, layouts[s].engine);
+    }
+    for (final engine in engines) {
+      for (final group in engine.advancedBeamGroups) {
+        if (group.notes.isEmpty) continue;
+        group.leftX += shifts[group.notes.first] ?? 0.0;
+        group.rightX += shifts[group.notes.last] ?? 0.0;
+      }
     }
   }
 

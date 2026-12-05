@@ -994,21 +994,25 @@ class LayoutEngine {
   /// piece ended on every line.
   final bool continuesAfter;
 
-  /// Factor on the rhythmic (duration-dependent) spacing of every measure.
+  /// Factor on the rhythmic spacing of every measure.
   ///
-  /// 1.0 is natural spacing. A line breaker that justifies systems lays each
-  /// one out at the scale that makes it exactly as wide as the line: below 1
-  /// to squeeze a system, above 1 to stretch it. Glyph advances never scale,
-  /// and two noteheads never come closer than the engine's minimum gap. When
-  /// the scale is below 1, the space before and after each barline shrinks
-  /// with it, down to half of its natural size.
+  /// 1.0 is natural spacing (and the layout is then unchanged to the bit).
+  /// A line breaker lays a system out at the scale that makes it as wide as
+  /// the line. Below 1 the whole distance from one event to the next is
+  /// scaled, the previous event's own width included, so equal durations
+  /// keep equal distances; two noteheads never come closer than the
+  /// engine's minimum gap (0.9 of a head of air, down to 0.54 of a head at a
+  /// scale of 0.6 or less), two syllables never closer than 0.15 of a space,
+  /// and the space before and after each barline shrinks with the scale
+  /// down to three quarters of its natural size. Above 1 the gaps between
+  /// events grow.
   final double spacingScale;
 
   /// Factor on the barline paddings for [spacingScale]: the scale itself
-  /// when squeezing, never below 0.5, and 1 when stretching (a stretched
+  /// when squeezing, never below 0.75, and 1 when stretching (a stretched
   /// system puts its extra room between the notes, not around the barlines).
   double get _paddingScale =>
-      spacingScale >= 1.0 ? 1.0 : (spacingScale < 0.5 ? 0.5 : spacingScale);
+      spacingScale >= 1.0 ? 1.0 : (spacingScale < 0.75 ? 0.75 : spacingScale);
 
   // Fix: SMuFL: Larguras agora consultadas dinamicamente of the metadata
   // Valores de fallback mantidos for compatibilidade
@@ -3245,19 +3249,25 @@ class LayoutEngine {
     final leadIn =
         _syllableOverhang(currentElement) + _syllableOverhang(previousElement);
 
+    spacing += _leftExtent(currentElement);
+    if (leadIn > 0) spacing += leadIn;
+
     if (spacingScale < 1.0) {
-      // Squeezing takes room from the rhythm only. The accidental's width
-      // and a syllable's overhang are ink that has to fit whatever the
-      // spacing; scaling them too ran accidentals into the previous note and
-      // lyrics into each other on every squeezed system. (The single-staff
-      // emergency compression of an over-wide bar keeps its old arithmetic,
-      // so layouts at the default scale are unchanged to the bit.)
-      spacing *= _spacingScale;
-      spacing += _leftExtent(currentElement);
-      if (leadIn > 0) spacing += leadIn;
+      // A squeezed system scales the whole DISTANCE from the previous event,
+      // its own width included, not just the gap after it. Scaling the gap
+      // alone left the glyph widths (a flag, a dot, a displaced head) at full
+      // size while the gaps shrank, so equal durations drew unequally:
+      // measured on the benchmark's fast subset, the spread of equal
+      // durations (median CV) rose from 0.125 to 0.162 at a scale of about
+      // 0.75. The floors below keep the ink apart.
+      final previousWidth = _rightExtent(previousElement!);
+      spacing = (previousWidth + spacing) * _spacingScale - previousWidth;
+      // Two syllables never come closer than 0.15 of a space.
+      if (leadIn > 0) {
+        final lyricFloor = leadIn + staffSpace * 0.15;
+        if (spacing < lyricFloor) spacing = lyricFloor;
+      }
     } else {
-      spacing += _leftExtent(currentElement);
-      if (leadIn > 0) spacing += leadIn;
       spacing *= _spacingScale;
     }
 
