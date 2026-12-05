@@ -18,7 +18,8 @@ worker, or a WasmGC module (`dart compile wasm`).
 | --- | --- |
 | Music model | `Staff`, `Measure`, `Note`, `Rest`, `Chord`, `Pitch`, `Duration`, `Clef`, `KeySignature`, `TimeSignature`, `Tuplet`, `Score`, `StaffGroup`, … (everything in `core/core.dart`) |
 | MusicXML | `MusicXMLParser` (`.xml`, `.musicxml` and compressed `.mxl`; import and export) |
-| MEI | `MEIParser` (MEI v5 import) |
+| MEI | `MEIParser` (MEI v5 import), `MeiExporter` (MEI 5.1 export) |
+| Conversion | `NotationConverter`, `NotationFileFormat` (MusicXML, `.mxl`, MEI, JSON, MIDI out) |
 | JSON | `JsonMusicParser`, `JsonMusicExporter` |
 | Format detection | `NotationParser`, `NotationFormat` |
 | Gregorian chant | `GabcParser`, `GabcResult`, `ChantClef` |
