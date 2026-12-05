@@ -1,0 +1,221 @@
+// The fuzz targets: every public import entry point of notemus_core, plus the
+// MIDI pipeline run over whatever an importer accepted.
+//
+// A target takes one input (a String, or bytes for the `.mxl` entry points)
+// and returns the size of what it built, so the harness can tell a bounded
+// result from an amplification (a few bytes of input turning into millions of
+// model objects or MIDI events).
+
+import 'dart:typed_data';
+
+import 'package:notemus_core/notemus_core.dart';
+import 'package:notemus_core/src/parsers/simple_json_parser.dart';
+
+/// The kind of input a target reads; mutators and generators are per kind.
+enum InputKind {
+  musicXml('musicxml'),
+  mei('mei'),
+  json('json'),
+  simpleJson('simple.json'),
+  gabc('gabc'),
+  mxl('mxl');
+
+  const InputKind(this.extension);
+
+  /// File extension used for corpus files and regression fixtures.
+  final String extension;
+
+  /// Whether inputs of this kind are bytes rather than text.
+  bool get isBinary => this == InputKind.mxl;
+}
+
+/// What one run of a target built.
+class TargetOutput {
+  TargetOutput(this.modelSize, [this.downstream]);
+
+  /// Number of model objects the importer produced (measures + elements).
+  final int modelSize;
+
+  /// The MIDI stage over the imported model, run separately so a failure
+  /// there is told apart from an import failure. Returns the number of MIDI
+  /// events (plus written bytes / 4) it produced.
+  final int Function()? downstream;
+}
+
+/// One public entry point under test.
+class FuzzTarget {
+  const FuzzTarget(this.name, this.kind, this.run);
+
+  final String name;
+  final InputKind kind;
+  final TargetOutput Function(Object input) run;
+}
+
+int staffSize(Staff staff) {
+  var size = 1;
+  for (final measure in staff.measures) {
+    size += 1 + measure.allElements.length;
+  }
+  return size;
+}
+
+int scoreSize(Score score) {
+  var size = 1;
+  for (final staff in score.allStaves) {
+    size += staffSize(staff);
+  }
+  return size;
+}
+
+int sequenceSize(MidiSequence sequence) {
+  var events = 0;
+  for (final track in sequence.tracks) {
+    events += track.events.length;
+  }
+  final bytes = MidiFileWriter.write(sequence);
+  return events + bytes.length ~/ 4;
+}
+
+TargetOutput _staff(Staff staff) => TargetOutput(
+  staffSize(staff),
+  () => sequenceSize(MidiMapper.fromStaff(staff)),
+);
+
+TargetOutput _score(Score score) => TargetOutput(
+  scoreSize(score),
+  () => sequenceSize(MidiMapper.fromScore(score)),
+);
+
+String _text(Object input) => input as String;
+Uint8List _bytes(Object input) => input as Uint8List;
+
+/// Every target. Names are stable: they key regression fixtures and the
+/// signatures in reports.
+final List<FuzzTarget> allTargets = <FuzzTarget>[
+  // MusicXML (text).
+  FuzzTarget(
+    'musicxml.parseMusicXML',
+    InputKind.musicXml,
+    (i) => _staff(MusicXMLParser.parseMusicXML(_text(i))),
+  ),
+  FuzzTarget(
+    'musicxml.parseMusicXML[part=2]',
+    InputKind.musicXml,
+    (i) => _staff(MusicXMLParser.parseMusicXML(_text(i), partIndex: 2)),
+  ),
+  FuzzTarget(
+    'musicxml.scoreFromMusicXML',
+    InputKind.musicXml,
+    (i) => _score(MusicXMLParser.scoreFromMusicXML(_text(i))),
+  ),
+  FuzzTarget(
+    'musicxml.convertPartwiseToTimewise',
+    InputKind.musicXml,
+    (i) => TargetOutput(
+      MusicXMLParser.convertPartwiseToTimewise(_text(i)).length ~/ 64,
+    ),
+  ),
+  FuzzTarget('musicxml.extractMetadata', InputKind.musicXml, (i) {
+    MusicXMLParser.validateMusicXML(_text(i));
+    return TargetOutput(MusicXMLParser.extractMetadata(_text(i)).length);
+  }),
+  FuzzTarget(
+    'notation.parseStaff',
+    InputKind.musicXml,
+    (i) => _staff(NotationParser.parseStaff(_text(i))),
+  ),
+
+  // MusicXML (bytes: `.mxl` container or plain text).
+  FuzzTarget(
+    'mxl.scoreFromBytes',
+    InputKind.mxl,
+    (i) => _score(MusicXMLParser.scoreFromBytes(_bytes(i))),
+  ),
+  FuzzTarget(
+    'mxl.parseMusicXMLBytes',
+    InputKind.mxl,
+    (i) => _staff(MusicXMLParser.parseMusicXMLBytes(_bytes(i))),
+  ),
+  FuzzTarget(
+    'mxl.decodeBytes',
+    InputKind.mxl,
+    (i) => TargetOutput(MusicXMLParser.decodeBytes(_bytes(i)).length ~/ 64),
+  ),
+
+  // MEI.
+  FuzzTarget(
+    'mei.parseMEI',
+    InputKind.mei,
+    (i) => _staff(MEIParser.parseMEI(_text(i))),
+  ),
+  FuzzTarget(
+    'mei.parseMEI[staff=1]',
+    InputKind.mei,
+    (i) => _staff(MEIParser.parseMEI(_text(i), staffIndex: 1)),
+  ),
+  FuzzTarget(
+    'mei.scoreFromMei',
+    InputKind.mei,
+    (i) => _score(MEIParser.scoreFromMei(_text(i))),
+  ),
+  FuzzTarget(
+    'mei.headerFromMei',
+    InputKind.mei,
+    (i) => TargetOutput(MEIParser.headerFromMei(_text(i)) == null ? 0 : 1),
+  ),
+  FuzzTarget(
+    'notation.parseStaff(mei)',
+    InputKind.mei,
+    (i) => _staff(NotationParser.parseStaff(_text(i))),
+  ),
+
+  // JSON.
+  FuzzTarget(
+    'json.parseStaff',
+    InputKind.json,
+    (i) => _staff(JsonMusicParser.parseStaff(_text(i))),
+  ),
+  FuzzTarget(
+    'json.parseStaff[staff=1]',
+    InputKind.json,
+    (i) => _staff(JsonMusicParser.parseStaff(_text(i), staffIndex: 1)),
+  ),
+  FuzzTarget(
+    'notation.parseStaff(json)',
+    InputKind.json,
+    (i) => _staff(NotationParser.parseStaff(_text(i))),
+  ),
+
+  // Simple JSON.
+  FuzzTarget(
+    'simplejson.parseSimpleNotes',
+    InputKind.simpleJson,
+    (i) => _staff(SimpleJsonParser.parseSimpleNotes(_text(i))),
+  ),
+  FuzzTarget(
+    'simplejson.parseSingleElement',
+    InputKind.simpleJson,
+    (i) => TargetOutput(
+      SimpleJsonParser.parseSingleElement(_text(i)) == null ? 0 : 1,
+    ),
+  ),
+
+  // GABC.
+  FuzzTarget('gabc.parse', InputKind.gabc, (i) {
+    final result = GabcParser.parse(_text(i));
+    return TargetOutput(
+      1 + result.elements.length + result.headers.length,
+      () => sequenceSize(
+        ChantMidiMapper.fromChant(result.elements, softB: result.clef.flat),
+      ),
+    );
+  }),
+];
+
+FuzzTarget targetNamed(String name) =>
+    allTargets.firstWhere((target) => target.name == name);
+
+List<FuzzTarget> targetsOf(InputKind kind) => <FuzzTarget>[
+  for (final target in allTargets)
+    if (target.kind == kind) target,
+];

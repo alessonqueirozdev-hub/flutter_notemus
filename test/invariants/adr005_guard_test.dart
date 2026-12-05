@@ -134,6 +134,23 @@ const List<_Allowed> _allowList = <_Allowed>[
         'SETS Note.beam; that is the input side of the field and is exactly '
         'what ADR-005 preserves.',
   ),
+  _Allowed(
+    'packages/notemus_core/lib/src/parsers/mei_exporter.dart',
+    r'(e|note|chord)\.beam[;)]',
+    4,
+    'Writes the AUTHORS hint as MEI <beam> containers or @beam, same contract '
+        'as the JSON and MusicXML exporters: the exported file must not depend '
+        'on whether a layout ran.',
+  ),
+  _Allowed(
+    'packages/notemus_core/lib/src/parsers/mei_import_support.dart',
+    r'beam: (inChord \? null : _beamOrDefault\(element, note\.beam\)|'
+        r'_beamOrDefault\(element, chord\.beam\)|n\.beam),',
+    3,
+    'The MEI importer completing the hint it SETS: the value the original '
+        'importer gave is kept when the MEI says nothing about the beam, and '
+        'copied when a chord tone is rebuilt with the chord duration.',
+  ),
 
   // --- 3. beamOf, and the per-renderer local fallback ----------------------
   _Allowed(
