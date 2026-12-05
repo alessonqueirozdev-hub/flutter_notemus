@@ -491,8 +491,10 @@ void overwriteItems(
 /// Splits [items] at [at]: items ending by [at] stay, items starting at or
 /// after it are returned (re-based to start at zero), and an item straddling
 /// [at] is cut in two. A cut note or chord is tied across the cut when
-/// [tie] is set; a cut tuplet cannot be split, so it moves whole and the
-/// time before [at] it would have covered is filled with rests.
+/// [tie] is set; a cut tuplet cannot be split, so it moves whole, the time
+/// before [at] it would have covered is filled with rests, and what follows
+/// it moves later by as much. A tuplet that starts the bar, or is longer
+/// than [at], stays where it is.
 ///
 /// Returns the items moved past [at], and how many sounding items were cut.
 ({List<VoiceItem> tail, int splitNotes, int movedTuplets}) splitItemsAt(
@@ -504,11 +506,17 @@ void overwriteItems(
   final tail = <VoiceItem>[];
   var split = 0;
   var moved = 0;
+  // A tuplet moved whole delays everything after it by the rests left
+  // behind.
+  var delay = ScoreTime.zero;
+  // Where the next bar starts in this bar's time: [at], or later when a
+  // tuplet that cannot move keeps this bar over-full.
+  var cut = at;
   for (final item in items) {
     if (item.end <= at) {
       keep.add(item);
-    } else if (item.onset >= at) {
-      item.onset = item.onset - at;
+    } else if (item.onset >= cut) {
+      item.onset = item.onset - cut + delay;
       tail.add(item);
     } else if (item is VoiceLeaf &&
         (item.isSounding || item.isRest || item.element is Space)) {
@@ -542,10 +550,17 @@ void overwriteItems(
       }
       keep.addAll(head);
       tail.addAll(rest);
+    } else if (item.onset.isZero || item.length > at) {
+      // A tuplet that cannot move anywhere it would fit: it stays, and this
+      // bar stays over-full.
+      keep.add(item);
+      if (item.end > cut) cut = item.end;
     } else {
       moved++;
-      keep.addAll(restsFor(item.onset, at - item.onset));
+      final gap = at - item.onset;
+      keep.addAll(restsFor(item.onset, gap));
       item.onset = ScoreTime.zero;
+      delay += gap;
       tail.add(item);
     }
   }
@@ -644,4 +659,45 @@ void padVoice(MeasureVoice mv, ScoreTime capacity) {
   if (length >= capacity) return;
   mv.items.addAll(restsFor(length, capacity - length));
   mv.dirty = true;
+}
+
+/// Rewrites every run of plain rests in [items] (no ornaments, no grace
+/// notes) as the rests that fill the same time on the beat, so a re-barred
+/// bar reads `r/4 r/2` rather than a whole rest starting on beat 3.
+void normalizeRests(List<VoiceItem> items) {
+  bool plain(VoiceItem i) =>
+      i is VoiceLeaf &&
+      i.element is Rest &&
+      (i.element as Rest).ornaments.isEmpty &&
+      i.graces.isEmpty &&
+      i.onset.isDyadic &&
+      i.length.isDyadic;
+  final out = <VoiceItem>[];
+  var i = 0;
+  while (i < items.length) {
+    if (!plain(items[i])) {
+      out.add(items[i++]);
+      continue;
+    }
+    final start = items[i].onset;
+    var end = items[i].end;
+    var j = i + 1;
+    while (j < items.length && plain(items[j]) && items[j].onset == end) {
+      end = items[j].end;
+      j++;
+    }
+    final rests = restsFor(start, end - start);
+    final same =
+        rests.length == j - i &&
+        [
+          for (var k = 0; k < rests.length; k++)
+            (rests[k].element as Rest).duration ==
+                ((items[i + k] as VoiceLeaf).element as Rest).duration,
+        ].every((b) => b);
+    out.addAll(same ? items.sublist(i, j) : rests);
+    i = j;
+  }
+  items
+    ..clear()
+    ..addAll(out);
 }

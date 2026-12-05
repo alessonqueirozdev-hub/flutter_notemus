@@ -20,8 +20,13 @@ extension NoteEntryCommands on EditSession {
   /// octave nearest the previous note and with the key's alteration, and
   /// advances the cursor by the current duration. Insertion mode only.
   ///
+  /// With [shift] (Ctrl+Shift in most editors) the note is inserted instead
+  /// of written over what is there: the music after it moves later, and what
+  /// no longer fits a bar is carried into the next one, tied across the
+  /// barline where a note is cut (see [EditContext.insert]).
+  ///
   /// Returns the new note.
-  ElementRef enterNote(String step) {
+  ElementRef enterNote(String step, {bool shift = false}) {
     _requireInsertion('enterNote');
     final c = _input.cursor;
     final pitch = PitchMath.nearestPitch(
@@ -29,7 +34,7 @@ extension NoteEntryCommands on EditSession {
       _pitchReference(),
       keyCount: keyAt(c.staff, c.measure.clamp(0, _lastMeasure(c.staff))),
     );
-    return enterPitch(pitch);
+    return enterPitch(pitch, shift: shift);
   }
 
   int _lastMeasure(int staff) =>
@@ -37,7 +42,8 @@ extension NoteEntryCommands on EditSession {
 
   /// Writes [pitch] at the cursor with the current duration and advances
   /// the cursor (insertion mode), as clicking on a line or space does.
-  ElementRef enterPitch(Pitch pitch) {
+  /// [shift] inserts instead of overwriting, as in [enterNote].
+  ElementRef enterPitch(Pitch pitch, {bool shift = false}) {
     _requireInsertion('enterPitch');
     return _transact('Enter ${pitch.step}${pitch.octave}', (ctx) {
       final note = Note(
@@ -45,24 +51,31 @@ extension NoteEntryCommands on EditSession {
         duration: _input.duration,
         voice: storedVoice(_input.voice),
       );
-      return _enter(ctx, note, lastPitch: pitch);
+      return _enter(ctx, note, lastPitch: pitch, shift: shift);
     });
   }
 
   /// Writes a rest of the current duration at the cursor and advances it
-  /// (key `0`, insertion mode).
-  ElementRef enterRest() {
+  /// (key `0`, insertion mode). [shift] inserts instead of overwriting.
+  ElementRef enterRest({bool shift = false}) {
     _requireInsertion('enterRest');
     return _transact(
       'Enter rest',
-      (ctx) => _enter(ctx, Rest(duration: _input.duration)),
+      (ctx) => _enter(ctx, Rest(duration: _input.duration), shift: shift),
     );
   }
 
-  ElementRef _enter(EditContext ctx, MusicalElement proto, {Pitch? lastPitch}) {
+  ElementRef _enter(
+    EditContext ctx,
+    MusicalElement proto, {
+    Pitch? lastPitch,
+    bool shift = false,
+  }) {
     final at = _input.cursor;
     final voice = _input.voice;
-    final end = ctx.write(at, voice, proto, _input.length);
+    final end = shift
+        ? ctx.insert(at, voice, proto, _input.length)
+        : ctx.write(at, voice, proto, _input.length);
     final ref =
         elementAt(at, voice: voice) ??
         (throw StateError('the written element is not at $at'));

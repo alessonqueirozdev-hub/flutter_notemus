@@ -69,6 +69,9 @@ almost every key changes meaning between them.
 - **A note longer than the room left in the bar** is cut at the barline and
   tied into the next bar (split into tied values where one value cannot write
   the length); a rest just continues. Measures are added at the end as needed.
+- **Deleting bars** keeps the music after them under the clef, key and meter
+  it was written in: what was in force at the end of the cut is written at the
+  start of the bar after it when it differs.
 - **Deleting leaves rests, not gaps.** A deleted note becomes a rest of the same
   length, a deleted chord tone leaves the chord, a deleted range becomes rests
   on the beat in every voice; in voices other than 1, a bar left with only
@@ -81,6 +84,35 @@ almost every key changes meaning between them.
   value written at a tuplet's start that is as long as the whole tuplet
   replaces it; something written across a tuplet from outside replaces the
   tuplet whole.
+
+## Insert mode and re-barring (#46)
+
+- **Insert instead of overwrite.** `enterNote('C', shift: true)` (Ctrl+Shift
+  in most editors; also `enterPitch` and `enterRest`) inserts at the cursor:
+  the rest of the voice moves later. An element the cursor falls inside is cut
+  there, without a tie (something else now sounds between the halves). The bar
+  now holds more than its meter, so the overflow is carried into the next bar,
+  and so on, tied across each barline where a note is cut, until a bar absorbs
+  it or the score ends (bars are added). Only the entered voice moves; the
+  other voices keep their barlines. Inside a tuplet, or when a pushed tuplet
+  would not fit a bar, the insertion is refused (`EditException`).
+- **Meter changes.** `setTimeSignature(3, 4, measure: m)` changes the meter
+  from bar `m` on every staff and re-bars the music up to the next meter
+  change: every voice is laid end to end and cut again at the new bar length,
+  notes straddling a new barline are split and tied, the last bar is completed
+  with rests, and bars are added or removed on every staff alike. A pickup at
+  `m` keeps its length. A tuplet longer than the new bar is refused; one that
+  straddles a new barline moves whole into the next bar.
+- **`rebar(staff)`**, a pure function: returns a new `Staff` (the input is not
+  touched) in which no bar holds more than its meter. Each voice carries its
+  own overflow forward, so an over-full voice 2 does not move voice 1's
+  barlines; a figure straddling the barline is split and tied (unless
+  `tieSplitNotes: false`), so `MidiMapper` still sounds one note; pickups,
+  irregular and unmetered bars are left alone; re-barring never pulls music
+  back into a short bar. `RebarResult` reports the bars added, the notes split,
+  the tuplets moved and one line per bar that overflowed. It is an opt-in: no
+  importer calls it. `EditSession.rebarOverfullMeasures()` is the same as an
+  undoable command over the whole score.
 
 The invariants, checked after every step of a randomized test: no voice holds
 more than its meter; voice 1 of a metered, non-pickup bar is exactly full; the
@@ -96,7 +128,7 @@ bars; every tie joins two notes of the same pitch.
 | Pitch | `transposeChromatic`, `transposeDiatonic`, `transposeOctave`, `respell`, `setAlter`, `raiseAccidental`, `lowerAccidental`, `setPitch` |
 | Marks | `toggleArticulation`, `toggleOrnament`, `addDynamic`, `addHairpin`, `addSlur`, `removeSlurs`, `removeMark`, `addGraceNote`, `makeTuplet` |
 | Lyrics | `setLyric`, `enterLyric` (with `LyricBreak.word`, `.hyphen`, `.melisma`), `extendMelisma` |
-| Structure | `setClef`, `setKeySignature`, `insertMeasures`, `appendMeasures`, `deleteMeasures` |
+| Structure | `setClef`, `setKeySignature`, `setTimeSignature`, `insertMeasures`, `appendMeasures`, `deleteMeasures`, `rebarOverfullMeasures` |
 | Clipboard | `copy`, `cut`, `paste` |
 | Deleting | `deleteSelection` |
 

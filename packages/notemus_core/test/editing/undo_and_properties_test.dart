@@ -49,7 +49,7 @@ void _randomCommand(EditSession s, Random r) {
     if (e != null) s.select(e);
   }
 
-  final pick = r.nextInt(24);
+  final pick = r.nextInt(27);
   lastCase = pick;
   switch (pick) {
     case 0 || 1 || 2 || 3:
@@ -138,6 +138,19 @@ void _randomCommand(EditSession s, Random r) {
     case 23:
       selectRandom();
       s.addHairpin(crescendo: r.nextBool());
+    case 24:
+      s.enterInsertMode(at: randomPoint());
+      s.durationKey(3 + r.nextInt(5));
+      s.enterNote('ABCDEFG'[r.nextInt(7)], shift: true);
+      s.exitInsertMode();
+    case 25:
+      s.setTimeSignature(
+        [2, 3, 4, 5, 6][r.nextInt(5)],
+        [4, 8][r.nextInt(2)],
+        measure: r.nextInt(bars),
+      );
+    case 26:
+      s.rebarOverfullMeasures();
   }
 }
 
