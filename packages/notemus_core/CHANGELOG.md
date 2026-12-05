@@ -18,6 +18,20 @@ without behavioural changes:
 `flutter_notemus` re-exports all of it, so apps that import
 `package:flutter_notemus/flutter_notemus.dart` see the same names as before.
 
+### Added — tablature (#45)
+
+- `Staff.tabTuning`, `Staff.capo`, `Staff.isTablature`,
+  `Staff.effectiveTabTuning`, and `Staff.toTablature()` (the linked tab staff
+  of a notation staff).
+- `Note.tabTechniques` (`TabTechniques`: `TabLegato`, `TabSlide`, `TabBend`,
+  `TabHarmonic`, vibrato, palm mute, let ring, dead, ghost and tapped notes).
+- `TabString.alter`, `TabTuning.fromPitches`, `pitchAt`, `midiAt`,
+  `defaultFor`, and the seven-string, five-string bass, ukulele and E-flat
+  tunings. `TabFretting` places a pitch on a string and fret.
+- MusicXML import and export of `<technical><string>/<fret>`, the guitar
+  techniques, `<staff-tuning>`, `<capo>` and the TAB clef (which was written
+  as a C clef).
+
 The changes in code:
 
 - `BoundingBox`, `PointF2D` and `SizeF2D` no longer convert to and from

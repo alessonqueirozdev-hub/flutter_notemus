@@ -64,8 +64,10 @@ anywhere in the README, and this table is what that claim is checked against.
 | Animation | `AnimationConfig`, `ElementAnimationState` | `src/animation/animation_config.dart` |
 | Adaptive theming | `AdaptiveMusicScoreTheme` | `src/theme/adaptive_theme.dart` |
 
-> Note: `Note.tabFret` / `Note.tabString` **are** rendered — the tablature
-> *model* above is the richer MEI shape, which the MEI parser does not read yet.
+> Note: `Note.tabFret` / `Note.tabString` / `Note.tabTechniques`, with
+> `Staff.tabTuning`, **are** rendered as tablature (#45), and `TabString` /
+> `TabTuning` are used by it. `TabDurSym`, `TabNote` and `TabGrp` (the MEI
+> `<tabGrp>` shape) are still model only.
 
 ## Deletion candidates (not removed — flagged for the owner)
 
