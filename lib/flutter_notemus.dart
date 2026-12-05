@@ -136,6 +136,7 @@ export 'src/widgets/paged_score.dart'
 // which reached the export subtree. Exported through the existing
 // `src/export/export.dart` barrel so the subtree keeps one entry point.
 export 'src/export/export.dart';
+export 'src/editor/editor.dart';
 // The painter that draws a multi-staff system. `ScoreRasterizer.rasterize`
 // returns pages painted by it and `GrandStaff` builds one, so consumers writing
 // their own `CustomPaint` need the type to be public.
