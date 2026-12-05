@@ -68,7 +68,10 @@ class MeiExporter {
         'standing on their own in a measure',
     'Mensural (MensuralNote, MensuralRest, Ligature, Mensur, ProportMark), '
         'neume (Neume, NeumeDivision) and tablature-only (TabNote, TabGrp, '
-        'TabDurSym) elements: written, but not read back by the importer',
+        'TabDurSym) elements: written in the layer (pitches, durations, '
+        'signs, divisions, string and fret), but not read back by the '
+        'importer; MensuralNote.headShape, MensuralRest.lines and the '
+        'NeumeComponent details other than pitch and form are not written',
   ];
 
   /// Writes a whole [Score]: every staff of every group, the group brackets
@@ -1296,9 +1299,150 @@ class _MeasureWriter {
       ];
     }
     if (e is VoltaBracket) return const []; // written as <ending>
+    final early = _earlyNotation(e);
+    if (early != null) return [early];
     _control(e, anchors[e], line);
     return const [];
   }
+
+  // ------------------------------------------- mensural, neumes, tablature
+
+  static String _mensuralDur(MensuralDuration d) => switch (d) {
+    MensuralDuration.maxima => 'maxima',
+    MensuralDuration.longa => 'longa',
+    MensuralDuration.breve => 'brevis',
+    MensuralDuration.semibreve => 'semibrevis',
+    MensuralDuration.minima => 'minima',
+    MensuralDuration.semiminima => 'semiminima',
+    MensuralDuration.fusa => 'fusa',
+    MensuralDuration.semifusa => 'semifusa',
+  };
+
+  XmlElement _mensuralNote(MensuralNote n) => _el(
+    'note',
+    {
+      'xml:id': w._id(n),
+      'pname': n.pitchName.toLowerCase(),
+      'oct': '${n.octave}',
+      'dur': _mensuralDur(n.duration),
+      'dur.quality': switch (n.quality) {
+        MensuralNoteQuality.perfecta => 'perfecta',
+        MensuralNoteQuality.imperfecta => 'imperfecta',
+        MensuralNoteQuality.alterata => 'altera',
+      },
+      'colored': n.isColored ? 'true' : null,
+      'accid.ges': n.alter == 0 ? null : meiGesturalAccidToken(n.alter),
+    },
+    [
+      if (n.plica != null) _el('plica', {'dir': n.plica!.name}),
+    ],
+  );
+
+  /// Mensural, neume and tablature-only elements, written in the layer.
+  /// The importer does not read them back yet.
+  XmlElement? _earlyNotation(MusicalElement e) {
+    if (e is MensuralNote) return _mensuralNote(e);
+    if (e is MensuralRest) {
+      return _el('rest', {'xml:id': w._id(e), 'dur': _mensuralDur(e.duration)});
+    }
+    if (e is Ligature) {
+      return _el(
+        'ligature',
+        {
+          'form': e.form == LigatureForm.cumoppositapropriete
+              ? 'obliqua'
+              : 'recta',
+          'type': e.form.name,
+        },
+        [for (final n in e.notes) _mensuralNote(n)],
+      );
+    }
+    if (e is Mensur) {
+      return _el('mensur', {
+        'modusmaior': e.modusmaior?.toString(),
+        'modusminor': e.modusmino?.toString(),
+        'tempus': e.tempus?.toString(),
+        'prolatio': e.prolatio?.toString(),
+        'sign': switch (e.sign) {
+          MensurSign.circle => 'O',
+          MensurSign.semicircle || MensurSign.cut || MensurSign.cWithDot => 'C',
+          null => null,
+        },
+        'dot': e.dot || e.sign == MensurSign.cWithDot ? 'true' : null,
+        'slash': e.slash || e.sign == MensurSign.cut ? '1' : null,
+      });
+    }
+    if (e is ProportMark) {
+      return _el('proport', {'num': '${e.num}', 'numbase': '${e.numbase}'});
+    }
+    if (e is Neume) {
+      return _el('syllable', {}, [
+        if (e.syllable != null)
+          _el(
+            'syl',
+            {'con': e.hyphenAfter ? 'd' : null},
+            [XmlText(e.syllable!)],
+          ),
+        _el(
+          'neume',
+          {'type': e.type.name},
+          [
+            for (final c in e.components)
+              _el('nc', {
+                'pname': c.pitchName?.toLowerCase(),
+                'oct': c.octave?.toString(),
+                'type': c.form.name,
+              }),
+          ],
+        ),
+      ]);
+    }
+    if (e is NeumeDivision) {
+      return _el('divLine', {
+        'form': switch (e.type) {
+          NeumeDivisionType.minima => 'minima',
+          NeumeDivisionType.minor => 'virgula',
+          NeumeDivisionType.maior => 'maior',
+          NeumeDivisionType.finalis => 'finalis',
+        },
+      });
+    }
+    if (e is TabGrp) {
+      return _el(
+        'tabGrp',
+        {'dur': meiDurationToken(e.duration.type)},
+        [for (final n in e.notes) _tabNote(n)],
+      );
+    }
+    if (e is TabNote) {
+      return _el(
+        'tabGrp',
+        {
+          'dur': meiDurationToken(
+            (e.duration ?? const Duration(DurationType.quarter)).type,
+          ),
+        },
+        [_tabNote(e)],
+      );
+    }
+    if (e is TabDurSym) {
+      return _el(
+        'tabGrp',
+        {'dur': meiDurationToken(e.duration.type)},
+        [
+          _el('tabDurSym', {'place': e.above ? null : 'below'}),
+        ],
+      );
+    }
+    return null;
+  }
+
+  XmlElement _tabNote(TabNote n) => _el('note', {
+    'xml:id': w._id(n),
+    'tab.string': '${n.string}',
+    'tab.fret': '${n.fret}',
+    'head.shape': n.isMuted ? 'x' : (n.isHarmonic ? 'diamond' : null),
+  });
 
   /// `@startid` of the event [e] precedes, or, when no event follows it in
   /// its layer, `@layer` and the `@tstamp` of its position.

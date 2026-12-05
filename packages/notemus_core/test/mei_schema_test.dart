@@ -136,6 +136,47 @@ Score _everyElement() {
         duration: const MusicDuration(DurationType.half),
         ornaments: [Ornament(type: OrnamentType.arpeggio)],
       ),
+      // Mensural, neume and tablature-only elements.
+      for (final sign in MensurSign.values)
+        Mensur(tempus: 3, prolatio: 2, sign: sign),
+      ProportMark(num: 3, numbase: 2),
+      for (final d in MensuralDuration.values)
+        MensuralNote(
+          pitchName: 'G',
+          octave: 4,
+          duration: d,
+          plica: PlicaDirection.up,
+          alter: -1,
+          isColored: true,
+        ),
+      MensuralRest(duration: MensuralDuration.breve),
+      for (final form in LigatureForm.values)
+        Ligature(
+          form: form,
+          notes: [
+            MensuralNote(
+              pitchName: 'A',
+              octave: 4,
+              duration: MensuralDuration.breve,
+            ),
+          ],
+        ),
+      Neume(
+        type: NeumeType.pes,
+        syllable: 'Al',
+        hyphenAfter: true,
+        components: const [
+          NeumeComponent(pitchName: 'F', octave: 3),
+          NeumeComponent(pitchName: 'G', octave: 3, form: NcForm.virga),
+        ],
+      ),
+      for (final type in NeumeDivisionType.values) NeumeDivision(type: type),
+      TabNote(string: 1, fret: 3, isMuted: true),
+      TabGrp(
+        notes: [TabNote(string: 2, fret: 0, isHarmonic: true)],
+        duration: const MusicDuration(DurationType.eighth),
+      ),
+      TabDurSym(duration: const MusicDuration(DurationType.half), above: false),
       for (final type in BarlineType.values) Barline(type: type),
       Space(duration: const MusicDuration(DurationType.quarter)),
     ]);
