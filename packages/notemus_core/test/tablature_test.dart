@@ -271,6 +271,43 @@ void main() {
       },
     );
 
+    test('hostile tablature values import without error', () {
+      const xml = '''<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Gtr</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>1</divisions>
+        <clef><sign>TAB</sign><line>5</line></clef>
+        <staff-details>
+          <staff-lines>6</staff-lines>
+          <staff-tuning line="-2147483648"><tuning-step>E</tuning-step><tuning-octave>2</tuning-octave></staff-tuning>
+          <staff-tuning line="99"><tuning-step>A</tuning-step><tuning-octave>2</tuning-octave></staff-tuning>
+          <staff-tuning line="1"><tuning-step>E</tuning-step><tuning-alter>Infinity</tuning-alter><tuning-octave>2</tuning-octave></staff-tuning>
+          <staff-tuning line="2"><tuning-step>A</tuning-step><tuning-alter>NaN</tuning-alter><tuning-octave>2</tuning-octave></staff-tuning>
+        </staff-details>
+      </attributes>
+      <note>
+        <pitch><step>E</step><octave>2</octave></pitch>
+        <duration>4</duration><type>whole</type>
+        <notations><technical>
+          <string>99999999999999999999</string><fret>-3</fret>
+          <bend><bend-alter>Infinity</bend-alter></bend>
+        </technical></notations>
+      </note>
+    </measure>
+  </part>
+</score-partwise>''';
+      final staff = MusicXMLParser.parseMusicXML(xml);
+      // Only lines 1 and 2 name strings; the non-finite alters read as 0.
+      expect(staff.tabTuning!.strings.map((s) => s.number), [5, 6]);
+      expect(staff.tabTuning!.strings.map((s) => s.alter), [0, 0]);
+      final bend = _notes(staff).single.tabTechniques!.bend!;
+      expect(bend.semitones, 2);
+      expect(bend.label, 'full');
+    });
+
     test('a staff without tablature exports exactly as before', () {
       final staff = Staff(
         measures: [

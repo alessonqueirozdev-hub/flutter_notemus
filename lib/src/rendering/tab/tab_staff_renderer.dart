@@ -69,6 +69,9 @@ class TabEvent {
 @immutable
 class TabStaffMetrics {
   /// Number of strings (= lines).
+  /// Most strings a tablature staff draws.
+  static const maxStrings = 16;
+
   final int stringCount;
 
   /// Distance between two lines.
@@ -141,7 +144,9 @@ class TabStaffMetrics {
         ? staffSpace * (style.lineSpacing * 0.5 + style.stemLength + 1.4)
         : staffSpace * 0.6;
     return TabStaffMetrics(
-      stringCount: math.max(1, staff.tabStringCount),
+      // A file may declare any number of staff lines; no instrument has more
+      // than [maxStrings] strings, and drawing a million would hang.
+      stringCount: staff.tabStringCount.clamp(1, maxStrings),
       lineGap: staffSpace * style.lineSpacing,
       techniqueRoom: room,
       rhythmRoom: rhythm,

@@ -9,11 +9,19 @@
 // Kept apart from parser_support.dart so the importer and the exporter each
 // call in at one point.
 
+import 'dart:math' as math;
+
 import 'package:xml/xml.dart';
 
 import '../../core/core.dart';
 
 int? _int(String? text) => text == null ? null : int.tryParse(text.trim());
+
+/// A finite double, or null: `Infinity` and `NaN` parse but mean nothing here.
+double? _finite(String? text) {
+  final v = text == null ? null : double.tryParse(text.trim());
+  return v != null && v.isFinite ? v : null;
+}
 
 String _norm(String text) =>
     text.trim().toLowerCase().replaceAll(RegExp(r'[\s_.\-]+'), ' ').trim();
@@ -60,15 +68,14 @@ String _norm(String text) =>
               legato = TabLegato.pullOff;
             }
           case 'bend':
-            final alter = double.tryParse(
-              child.getElement('bend-alter')?.innerText.trim() ?? '',
-            );
+            final alter = _finite(child.getElement('bend-alter')?.innerText);
             final release = child.getElement('release') != null;
             final pre = child.getElement('pre-bend') != null;
             // A release-only <bend> with a negative alter belongs to the
             // NEXT note in some exporters; the bend itself is the positive
             // amount.
-            final amount = (alter ?? 2).abs();
+            // Capped at two octaves; a larger bend is a typo, not a bend.
+            final amount = math.min((alter ?? 2).abs(), 24.0);
             if (amount > 0) {
               bend = TabBend(semitones: amount, release: release, preBend: pre);
             }
@@ -208,10 +215,9 @@ String _norm(String text) =>
           continue;
         }
         final alter =
-            double.tryParse(
-              t.getElement('tuning-alter')?.innerText.trim() ?? '',
-            )?.round() ??
-            0;
+            _finite(t.getElement('tuning-alter')?.innerText)?.round() ?? 0;
+        // A line outside the staff names no string.
+        if (line < 1 || line > lines) continue;
         strings.add(
           TabString(
             number: lines - line + 1,
