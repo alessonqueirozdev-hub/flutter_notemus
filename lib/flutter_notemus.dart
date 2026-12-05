@@ -40,6 +40,7 @@ import 'src/interaction/score_hit_tester.dart';
 import 'src/interaction/score_taps.dart';
 import 'src/layout/layout_engine.dart';
 import 'src/playback/playback_plan.dart';
+import 'src/widgets/grand_staff.dart';
 import 'src/widgets/playhead_layer.dart';
 import 'src/parsers/json_parser.dart';
 import 'src/parsers/mei_parser.dart';
@@ -571,6 +572,22 @@ class _MusicScoreState extends State<MusicScore> {
             var effectiveStaffSpace = _resolveEffectiveStaffSpace(
               viewportWidth,
             );
+
+            // A tablature staff is taller than a five-line one and carries its
+            // rhythm below, so it needs a variable system height, which the
+            // single-staff layout does not have. The multi-staff painter does
+            // (see `GrandStaffPainter.staffOffset`), and with one staff it is
+            // the same score: same layout engine, same onsets, same taps.
+            if (widget.staff.isTablature) {
+              return GrandStaff(
+                group: StaffGroup(staves: [widget.staff]),
+                theme: widget.theme,
+                staffSpace: effectiveStaffSpace,
+                onNoteTap: widget.onNoteTap,
+                onMeasureTap: widget.onMeasureTap,
+                playbackPosition: widget.playbackPosition,
+              );
+            }
 
             var layout = _resolveLayout(
               viewportWidth: viewportWidth,

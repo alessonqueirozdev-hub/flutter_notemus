@@ -187,7 +187,10 @@ class TabStaffRenderer {
 
   /// The notes and rests of [elements], in drawing order, with tuplets
   /// flattened onto the slots the layout gave their children.
-  List<TabEvent> events(List<PositionedElement> elements, LayoutEngine? engine) {
+  List<TabEvent> events(
+    List<PositionedElement> elements,
+    LayoutEngine? engine,
+  ) {
     final out = <TabEvent>[];
     void add(
       MusicalElement e,
@@ -318,7 +321,9 @@ class TabStaffRenderer {
   /// Paints [tp] centred on ([cx], [cy]), where [cy] is the middle of the
   /// digits (half their cap height above the baseline).
   void _paintCentered(Canvas canvas, TextPainter tp, double cx, double cy) {
-    final baseline = tp.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    final baseline = tp.computeDistanceToActualBaseline(
+      TextBaseline.alphabetic,
+    );
     final capHalf = tp.text!.style!.fontSize! * 0.36;
     tp.paint(canvas, Offset(cx - tp.width / 2, cy - baseline + capHalf));
   }
@@ -365,12 +370,19 @@ class TabStaffRenderer {
   // --- Paint ----------------------------------------------------------------
 
   /// Draws [elements] (one system of a tab staff).
+  ///
+  /// [measureNumbers] (the engine's display numbers) prints the number of the
+  /// first bar of the system above the staff, as the notation staff does.
   void render(
     Canvas canvas,
     List<PositionedElement> elements,
-    LayoutEngine? engine,
-  ) {
+    LayoutEngine? engine, {
+    Map<int, int>? measureNumbers,
+  }) {
     if (elements.isEmpty) return;
+    if (measureNumbers != null && theme.showMeasureNumbers) {
+      _drawMeasureNumber(canvas, elements, measureNumbers);
+    }
     final evs = events(elements, engine);
 
     // Fret labels and their boxes, decided first: the staff lines are drawn
@@ -419,6 +431,42 @@ class TabStaffRenderer {
     _drawTechniques(canvas, evs);
   }
 
+  void _drawMeasureNumber(
+    Canvas canvas,
+    List<PositionedElement> elements,
+    Map<int, int> measureNumbers,
+  ) {
+    PositionedElement? first;
+    for (final pe in elements) {
+      if (pe.measureIndex < 0) continue;
+      if (first == null ||
+          pe.measureIndex < first.measureIndex ||
+          (pe.measureIndex == first.measureIndex &&
+              pe.position.dx < first.position.dx)) {
+        first = pe;
+      }
+    }
+    if (first == null) return;
+    final number = measureNumbers[first.measureIndex];
+    if (number == null || number <= 1) return;
+    final base = TextStyle(
+      fontSize: staffSpace * 0.9,
+      color: theme.textColor ?? theme.staffLineColor,
+      fontWeight: FontWeight.w500,
+    );
+    final override = theme.measureNumberTextStyle;
+    final textStyle = override == null ? base : base.merge(override);
+    final tp = TextPainter(
+      text: TextSpan(text: '$number', style: textStyle.withMusicTextFallback()),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final top = _topY - metrics.techniqueRoom;
+    tp.paint(
+      canvas,
+      Offset(first.position.dx, top - staffSpace * 0.6 - tp.height),
+    );
+  }
+
   void _drawLines(
     Canvas canvas,
     List<PositionedElement> elements,
@@ -456,9 +504,10 @@ class TabStaffRenderer {
     for (final l in labels) {
       final pad = staffSpace * 0.12;
       final half = l.tp.width / 2 + pad;
-      gaps
-          .putIfAbsent(l.string, () => [])
-          .add((l.ev.centerX - half, l.ev.centerX + half));
+      gaps.putIfAbsent(l.string, () => []).add((
+        l.ev.centerX - half,
+        l.ev.centerX + half,
+      ));
     }
 
     final paint = Paint()
@@ -490,13 +539,7 @@ class TabStaffRenderer {
     );
     final natural = (glyphHeight > 0 ? glyphHeight : 6.0) * staffSpace;
     final fontSize = staffSpace * 4.0 * target / natural;
-    _glyph(
-      canvas,
-      name,
-      Offset(x, middleY),
-      fontSize,
-      color: theme.clefColor,
-    );
+    _glyph(canvas, name, Offset(x, middleY), fontSize, color: theme.clefColor);
   }
 
   void _drawTimeSignature(Canvas canvas, TimeSignature ts, double x) {
@@ -812,21 +855,28 @@ class TabStaffRenderer {
     final labelSize = staffSpace * 1.05;
     final rowY = top - staffSpace * 1.0;
     final bendTipY = top - staffSpace * 1.6;
-    final hasBend = evs.any(
-      (e) => e.notes.any((n) => n.tabTechniques?.bend != null),
-    );
-    final hasRow = evs.any(
-      (e) => e.notes.any((n) {
-        final t = n.tabTechniques;
-        return t != null &&
-            (t.tap ||
-                t.vibrato ||
-                t.harmonic == TabHarmonic.artificial ||
-                t.harmonic == TabHarmonic.pinch);
-      }),
-    );
-    final spanY =
-        top - staffSpace * (hasBend ? 3.6 : (hasRow ? 2.4 : 1.1));
+    bool usesRow(Note n) {
+      final t = n.tabTechniques;
+      return t != null &&
+          (t.tap ||
+              t.vibrato ||
+              t.harmonic == TabHarmonic.artificial ||
+              t.harmonic == TabHarmonic.pinch);
+    }
+
+    // A P.M. / let ring line sits just above whatever the notes under it
+    // put above the staff, not at one height for the whole system.
+    double spanY(double x1, double x2) {
+      final under = [
+        for (final e in evs)
+          if (e.centerX >= x1 - 1 && e.centerX <= x2 + 1) ...e.notes,
+      ];
+      if (under.any((n) => n.tabTechniques?.bend != null)) {
+        return top - staffSpace * 3.6;
+      }
+      if (under.any(usesRow)) return top - staffSpace * 2.4;
+      return top - staffSpace * 1.1;
+    }
 
     // Sorted by x so "the next note on this string" is the next in the list.
     final ordered = [...evs]..sort((a, b) => a.x.compareTo(b.x));
@@ -985,7 +1035,12 @@ class TabStaffRenderer {
             final endY = y - textHalf - staffSpace * 0.3;
             final back = Path()
               ..moveTo(tipX, bendTipY + staffSpace * 0.1)
-              ..quadraticBezierTo(endX, bendTipY, endX, endY - staffSpace * 0.4);
+              ..quadraticBezierTo(
+                endX,
+                bendTipY,
+                endX,
+                endY - staffSpace * 0.4,
+              );
             canvas.drawPath(back, paint);
             _arrowHead(canvas, fill, Offset(endX, endY), up: false);
           }
@@ -1007,16 +1062,23 @@ class TabStaffRenderer {
           }
           if (t.vibrato) {
             final next = i + 1 < ordered.length ? ordered[i + 1] : null;
-            final endX = next != null
-                ? next.x - staffSpace * 0.3
-                : cx + staffSpace * 2.5;
-            final y0 = mark == null ? rowY : rowY - staffSpace * 1.1;
-            _vibrato(
-              canvas,
-              cx - staffSpace * 0.3,
-              math.max(endX, cx + staffSpace * 1.2),
-              y0,
+            // The wave covers the note's own duration, never the next
+            // note's marks: it stops a space short of the next event and
+            // is at most four spaces long.
+            final endX = math.min(
+              next != null ? next.x - staffSpace : cx + staffSpace * 2.5,
+              cx + staffSpace * 4,
             );
+            // After a bend the wave continues from the arrow's height, to
+            // the right of it; otherwise it sits on the row above the staff.
+            final bent = t.bend != null;
+            final y0 = bent
+                ? bendTipY
+                : (mark == null ? rowY : rowY - staffSpace * 1.1);
+            final x0 = bent
+                ? cx + hw + staffSpace * (t.bend!.preBend ? 0.6 : 1.9)
+                : cx - staffSpace * 0.3;
+            _vibrato(canvas, x0, math.max(endX, x0 + staffSpace * 1.2), y0);
             rowUsed = true;
           }
         }
@@ -1031,20 +1093,23 @@ class TabStaffRenderer {
       spanY,
       labelSize,
     );
+    final palmMuted = [
+      for (final e in ordered)
+        if (e.notes.any((n) => n.tabTechniques?.palmMute ?? false)) e.centerX,
+    ];
     _drawSpans(
       canvas,
       ordered,
       (n) => n.tabTechniques?.letRing ?? false,
       'let ring',
-      spanY - (_anySpan(ordered, (n) => n.tabTechniques?.palmMute ?? false)
-          ? staffSpace * 1.2
-          : 0),
+      (x1, x2) =>
+          spanY(x1, x2) -
+          (palmMuted.any((x) => x >= x1 - 1 && x <= x2 + 1)
+              ? staffSpace * 1.2
+              : 0),
       labelSize,
     );
   }
-
-  bool _anySpan(List<TabEvent> evs, bool Function(Note) flag) =>
-      evs.any((e) => e.notes.any(flag));
 
   /// Runs of consecutive events whose notes carry [flag], drawn as [label]
   /// followed by a dashed line and an end tick.
@@ -1053,7 +1118,7 @@ class TabStaffRenderer {
     List<TabEvent> ordered,
     bool Function(Note) flag,
     String label,
-    double y,
+    double Function(double x1, double x2) yFor,
     double size,
   ) {
     final paint = Paint()
@@ -1074,6 +1139,7 @@ class TabStaffRenderer {
         j++;
       }
       final tp = _text(label, size, color: theme.textColor ?? _ink);
+      final y = yFor(notes[i].centerX, notes[j].centerX);
       final startX = notes[i].centerX - tp.width / 2;
       _paintCentered(canvas, tp, notes[i].centerX, y);
       final lineStart = startX + tp.width + staffSpace * 0.3;

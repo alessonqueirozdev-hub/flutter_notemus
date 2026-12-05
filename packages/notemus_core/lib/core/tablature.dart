@@ -4,6 +4,11 @@ import 'musical_element.dart';
 import 'duration.dart';
 import 'note.dart';
 import 'pitch.dart';
+import 'clef.dart';
+import 'key_signature.dart';
+import 'measure.dart';
+import 'staff.dart';
+import 'voice.dart';
 
 /// Representa a afinação de a corda in notação de tablatura.
 ///
@@ -403,8 +408,11 @@ class TabBend {
   /// `<pre-bend/>`.
   final bool preBend;
 
-  const TabBend({this.semitones = 2, this.release = false, this.preBend = false})
-    : assert(semitones > 0, 'A bend must raise the pitch');
+  const TabBend({
+    this.semitones = 2,
+    this.release = false,
+    this.preBend = false,
+  }) : assert(semitones > 0, 'A bend must raise the pitch');
 
   /// The printed amount: `¼`, `½`, `full`, `1½`, `2`...
   String get label {
@@ -648,5 +656,69 @@ class TabFretting {
       if (p != null) occupied.add(p.string);
     }
     return result;
+  }
+}
+
+/// Builds the tablature staff that goes under a notation staff.
+extension StaffTablature on Staff {
+  /// A tablature staff playing the same notes as this one, for the common
+  /// guitar layout of notation above a linked tab staff:
+  ///
+  /// ```dart
+  /// final notation = Staff(measures: [...]);
+  /// GrandStaff(group: StaffGroup(staves: [notation, notation.toTablature()]));
+  /// ```
+  ///
+  /// The bars are new [Measure]s holding the SAME note, rest and chord
+  /// objects, so a tap on a fret reports the very note of the notation staff
+  /// and both staves share one onset grid. Clefs become the tablature clef
+  /// and key signatures are dropped (tab has none). Notes without
+  /// [Note.tabString]/[Note.tabFret] are placed by [TabFretting] when drawn.
+  Staff toTablature({
+    TabTuning tuning = TabTuning.guitarStandard,
+    String? name,
+    int capo = 0,
+  }) {
+    final clefType = tuning.stringCount <= 4 ? ClefType.tab4 : ClefType.tab6;
+    List<MusicalElement> convert(Iterable<MusicalElement> elements) => [
+      for (final e in elements)
+        if (e is Clef) Clef(clefType: clefType) else if (e is! KeySignature) e,
+    ];
+    final out = Staff(
+      lineCount: tuning.stringCount,
+      name: name,
+      tabTuning: tuning,
+      capo: capo,
+    );
+    for (final m in measures) {
+      if (m is MultiVoiceMeasure) {
+        final copy = MultiVoiceMeasure()
+          ..autoBeaming = m.autoBeaming
+          ..beamingMode = m.beamingMode
+          ..manualBeamGroups = m.manualBeamGroups
+          ..inheritedTimeSignature = m.inheritedTimeSignature
+          ..number = m.number
+          ..isImplicit = m.isImplicit
+          ..isIrregular = m.isIrregular;
+        copy.elements.addAll(convert(m.elements));
+        for (final v in m.sortedVoices) {
+          copy.addVoice(Voice(number: v.number, elements: convert(v.elements)));
+        }
+        out.add(copy);
+      } else {
+        final copy = Measure(
+          autoBeaming: m.autoBeaming,
+          beamingMode: m.beamingMode,
+          manualBeamGroups: m.manualBeamGroups,
+          inheritedTimeSignature: m.inheritedTimeSignature,
+          number: m.number,
+          isImplicit: m.isImplicit,
+          isIrregular: m.isIrregular,
+        );
+        copy.elements.addAll(convert(m.elements));
+        out.add(copy);
+      }
+    }
+    return out;
   }
 }
