@@ -9,7 +9,9 @@ name: Engraving bench
 # corpus unless `mode: fast` is chosen.
 on:
   push:
-    branches: [master]
+    # The same default-branch names ci.yml runs on (the repository's default
+    # is `master`; `main` is listed there too, so it is here).
+    branches: [main, master]
   schedule:
     - cron: '23 5 * * 1' # Mondays 05:23 UTC
   workflow_dispatch:
