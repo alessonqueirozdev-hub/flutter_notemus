@@ -188,6 +188,32 @@ void main() {
     });
   });
 
+  group('export', () {
+    test('PNG and image export draw a tab staff as tablature', () async {
+      final staff = riffStaff();
+      final pages = await ScoreRasterizer.renderStaffPages(
+        staff: staff,
+        metadata: metadata,
+        width: 900,
+      );
+      expect(pages, hasLength(1));
+      // The tablature band is taller than a five-line staff's would be.
+      final group = ScoreRasterizer.layoutGroup(
+        group: StaffGroup(staves: [staff]),
+        metadata: metadata,
+        width: 900,
+      );
+      expect(pages.single.logicalHeight, closeTo(group.painter.totalHeight, 1));
+      final image = await ScoreRasterizer.renderStaffToImage(
+        staff: staff,
+        metadata: metadata,
+        width: 900,
+      );
+      expect(image.width, greaterThan(0));
+      image.dispose();
+    });
+  });
+
   group('LilyPond 71e-TabStaves.xml', () {
     late Score score;
     setUpAll(() {
