@@ -6,3 +6,4 @@ export 'editor_overlay_painter.dart'
     show EditorOverlayStyle, ScoreEditorOverlayPainter;
 export 'score_editor_controller.dart'
     show ScoreEditorController, GhostNote, PitchDragPreview, ScoreBand;
+export 'editor_shortcuts.dart' show ScoreEditorShortcuts;

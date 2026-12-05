@@ -194,6 +194,38 @@ extension MarkCommands on EditSession {
     });
   }
 
+  /// Writes a breath mark ([type], a comma by default) after each selected
+  /// note, chord or rest (key `B`).
+  void addBreathMark({BreathType type = BreathType.comma}) {
+    final anchors = _anchors();
+    if (anchors.isEmpty) return;
+    _transact('Breath mark', (ctx) {
+      for (final a in anchors) {
+        final cur = ctx.lookup(a);
+        if (cur == null) continue;
+        final end = a.offset + cur.length;
+        _replaceUntimedAt(
+          ctx,
+          ElementRef(
+            staff: a.staff,
+            measure: a.measure,
+            voice: a.voice,
+            offset: end,
+            element: a.element,
+          ),
+          (e) => e is Breath,
+        );
+        ctx.addUntimed(
+          a.staff,
+          a.measure,
+          end,
+          Breath(type: type),
+          voice: a.voice,
+        );
+      }
+    });
+  }
+
   /// Removes the untimed [element] (a dynamic, hairpin, text, clef change, …)
   /// from [measure] of [staff].
   bool removeMark(int staff, int measure, MusicalElement element) =>

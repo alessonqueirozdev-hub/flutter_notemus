@@ -37,6 +37,10 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - `ScoreTime` (exact fractions of a whole note, tuplets included),
   `DurationMath` and `PitchMath`.
 
+### Added — breath marks in the editor
+
+- `addBreathMark` writes a breath mark after each selected note.
+
 ### Added — re-barring (#46)
 
 - **`rebar(Staff)`**: a pure function returning a new `Staff` in which no bar

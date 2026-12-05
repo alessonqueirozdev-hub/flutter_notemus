@@ -6,6 +6,26 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — editor input: keyboard, drag, marquee, demo (#17)
+
+- **`ScoreEditorShortcuts`**: the keyboard of a notation editor on desktop
+  and web, handled by a focused `EditableScore`. `N` enters insertion mode
+  and `Esc` leaves it; in insertion mode `A`–`G` write pitches (Shift adds to
+  the chord, Ctrl+Shift inserts and re-bars), in selection mode the same
+  letters are commands (`F` fermata, `G` grace note, `B` breath mark). `1`–`8`
+  set the duration (`7` = whole), `.` a dot, `0` a rest, `T` tie, `S` slur,
+  `J` respell, `Q` triplet, Alt+digit an interval, ↑/↓ semitone, Ctrl+↑/↓
+  octave, Alt+Shift+↑/↓ diatonic step, Alt+↑/↓ chord tones, ←/→ navigation
+  (Shift extends, Ctrl jumps bars), Delete, `+`/`-`, Ctrl+Z/Y/C/X/V/A,
+  Ctrl+Alt+`1`–`4` voices.
+- **Drag a note** up or down to another line or space, with a preview while
+  dragging; **drag on empty space** to draw a marquee that selects the range
+  it covers.
+- **Example app**: a "Score Editor" page with a palette (modes, durations,
+  dot, rest, accidentals, tie, triplet, articulations, dynamics, slur,
+  voices, bars, meter, undo/redo, colour) and export to MusicXML.
+- `notemus_core`: `addBreathMark`.
+
 ### Added — the editable score widget (#17, #23)
 
 - **`ScoreEditorController`** (a `ChangeNotifier` over an `EditSession`) and

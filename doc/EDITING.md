@@ -220,3 +220,32 @@ insertion mode a tap writes the ghost note. `EditorLayout`
 `bandsFor(start, end)`. It is built from the layout's `PositionedElement`s,
 which carry the model element each glyph belongs to, and from
 `ScoreHitTester`.
+
+### Keyboard, drag and marquee
+
+A focused `EditableScore` handles the editor's keys through
+`ScoreEditorShortcuts` (use it directly to drive another widget). In
+insertion mode a letter is always a pitch; in selection mode the same letter
+is a command.
+
+| Key | Selection mode | Insertion mode |
+|---|---|---|
+| `N` / `Esc` | enter insertion / clear | — / leave insertion |
+| `A`–`G` | `F` fermata, `G` grace note, `B` breath | write the pitch |
+| Shift+`A`–`G` | — | add the pitch to the chord |
+| Ctrl+Shift+`A`–`G` | — | insert the pitch, pushing the music on |
+| `1`–`8` | duration of the selection | duration of the next note |
+| `.` / `0` | dot / — | dot / rest |
+| `T`, `S`, `J`, `Q` | tie, slur, respell, triplet | tie, —, respell, triplet |
+| Alt+`1`–`9` (Shift: below) | interval above | interval above |
+| ↑/↓, Ctrl+↑/↓, Alt+Shift+↑/↓ | semitone, octave, diatonic step | same, on the last note |
+| Alt+↑/↓ | chord tones | — |
+| ←/→ (Shift, Ctrl) | elements (extend a range, bars) | cursor (bars) |
+| Delete, `+`, `-` | delete, sharpen, flatten | —, sharpen, flatten |
+| Ctrl+Z/Y, Ctrl+C/X/V, Ctrl+A | undo/redo, clipboard, select all | undo/redo |
+| Ctrl+Alt+`1`–`4` | voice | voice |
+
+Dragging a note up or down moves it to another line or space (the key's
+alteration applies), with a preview while the pointer moves; the change is
+one undo step. Dragging from empty space draws a marquee and selects the range
+from the first element it touches to the end of the last.
