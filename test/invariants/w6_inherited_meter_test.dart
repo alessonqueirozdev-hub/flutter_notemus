@@ -315,23 +315,6 @@ void main() {
       return StaffGroup(staves: [voice('C', 5), voice('E', 4)]);
     }
 
-    /// X of the single [Rest] on [system], plus the X of the barline that
-    /// closes its bar, for the top staff.
-    (double rest, double barline)? restAndBarline(
-      GrandStaffPainter painter,
-      int system,
-    ) {
-      final top = painter.alignedSystem(system).first;
-      double? rest;
-      for (final pe in top) {
-        if (pe.element is Rest) rest = pe.position.dx;
-        if (rest != null && pe.element is Barline) {
-          return (rest, pe.position.dx);
-        }
-      }
-      return null;
-    }
-
     test(
       'the half rest in a wrapped system is still centred in its 2/4 bar',
       () {
