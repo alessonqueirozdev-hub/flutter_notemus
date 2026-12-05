@@ -129,6 +129,21 @@ class EditContext {
   /// rests.
   void appendMeasure() => insertMeasures(measureCount, 1);
 
+  /// Adds one measure at the end of every staff for music carried into it on
+  /// [staff]: that staff's new bar is left empty for the carry to fill.
+  void _appendForCarry(int staff) {
+    for (var s = 0; s < staves.length; s++) {
+      final sv = _voices(s);
+      final at = sv.measureCount;
+      sv.insertMeasure(at, _emptyMeasure());
+      if (s != staff) {
+        final cap = sv.capacityOf(at);
+        if (cap != null) padVoice(sv.voice(at, 1), cap);
+      }
+      _markBoundary(s, at);
+    }
+  }
+
   /// Inserts [count] empty measures (voice 1 filled with rests) before
   /// [index] on every staff. Inserting before the first measure moves its
   /// clef, key and meter to the new first measure.
@@ -182,12 +197,7 @@ class EditContext {
     for (var s = 0; s < staves.length; s++) {
       final sv = _voices(s);
       if (n > 0) {
-        if (start == 0) {
-          _moveOpening(s, from: 0, to: n);
-        } else {
-          // Keep the meter in force after the cut the same as before it.
-          _keepMeterAfterCut(s, start, n);
-        }
+        _keepStateAfterCut(s, start, n);
         sv.removeMeasures(start, n);
         _markBoundary(s, start);
       }
@@ -210,31 +220,80 @@ class EditContext {
     }
   }
 
-  /// When measures [start, start + n) are removed and the measure after them
-  /// has no meter of its own, it takes the meter in force at its old
-  /// position, so the music after the cut keeps its bars.
-  void _keepMeterAfterCut(int staff, int start, int n) {
+  /// When measures [start, start + n) are removed, the music after them
+  /// must keep the clef, key and meter it was written under: any of them in
+  /// force at the end of the cut that differs from what is in force before it
+  /// is written at the start of the measure after the cut (unless that
+  /// measure has its own).
+  void _keepStateAfterCut(int staff, int start, int n) {
     final s = staves[staff];
     final after = start + n;
     if (after >= s.measures.length) return;
-    if (s.measures[after].timeSignature != null) return;
-    final before = start > 0 ? meterInForce(s, start - 1) : null;
-    final current = meterInForce(s, after);
-    if (current == null) return;
-    if (before != null &&
-        before.numerator == current.numerator &&
-        before.denominator == current.denominator) {
-      return;
+    final before = _stateBefore(staff, start);
+    final atEnd = _stateBefore(staff, after);
+    final target = _voices(staff).base(after);
+    bool has(Type t) =>
+        target.others.any((o) => o.anchor.isZero && o.element.runtimeType == t);
+    final clef = atEnd.clef;
+    if (clef != null &&
+        !has(Clef) &&
+        clef.actualClefType != before.clef?.actualClefType) {
+      target.addOther(
+        Clef(clefType: clef.actualClefType),
+        ScoreTime.zero,
+        rank: 0,
+      );
     }
-    final base = _voices(staff).base(after);
-    base.addOther(
-      TimeSignature(
-        numerator: current.numerator,
-        denominator: current.denominator,
-      ),
-      ScoreTime.zero,
-      rank: 2,
-    );
+    final key = atEnd.key;
+    if (key != null &&
+        !has(KeySignature) &&
+        key.count != (before.key?.count ?? 0)) {
+      target.addOther(
+        KeySignature(
+          key.count,
+          previousCount: before.key?.count,
+          mode: key.mode,
+        ),
+        ScoreTime.zero,
+        rank: 1,
+      );
+    }
+    final meter = atEnd.meter;
+    if (meter != null &&
+        !has(TimeSignature) &&
+        (before.meter == null ||
+            before.meter!.numerator != meter.numerator ||
+            before.meter!.denominator != meter.denominator)) {
+      target.addOther(
+        TimeSignature(
+          numerator: meter.numerator,
+          denominator: meter.denominator,
+        ),
+        ScoreTime.zero,
+        rank: 2,
+      );
+    }
+  }
+
+  /// The clef, key and meter in force at the start of measure [index] (what
+  /// the measures before it set).
+  ({Clef? clef, KeySignature? key, TimeSignature? meter}) _stateBefore(
+    int staff,
+    int index,
+  ) {
+    Clef? clef;
+    KeySignature? key;
+    TimeSignature? meter;
+    final sv = _voices(staff);
+    for (var m = 0; m < index && m < sv.measureCount; m++) {
+      for (final o in sv.base(m).others) {
+        final e = o.element;
+        if (e is Clef) clef = e;
+        if (e is KeySignature) key = e;
+        if (e is TimeSignature) meter = e;
+      }
+    }
+    return (clef: clef, key: key, meter: meter);
   }
 
   /// Moves the opening clef, key and meter of measure [from] to [to], unless
@@ -486,6 +545,81 @@ class EditContext {
     }
     final last = pieces.last;
     return normalize(s, last.measure, last.offset + DurationMath.of(last.d));
+  }
+
+  /// Inserts [proto] lasting [length] at [at] in [voice], moving the rest of
+  /// the voice later, and returns where it ends.
+  ///
+  /// This is insert mode (#46): an element the cursor falls inside is cut
+  /// there (without a tie: something else now sounds between the halves);
+  /// the bar then holds more than its meter, and the overflow is carried into
+  /// the next bar, and so on, tied across each barline where a note is cut,
+  /// until a bar absorbs it or the score ends (measures are added). Only this
+  /// voice moves: the other voices keep their barlines.
+  ///
+  /// A cursor strictly inside a tuplet cannot insert: a tuplet's length is
+  /// fixed. That throws [EditException].
+  ScorePoint insert(
+    ScorePoint at,
+    int voice,
+    MusicalElement proto,
+    ScoreTime length,
+  ) {
+    final s = at.staff;
+    final m = at.measure;
+    final off = at.offset;
+    while (m >= staves[s].measures.length) {
+      appendMeasure();
+    }
+    final mv = voiceForWrite(s, m, voice);
+    final covering = mv.itemAt(off);
+    if (covering is VoiceTupletGroup && covering.onset != off) {
+      throw const EditException('cannot insert inside a tuplet');
+    }
+    if (!off.isDyadic || !length.isDyadic) {
+      throw EditException('cannot insert at $off for $length');
+    }
+    final tail = splitItemsAt(mv.items, off, tie: false).tail;
+    final sounding = proto is Note || proto is Chord;
+    final pieces = DurationMath.decompose(
+      length,
+      onset: off,
+      allowDots: sounding,
+    );
+    final chain = chainOf(proto, off, pieces);
+    for (final item in tail) {
+      item.onset += off + length;
+    }
+    for (final o in mv.others) {
+      final opening = o.anchor.isZero && MeasureVoice.rankOf(o.element) <= 2;
+      if (o.anchor >= off && !opening && o.element is! Barline) {
+        o.anchor += length;
+      }
+    }
+    mv.items
+      ..addAll(chain)
+      ..addAll(tail);
+    mv.dirty = true;
+    final stats = CarryStats();
+    carryOverflow(
+      _voices(s),
+      from: m,
+      appendMeasure: () => _appendForCarry(s),
+      stats: stats,
+      onlyVoice: voice,
+      fillAppended: true,
+      settle: true,
+    );
+    for (final t in stats.touched) {
+      _mark(s, voice, t);
+      final cap = capacity(s, t);
+      if (cap != null && voiceForRead(s, t, voice).contentLength > cap) {
+        throw const EditException(
+          'the music cannot be pushed on: a tuplet would not fit its bar',
+        );
+      }
+    }
+    return normalize(s, m, off + length);
   }
 
   ScorePoint _writeInTuplet(

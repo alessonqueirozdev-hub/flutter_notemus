@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — re-barring (#46)
+
+- `rebar(staff)` (from `notemus_core`, re-exported) re-bars a staff so no bar
+  holds more than its meter, tying notes across the barline; the editor gains
+  insert mode and meter changes that re-bar the music. See `doc/EDITING.md`.
+
 ### Added — score editing (#17)
 
 - `notemus_core` has an editing layer, re-exported here: `EditSession` (the

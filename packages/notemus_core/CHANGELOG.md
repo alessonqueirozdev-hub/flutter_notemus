@@ -121,6 +121,26 @@ now finds none.
 - Fuzzing in `test/fuzz/` (fixed seeds on every PR) and `tool/fuzz.dart`
   (open-ended, optional coverage guidance).
 
+### Added — re-barring (#46)
+
+- **`rebar(Staff)`**: a pure function returning a new `Staff` in which no bar
+  holds more than its meter. Each voice carries its overflow into the next
+  bar; a note straddling the barline is split and tied (it still sounds as one
+  note), pickups and unmetered bars are left alone, and an over-full voice 2
+  does not move voice 1's barlines. `RebarResult` reports what moved. Opt-in:
+  no importer calls it.
+- **Insert mode** in the editor: `enterNote(..., shift: true)` pushes the
+  rest of the voice later and re-bars it, tying across each barline where a
+  note is cut.
+- **`EditSession.setTimeSignature`** changes the meter mid-score and re-bars
+  every staff up to the next meter change; `rebarOverfullMeasures` re-bars an
+  imported score as one undoable step.
+
+### Fixed — editing
+
+- Deleting bars keeps the clef, key and meter in force for the music after
+  them.
+
 ## [3.0.0] - Unreleased
 
 First release as a package of its own. The code is the Flutter-free part of

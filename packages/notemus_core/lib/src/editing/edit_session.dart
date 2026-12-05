@@ -26,6 +26,7 @@ import 'element_copy.dart';
 import 'measure_tools.dart';
 import 'note_input.dart';
 import 'pitch_math.dart';
+import 'rebar.dart';
 import 'score_time.dart';
 import 'selection.dart';
 import 'staff_voices.dart';
@@ -35,6 +36,7 @@ part 'edit_context.dart';
 part 'commands_entry.dart';
 part 'commands_marks.dart';
 part 'commands_structure.dart';
+part 'commands_meter.dart';
 part 'clipboard.dart';
 
 /// What kind of event a [ScoreChange] reports.
