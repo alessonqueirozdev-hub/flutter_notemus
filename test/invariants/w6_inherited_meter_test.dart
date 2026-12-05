@@ -437,6 +437,15 @@ void main() {
     // public INPUT, exactly like `Note.beam`.
     const allowed = <(String, String, int, String)>[
       (
+        'packages/notemus_core/lib/src/editing/measure_tools.dart',
+        '..inheritedTimeSignature = from.inheritedTimeSignature',
+        1,
+        'copySettings gives a measure the editor builds to REPLACE the '
+            "caller's own (a copy for rebar, a measure with a voice of its own) "
+            "the caller's value unchanged, so Measure.add behaves as before; "
+            "the engine's inferred meter is never written",
+      ),
+      (
         'lib/src/rendering/grand_staff_painter.dart',
         'orig.inheritedTimeSignature ?? inheritedMeter',
         2,
