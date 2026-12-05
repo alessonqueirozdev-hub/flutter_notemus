@@ -6,6 +6,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — line breaking
+
+- `SystemBreaker`, `MeasureSpan`, `SystemBreakerOptions` and `SystemLine`: an
+  optimal-fit (Knuth–Plass style) system breaker over measure widths, with
+  forced breaks, a ragged last system and a greedy fallback for very long
+  scores.
+- `LayoutEngine.spacingScale`: lays a staff out tighter or looser than
+  natural spacing (1.0, the default, leaves the layout unchanged).
+  `LayoutCursor.trailingSpaceScale` scales the space after a barline.
+
 ### Added — MEI export (#31)
 
 - **`MeiExporter.scoreToMei` / `staffToMei`** (also `MEIParser.scoreToMei` /

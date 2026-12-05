@@ -926,9 +926,11 @@ class GrandStaffPainter extends CustomPainter {
   ///
   /// The ideal scale is below 1 because the engine's natural spacing is
   /// generous: a quaver takes 3.6 staff spaces, where Verovio gives it about
-  /// 2.2. Packing systems at natural spacing needed 1.47 times Verovio's
-  /// systems on the benchmark's fast subset; at an ideal of 0.6 it is about
-  /// 1.13. A score that fits on one system keeps its natural spacing.
+  /// 2.2. On the engraving benchmark's 570 scores, systems broken at natural
+  /// spacing needed 6,879 systems against Verovio's 4,460; at an ideal of
+  /// 0.85 they need 6,269, for 1% more collisions in all. Tighter ideals cut
+  /// more systems (0.6: about 5,340) at the price of more collisions and less
+  /// even spacing. A score that fits on one system keeps its natural spacing.
   static const SystemBreakerOptions _breakerOptions = SystemBreakerOptions(
     idealScale: 0.85,
     minimumScale: 0.6,

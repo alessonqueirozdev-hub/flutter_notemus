@@ -1,0 +1,2 @@
+dependency_overrides:
+  image: 4.9.2

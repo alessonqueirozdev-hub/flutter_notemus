@@ -1001,8 +1001,7 @@ class LayoutEngine {
   /// the line. Below 1 the whole distance from one event to the next is
   /// scaled, the previous event's own width included, so equal durations
   /// keep equal distances; two noteheads never come closer than the
-  /// engine's minimum gap (0.9 of a head of air, down to 0.54 of a head at a
-  /// scale of 0.6 or less), two syllables never closer than 0.15 of a space,
+  /// engine's minimum gap, two syllables never closer than 0.15 of a space,
   /// and the space before and after each barline shrinks with the scale
   /// down to three quarters of its natural size. Above 1 the gaps between
   /// events grow.
@@ -3394,13 +3393,7 @@ class LayoutEngine {
     // when this gap is applied, so the floor only has to cover what the CURRENT
     // element hangs to its left, plus air. Adding the previous extent here
     // would double-count it.
-    // A system the line breaker squeezes ([spacingScale] below 1) may bring
-    // the heads closer, down to 0.54 of a head of air at a scale of 0.6 or
-    // less; at natural spacing the floor is unchanged.
-    final air = spacingScale >= 1.0
-        ? 0.9
-        : 0.9 * (spacingScale < 0.6 ? 0.6 : spacingScale);
-    return _leftExtent(currentElement) + head * air;
+    return _leftExtent(currentElement) + head * 0.9;
   }
 
   /// Meter assumed for a bar under no meter at all — one that comes before any
