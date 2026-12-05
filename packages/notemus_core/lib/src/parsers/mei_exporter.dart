@@ -896,13 +896,18 @@ class _MeiWriter {
                         staff: i,
                       ),
             ];
-        // Stable sort by onset keeps voice order for simultaneous events.
-        final indexed = ordered.asMap().entries.toList()
+        // Every slur boundary of the bar, in time order (document order at
+        // one onset, so a grace note's slur opens before the note it lands
+        // on closes it). On one note, ends come first: a note that closes a
+        // slur and opens the next must not close the slur it opens.
+        final boundaries =
+            <({double onset, Object carrier, SlurEvent slur, int staff})>[];
+        final timed = ordered.asMap().entries.toList()
           ..sort((a, b) {
             final c = a.value.onset.compareTo(b.value.onset);
             return c != 0 ? c : a.key.compareTo(b.key);
           });
-        for (final entry in indexed) {
+        for (final entry in timed) {
           final ev = entry.value;
           final carriers = <Object>[
             if (ev.event is Chord) ...(ev.event as Chord).notes,
@@ -910,8 +915,6 @@ class _MeiWriter {
             if (ev.event is Note) ev.event,
           ];
           for (final carrier in carriers) {
-            // Ends first: a note that closes one slur and opens the next
-            // must not close the slur it opens.
             final events = _slurEvents(carrier, ev.event).toList()
               ..sort(
                 (a, b) => (a.type == SlurType.end ? 0 : 1).compareTo(
@@ -919,37 +922,50 @@ class _MeiWriter {
                 ),
               );
             for (final slur in events) {
-              final stack = open.putIfAbsent(slur.number, () => []);
-              final id = _id(carrier);
-              if (slur.type == SlurType.start) {
-                stack.add((
-                  id: id,
-                  measure: m,
-                  staff: ev.staff,
-                  numbered: carrier is Note && carrier.slurs.isNotEmpty,
-                ));
-              } else if (slur.type == SlurType.end) {
-                if (stack.isEmpty) {
-                  _warn(
-                    'Staff ${ev.staff + 1}, measure ${m + 1}: a slur end has'
-                    ' no start; it was not written.',
-                  );
-                  continue;
-                }
-                final start = stack.removeLast();
-                (result[start.measure] ??= []).add(
-                  _el('slur', {
-                    'staff': start.staff == ev.staff
-                        ? '${start.staff + 1}'
-                        : '${start.staff + 1} ${ev.staff + 1}',
-                    // Numbered only when the model numbered it (Note.slurs).
-                    'n': start.numbered ? '${slur.number}' : null,
-                    'startid': '#${start.id}',
-                    'endid': '#$id',
-                  }),
-                );
-              }
+              boundaries.add((
+                onset: ev.onset,
+                carrier: carrier,
+                slur: slur,
+                staff: ev.staff,
+              ));
             }
+          }
+        }
+        for (final b in boundaries) {
+          final slur = b.slur;
+          final carrier = b.carrier;
+          final stack = open.putIfAbsent(slur.number, () => []);
+          final id = _id(carrier);
+          if (slur.type == SlurType.start) {
+            stack.add((
+              id: id,
+              measure: m,
+              staff: b.staff,
+              numbered: carrier is Note && carrier.slurs.isNotEmpty,
+            ));
+          } else if (slur.type == SlurType.end) {
+            if (stack.isEmpty) {
+              _warn(
+                'Staff ${b.staff + 1}, measure ${m + 1}: a slur end has'
+                ' no start; it was not written.',
+              );
+              continue;
+            }
+            // The latest open slur of this staff, else the latest of all
+            // (a slur from one hand to the other).
+            final own = stack.lastIndexWhere((o) => o.staff == b.staff);
+            final start = stack.removeAt(own >= 0 ? own : stack.length - 1);
+            (result[start.measure] ??= []).add(
+              _el('slur', {
+                'staff': start.staff == b.staff
+                    ? '${start.staff + 1}'
+                    : '${start.staff + 1} ${b.staff + 1}',
+                // Numbered only when the model numbered it (Note.slurs).
+                'n': start.numbered ? '${slur.number}' : null,
+                'startid': '#${start.id}',
+                'endid': '#$id',
+              }),
+            );
           }
         }
       }
@@ -1472,12 +1488,21 @@ class _MeasureWriter {
 
   /// `@endid` of [end], or a `@tstamp2` at the end of the bar (of its
   /// longest voice, so a line in a voice with no notes still has a length).
-  Map<String, String?> _end(MusicalElement? end, _VoiceLine line) {
+  /// A line that starts at the very end of the bar runs into the next one.
+  Map<String, String?> _end(
+    MusicalElement? end,
+    _VoiceLine line, [
+    MusicalElement? start,
+  ]) {
     if (end != null) return {'endid': '#${w._id(end)}'};
     final bar = lines.fold<double>(
       line.length,
       (m, l) => l.length > m ? l.length : m,
     );
+    final startsAtEnd =
+        start != null && (_onsets[start] ?? line.length) >= bar - 1e-9;
+    final hasNext = measureIndex + 1 < w._staves[staffN - 1].measures.length;
+    if (startsAtEnd && hasNext) return {'tstamp2': '1m+1'};
     return {'tstamp2': '0m+${_fmt(1 + bar * _unit)}'};
   }
 
@@ -1497,7 +1522,7 @@ class _MeasureWriter {
                     'tstamp2':
                         '0m+${_fmt(1 + ((_onsets[end] ?? 0) + _length(end, _scaleOf(end))) * _unit)}',
                   }
-                : _end(end, line)),
+                : _end(end, line, e)),
           }),
         );
         return;
