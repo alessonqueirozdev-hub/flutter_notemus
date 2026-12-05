@@ -4973,8 +4973,6 @@ Note? _meiNote(
   XmlElement noteElement, {
   required int voiceNumber,
   BeamType? beamOverride,
-  SlurType? slurOverride,
-  TieType? tieOverride,
   List<String>? warnings,
 }) {
   final rawStep = noteElement.getAttribute('pname');
@@ -5032,8 +5030,8 @@ Note? _meiNote(
     articulations: _parseArticulationList(
       noteElement.getAttribute('artic')?.split(RegExp(r'\s+')),
     ),
-    tie: tieOverride ?? _parseTieType(noteElement.getAttribute('tie')),
-    slur: slurOverride ?? _parseSlurType(noteElement.getAttribute('slur')),
+    tie: _parseTieType(noteElement.getAttribute('tie')),
+    slur: _parseSlurType(noteElement.getAttribute('slur')),
     ornaments: _parseOrnamentList(noteElement.getAttribute('ornam')),
     voice: voiceNumber,
     isGraceNote: noteElement.getAttribute('grace') != null,

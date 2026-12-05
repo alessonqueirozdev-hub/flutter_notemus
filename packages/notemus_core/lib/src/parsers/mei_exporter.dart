@@ -49,6 +49,10 @@ class MeiExporter {
     'Note.dynamicElement and Chord.dynamic: written as <dynam>, read back as '
         'a Dynamic element before the note',
     'Note.techniques: written as <dir> text, read back as MusicText',
+    'MetronomeMark: written as <tempo>, read back as TempoMark (without '
+        'secondBeatUnit)',
+    'MusicText font family, size and bold/italic flags on rehearsal marks '
+        'and chord symbols',
     'ArticulationType.legato, thumb and halfStopped: written as <artic @type>, '
         'which other MEI tools ignore',
     'ArticulationType.marcato: written as "marc", read back as strongAccent',
