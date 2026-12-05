@@ -2,6 +2,8 @@
 
 import 'musical_element.dart';
 import 'duration.dart';
+import 'note.dart';
+import 'pitch.dart';
 
 /// Representa a afinação de a corda in notação de tablatura.
 ///
@@ -16,11 +18,42 @@ class TabString {
   /// Oitava of the corda solta.
   final int octave;
 
+  /// Chromatic alteration of the open string in semitones (-1 = flat,
+  /// +1 = sharp), for tunings such as E-flat standard. MusicXML
+  /// `<tuning-alter>`, MEI `<course @accid>`.
+  final int alter;
+
   const TabString({
     required this.number,
     required this.pitchName,
     required this.octave,
+    this.alter = 0,
   });
+
+  /// The open string as a [Pitch].
+  Pitch get pitch => Pitch(
+    step: pitchName.trim().isEmpty ? 'C' : pitchName.trim()[0].toUpperCase(),
+    octave: octave,
+    alter: alter.toDouble(),
+  );
+
+  /// MIDI number of the open string (C4 = 60).
+  int get midiNumber => pitch.midiNumber;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TabString &&
+      other.number == number &&
+      other.pitchName == pitchName &&
+      other.octave == octave &&
+      other.alter == alter;
+
+  @override
+  int get hashCode => Object.hash(number, pitchName, octave, alter);
+
+  @override
+  String toString() =>
+      'TabString($number: $pitchName${alter > 0 ? '#' * alter : 'b' * -alter}$octave)';
 }
 
 /// Afinação de instrumento for tablatura.
@@ -34,6 +67,142 @@ class TabTuning {
   final List<TabString> strings;
 
   const TabTuning({required this.name, required this.strings});
+
+  /// A tuning built from open-string pitches listed from the HIGHEST string
+  /// (string 1) to the lowest, e.g. `TabTuning.fromPitches('Open G',
+  /// ['D4', 'B3', 'G3', 'D3', 'G2', 'D2'])`. Each entry is parsed by
+  /// [Pitch.fromString].
+  factory TabTuning.fromPitches(String name, List<String> pitches) {
+    return TabTuning(
+      name: name,
+      strings: [
+        for (var i = 0; i < pitches.length; i++)
+          () {
+            final pitch = Pitch.fromString(pitches[i]);
+            return TabString(
+              number: i + 1,
+              pitchName: pitch.step,
+              octave: pitch.octave,
+              alter: pitch.alter.round(),
+            );
+          }(),
+      ],
+    );
+  }
+
+  /// Number of strings (courses).
+  int get stringCount => strings.length;
+
+  /// The open string numbered [string] (1 = highest), or null when the tuning
+  /// has no such string.
+  TabString? stringNumbered(int string) {
+    for (final s in strings) {
+      if (s.number == string) return s;
+    }
+    return null;
+  }
+
+  /// MIDI number sounded by [fret] on [string], or null when the tuning has no
+  /// such string.
+  int? midiAt({required int string, required int fret}) {
+    final open = stringNumbered(string);
+    return open == null ? null : open.midiNumber + fret;
+  }
+
+  /// The pitch sounded by [fret] on [string], spelled with sharps, or null
+  /// when the tuning has no such string.
+  Pitch? pitchAt({required int string, required int fret}) {
+    final midi = midiAt(string: string, fret: fret);
+    return midi == null ? null : PitchUtils.fromMidiNumber(midi);
+  }
+
+  /// The default tuning for a tablature staff of [stringCount] strings:
+  /// standard guitar for 6, seven-string guitar for 7, bass for 4 and 5, and
+  /// the top [stringCount] strings of the guitar otherwise.
+  static TabTuning defaultFor(int stringCount) {
+    switch (stringCount) {
+      case 6:
+        return guitarStandard;
+      case 7:
+        return guitarSevenString;
+      case 4:
+        return bassStandard;
+      case 5:
+        return bassFiveString;
+    }
+    final n = stringCount.clamp(1, 7);
+    return TabTuning(
+      name: 'Guitar ($n strings)',
+      strings: guitarSevenString.strings.sublist(0, n),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (other is! TabTuning || other.strings.length != strings.length) {
+      return false;
+    }
+    for (var i = 0; i < strings.length; i++) {
+      if (other.strings[i] != strings[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hashAll(strings);
+
+  @override
+  String toString() => 'TabTuning($name, $strings)';
+
+  /// Seven-string guitar (B1-E2-A2-D3-G3-B3-E4).
+  static const TabTuning guitarSevenString = TabTuning(
+    name: 'Seven-string',
+    strings: [
+      TabString(number: 1, pitchName: 'E', octave: 4),
+      TabString(number: 2, pitchName: 'B', octave: 3),
+      TabString(number: 3, pitchName: 'G', octave: 3),
+      TabString(number: 4, pitchName: 'D', octave: 3),
+      TabString(number: 5, pitchName: 'A', octave: 2),
+      TabString(number: 6, pitchName: 'E', octave: 2),
+      TabString(number: 7, pitchName: 'B', octave: 1),
+    ],
+  );
+
+  /// Five-string bass (B0-E1-A1-D2-G2).
+  static const TabTuning bassFiveString = TabTuning(
+    name: 'Bass (5 strings)',
+    strings: [
+      TabString(number: 1, pitchName: 'G', octave: 2),
+      TabString(number: 2, pitchName: 'D', octave: 2),
+      TabString(number: 3, pitchName: 'A', octave: 1),
+      TabString(number: 4, pitchName: 'E', octave: 1),
+      TabString(number: 5, pitchName: 'B', octave: 0),
+    ],
+  );
+
+  /// Ukulele, re-entrant (G4-C4-E4-A4).
+  static const TabTuning ukulele = TabTuning(
+    name: 'Ukulele',
+    strings: [
+      TabString(number: 1, pitchName: 'A', octave: 4),
+      TabString(number: 2, pitchName: 'E', octave: 4),
+      TabString(number: 3, pitchName: 'C', octave: 4),
+      TabString(number: 4, pitchName: 'G', octave: 4),
+    ],
+  );
+
+  /// Guitar in E-flat (every string a semitone down).
+  static const TabTuning guitarEFlat = TabTuning(
+    name: 'E-flat',
+    strings: [
+      TabString(number: 1, pitchName: 'E', octave: 4, alter: -1),
+      TabString(number: 2, pitchName: 'B', octave: 3, alter: -1),
+      TabString(number: 3, pitchName: 'G', octave: 3, alter: -1),
+      TabString(number: 4, pitchName: 'D', octave: 3, alter: -1),
+      TabString(number: 5, pitchName: 'A', octave: 2, alter: -1),
+      TabString(number: 6, pitchName: 'E', octave: 2, alter: -1),
+    ],
+  );
 
   /// Afinação default de violão (E2-A2-D3-G3-B3-E4).
   static const TabTuning guitarStandard = TabTuning(
@@ -157,4 +326,327 @@ class TabGrp extends MusicalElement {
   final Duration duration;
 
   TabGrp({required this.notes, required this.duration});
+}
+
+// ---------------------------------------------------------------------------
+// Fretted-string techniques, read by the tablature renderer and by the
+// MusicXML importer and exporter.
+// ---------------------------------------------------------------------------
+
+/// A hammer-on or a pull-off STARTING at the note that carries it and ending
+/// at the next note on the same string.
+///
+/// MusicXML `<hammer-on type="start">` / `<pull-off type="start">`. Only the
+/// start is stored: the end is the next note on the string, which is where the
+/// renderer draws the arc to and where the exporter writes `type="stop"`.
+enum TabLegato {
+  /// Hammer-on (H): the next note is higher.
+  hammerOn,
+
+  /// Pull-off (P): the next note is lower.
+  pullOff,
+}
+
+/// A slide on a fretted string.
+enum TabSlide {
+  /// Shift slide to the next note on the string, which is picked again.
+  /// MusicXML `<slide type="start">`.
+  shift,
+
+  /// Legato slide to the next note, which is not picked again (slide plus
+  /// slur). MusicXML `<slide type="start">` together with a slur start.
+  legato,
+
+  /// Slide into the note from below (MusicXML `<scoop/>`).
+  inFromBelow,
+
+  /// Slide into the note from above (MusicXML `<plop/>`).
+  inFromAbove,
+
+  /// Slide out of the note downwards (MusicXML `<falloff/>`).
+  outDownwards,
+
+  /// Slide out of the note upwards (MusicXML `<doit/>`).
+  outUpwards,
+}
+
+/// Whether a slide connects this note to the next one on its string.
+extension TabSlideShape on TabSlide {
+  /// True for [TabSlide.shift] and [TabSlide.legato].
+  bool get connectsToNext => this == TabSlide.shift || this == TabSlide.legato;
+}
+
+/// The kind of harmonic a fretted note is played as.
+enum TabHarmonic {
+  /// Natural harmonic, printed `<12>`. MusicXML `<harmonic><natural/>`.
+  natural,
+
+  /// Artificial harmonic, printed `<5>` with `A.H.`. MusicXML
+  /// `<harmonic><artificial/>`.
+  artificial,
+
+  /// Pinch harmonic, printed with `P.H.`.
+  pinch,
+}
+
+/// A string bend. MusicXML `<bend><bend-alter>`.
+class TabBend {
+  /// How far the string is bent, in semitones: 1 is a half-step bend
+  /// (printed ½), 2 a whole step (printed `full`), 3 is `1½`.
+  final double semitones;
+
+  /// The bend is released back to the fretted pitch (bend and release).
+  /// MusicXML `<release/>`.
+  final bool release;
+
+  /// The string is bent before it is struck (pre-bend). MusicXML
+  /// `<pre-bend/>`.
+  final bool preBend;
+
+  const TabBend({this.semitones = 2, this.release = false, this.preBend = false})
+    : assert(semitones > 0, 'A bend must raise the pitch');
+
+  /// The printed amount: `¼`, `½`, `full`, `1½`, `2`...
+  String get label {
+    final steps = semitones / 2;
+    if (steps == 1) return 'full';
+    final whole = steps.floor();
+    final fraction = steps - whole;
+    String part;
+    if ((fraction - 0.25).abs() < 0.01) {
+      part = '¼';
+    } else if ((fraction - 0.5).abs() < 0.01) {
+      part = '½';
+    } else if ((fraction - 0.75).abs() < 0.01) {
+      part = '¾';
+    } else if (fraction.abs() < 0.01) {
+      part = '';
+    } else {
+      return steps.toStringAsFixed(2);
+    }
+    if (whole == 0) return part;
+    return '$whole$part';
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is TabBend &&
+      other.semitones == semitones &&
+      other.release == release &&
+      other.preBend == preBend;
+
+  @override
+  int get hashCode => Object.hash(semitones, release, preBend);
+
+  @override
+  String toString() =>
+      'TabBend($semitones${release ? ', release' : ''}${preBend ? ', pre-bend' : ''})';
+}
+
+/// The fretted-string techniques of one [Note], drawn on a tablature staff.
+///
+/// Every field is independent; a note may combine several (a palm-muted
+/// hammer-on, a bent note with vibrato). Spans (palm mute, let ring) are
+/// stored per note: a run of consecutive notes carrying the flag is drawn as
+/// one `P.M.` / `let ring` line.
+class TabTechniques {
+  /// Hammer-on or pull-off from this note to the next on the same string.
+  final TabLegato? legato;
+
+  /// Slide from, into or out of this note.
+  final TabSlide? slide;
+
+  /// Bend of this note.
+  final TabBend? bend;
+
+  /// The note is played as a harmonic.
+  final TabHarmonic? harmonic;
+
+  /// Left-hand vibrato (a wavy line above the staff).
+  final bool vibrato;
+
+  /// Palm mute (`P.M.` with a dashed line over the run).
+  final bool palmMute;
+
+  /// Let ring (`let ring` with a dashed line over the run).
+  final bool letRing;
+
+  /// Dead (muted) note, printed `x` instead of the fret.
+  final bool deadNote;
+
+  /// Ghost note, printed with the fret in parentheses: `(5)`.
+  final bool ghostNote;
+
+  /// Right-hand tapping, printed `T` above the staff. MusicXML `<tap/>`.
+  final bool tap;
+
+  const TabTechniques({
+    this.legato,
+    this.slide,
+    this.bend,
+    this.harmonic,
+    this.vibrato = false,
+    this.palmMute = false,
+    this.letRing = false,
+    this.deadNote = false,
+    this.ghostNote = false,
+    this.tap = false,
+  });
+
+  /// True when no technique is set.
+  bool get isEmpty =>
+      legato == null &&
+      slide == null &&
+      bend == null &&
+      harmonic == null &&
+      !vibrato &&
+      !palmMute &&
+      !letRing &&
+      !deadNote &&
+      !ghostNote &&
+      !tap;
+
+  /// A copy with the given fields replaced.
+  TabTechniques copyWith({
+    TabLegato? legato,
+    TabSlide? slide,
+    TabBend? bend,
+    TabHarmonic? harmonic,
+    bool? vibrato,
+    bool? palmMute,
+    bool? letRing,
+    bool? deadNote,
+    bool? ghostNote,
+    bool? tap,
+  }) => TabTechniques(
+    legato: legato ?? this.legato,
+    slide: slide ?? this.slide,
+    bend: bend ?? this.bend,
+    harmonic: harmonic ?? this.harmonic,
+    vibrato: vibrato ?? this.vibrato,
+    palmMute: palmMute ?? this.palmMute,
+    letRing: letRing ?? this.letRing,
+    deadNote: deadNote ?? this.deadNote,
+    ghostNote: ghostNote ?? this.ghostNote,
+    tap: tap ?? this.tap,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is TabTechniques &&
+      other.legato == legato &&
+      other.slide == slide &&
+      other.bend == bend &&
+      other.harmonic == harmonic &&
+      other.vibrato == vibrato &&
+      other.palmMute == palmMute &&
+      other.letRing == letRing &&
+      other.deadNote == deadNote &&
+      other.ghostNote == ghostNote &&
+      other.tap == tap;
+
+  @override
+  int get hashCode => Object.hash(
+    legato,
+    slide,
+    bend,
+    harmonic,
+    vibrato,
+    palmMute,
+    letRing,
+    deadNote,
+    ghostNote,
+    tap,
+  );
+
+  @override
+  String toString() {
+    final parts = <String>[
+      if (legato != null) legato!.name,
+      if (slide != null) 'slide ${slide!.name}',
+      if (bend != null) bend.toString(),
+      if (harmonic != null) 'harmonic ${harmonic!.name}',
+      if (vibrato) 'vibrato',
+      if (palmMute) 'palm mute',
+      if (letRing) 'let ring',
+      if (deadNote) 'dead',
+      if (ghostNote) 'ghost',
+      if (tap) 'tap',
+    ];
+    return 'TabTechniques(${parts.join(', ')})';
+  }
+}
+
+/// A string and fret for one note on a tablature staff.
+typedef TabPlacement = ({int string, int fret});
+
+/// Places notes on strings when the source gives a pitch but no string/fret.
+///
+/// The rule is the one a player reaches for first: the lowest fret that
+/// plays the pitch, i.e. the HIGHEST string whose open pitch is at or below
+/// it, with chord tones on distinct strings. A note that already carries
+/// [Note.tabString] and [Note.tabFret] keeps them.
+class TabFretting {
+  TabFretting._();
+
+  /// Highest fret this helper will place a note on.
+  static const int maxFret = 24;
+
+  /// String and fret for [note] in [tuning], or null when no string of the
+  /// tuning can play it (below the lowest open string or above [maxFret]).
+  ///
+  /// [occupied] lists strings already taken by other tones of the same chord.
+  static TabPlacement? place(
+    Note note,
+    TabTuning tuning, {
+    Set<int> occupied = const {},
+  }) {
+    final string = note.tabString;
+    final fret = note.tabFret;
+    if (string != null && fret != null) return (string: string, fret: fret);
+    if (string != null) {
+      final midi = tuning.stringNumbered(string)?.midiNumber;
+      if (midi == null) return null;
+      final f = note.pitch.midiNumber - midi;
+      return f < 0 ? null : (string: string, fret: f);
+    }
+    final target = note.pitch.midiNumber;
+    TabPlacement? best;
+    for (final s in tuning.strings) {
+      if (occupied.contains(s.number)) continue;
+      final f = fret ?? (target - s.midiNumber);
+      if (fret != null && s.midiNumber + fret != target) continue;
+      if (f < 0 || f > maxFret) continue;
+      if (best == null || f < best.fret) best = (string: s.number, fret: f);
+    }
+    return best;
+  }
+
+  /// Places every tone of a chord on its own string, highest tone first so
+  /// the top voice gets the highest string. Tones that fit nowhere map to
+  /// null.
+  static Map<Note, TabPlacement?> placeChord(
+    List<Note> notes,
+    TabTuning tuning,
+  ) {
+    final result = Map<Note, TabPlacement?>.identity();
+    final occupied = <int>{};
+    // Explicit placements first, so automatic ones avoid their strings.
+    for (final n in notes) {
+      if (n.tabString != null && n.tabFret != null) {
+        result[n] = (string: n.tabString!, fret: n.tabFret!);
+        occupied.add(n.tabString!);
+      }
+    }
+    final rest = [
+      for (final n in notes)
+        if (!result.containsKey(n)) n,
+    ]..sort((a, b) => b.pitch.midiNumber.compareTo(a.pitch.midiNumber));
+    for (final n in rest) {
+      final p = place(n, tuning, occupied: occupied);
+      result[n] = p;
+      if (p != null) occupied.add(p.string);
+    }
+    return result;
+  }
 }
