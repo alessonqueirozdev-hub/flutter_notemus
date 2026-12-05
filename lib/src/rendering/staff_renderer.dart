@@ -305,6 +305,7 @@ class StaffRenderer {
     bool renderBarlines = true,
     Set<Note> skipNotes = const {},
     bool renderMeasureNumbers = true,
+    bool drawStaffLines = true,
   }) {
     _skipNotes = skipNotes;
     // Limpar set de notes beamed
@@ -340,8 +341,9 @@ class StaffRenderer {
       }
     }
 
-    // Desenhar staff lines By System
-    _drawStaffLinesBySystem(canvas, elements);
+    // Desenhar staff lines By System. A tablature staff draws its own lines
+    // and passes `drawStaffLines: false` for the marks it borrows from here.
+    if (drawStaffLines) _drawStaffLinesBySystem(canvas, elements);
     currentClef = Clef(clefType: ClefType.treble); // Default clef
 
     // Primeira passagem: renderizar elementos individuais

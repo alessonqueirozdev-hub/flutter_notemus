@@ -133,7 +133,7 @@ Legend: ✅ modeled **and** imported/rendered · ◐ partial (see note) · ○ *
 | **Figured Bass** | ◐ | `FiguredBass`, `FigureElement` are exported and imported as `<harm><fb><f>`; not rendered |
 | **Microtonality** | ✅ | `AccidentalType` (sagittal, koma, quarter-tone) — modeled & rendered |
 | **Solmization** | ✅ | `Pitch.fromSolmization()`, `Pitch.solmizationName` |
-| **Tablature** | ◐ *model only* | `Note.tabFret`/`tabString` are modeled and MEI `@tab.fret`/`@tab.string` are parsed (including inside `<chord>`), but **tablature is not RENDERED as tablature**: the renderer draws an ordinary notehead on a five-line staff with ledger lines, where tab needs one line per string and the fret NUMBER printed on it. This said `rendered` until 2.8.0 and that was an overclaim — tracked as [#45](https://github.com/alessonqueirozdev-hub/flutter_notemus/issues/45) |
+| **Tablature** | ✅ | rendered as tablature since [#45](https://github.com/alessonqueirozdev-hub/flutter_notemus/issues/45): one line per string (4–7 strings, any tuning), the TAB clef, frets on their string with the line knocked out, chords stacked per string, rhythm below the staff (or tab only), and hammer-on/pull-off, slides, bends (½, full, release, pre-bend), vibrato, P.M., let ring, harmonics, dead and ghost notes, tapping. Notation and its linked tab staff share one onset grid (`Staff.toTablature()`). MusicXML `<technical><fret>/<string>`, the techniques, `<staff-tuning>`, `<capo>` and the TAB clef are imported and exported; MEI `@tab.fret`/`@tab.string` are imported and exported. MEI `<tuning>` is not read or written yet |
 | **Mensural Notation** | ○ | `MensuralNote`, `Ligature`, `Mensur` exist; **no MEI import/export/render** |
 | **Neume Notation** | ◐ | rendered via **GABC/Gregorian**; MEI `<neume>` import not implemented |
 
@@ -178,12 +178,19 @@ FiguredBass(figures: [
   FigureElement(numeral: '4', accidental: FigureAccidental.sharp),
 ]);
 
-// Tablature (MEI @tab.fret @tab.string)
+// Tablature (MEI @tab.fret @tab.string, MusicXML <technical><string>/<fret>)
 Note(
   pitch: Pitch(step: 'E', octave: 4),
   duration: Duration(DurationType.quarter),
   tabString: 1, tabFret: 0,  // open first string
+  tabTechniques: TabTechniques(legato: TabLegato.hammerOn),
 );
+// A staff with a tuning (or a TAB clef) is drawn as tablature:
+MusicScore(staff: Staff(tabTuning: TabTuning.guitarDropD, measures: [...]));
+// Notation above its linked tab staff, on one onset grid:
+GrandStaff(group: StaffGroup(staves: [notation, notation.toTablature()]));
+// Tab only (no rhythm below the staff):
+MusicScoreTheme(tablature: TablatureStyle(showRhythm: false));
 
 // Mensural notation
 MensuralNote(pitchName: 'G', octave: 3, duration: MensuralDuration.semibreve);
@@ -595,8 +602,7 @@ each measured:
 
 ### Clefs
 
-- Treble, bass, alto, tenor, percussion, and the tablature CLEF glyphs
-  (tablature itself is model-only — see [#45](https://github.com/alessonqueirozdev-hub/flutter_notemus/issues/45))
+- Treble, bass, alto, tenor, percussion, and tablature (TAB) clefs
 - Octave-transposing clef variants (8va, 8vb, 15ma, 15mb)
 
 ### Rhythm and layout

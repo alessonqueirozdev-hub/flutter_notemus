@@ -71,6 +71,7 @@ Note copyNote(
     alternatePitch: note.alternatePitch,
     tabFret: note.tabFret,
     tabString: note.tabString,
+    tabTechniques: note.tabTechniques,
     syllables: identical(syllables, _keep)
         ? note.syllables
         : syllables as List<Syllable>?,

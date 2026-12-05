@@ -5,12 +5,14 @@
 import 'package:flutter/material.dart';
 
 import '../rendering/text_font.dart';
+import 'tablature_style.dart';
 
 // `MusicTextFont` is the runtime switch behind [MusicScoreTheme.textFontFamily]
 // and an app cannot use the theme field without it, so it is re-exported from
 // the one theme library the public barrel already exports. (The permanent home
 // for this line is the barrel itself; see the sprint notes.)
 export '../rendering/text_font.dart' show MusicTextFont, kMusicTextFontFallback;
+export 'tablature_style.dart';
 
 class MusicScoreTheme {
   // Cores básicas
@@ -103,6 +105,9 @@ class MusicScoreTheme {
   /// family is declared by the application's own `pubspec.yaml`.
   final String? textFontPackage;
 
+  /// How tablature staves are drawn (line spacing, rhythm, rests).
+  final TablatureStyle tablature;
+
   const MusicScoreTheme({
     // Cores básicas
     this.staffLineColor = Colors.black,
@@ -160,6 +165,7 @@ class MusicScoreTheme {
     this.strokeWidth = 1.0,
     this.textFontFamily,
     this.textFontPackage,
+    this.tablature = const TablatureStyle(),
   });
 
   /// Installs [textFontFamily] as the primary of the package-wide text chain.
@@ -282,6 +288,7 @@ class MusicScoreTheme {
     double? strokeWidth,
     String? textFontFamily,
     String? textFontPackage,
+    TablatureStyle? tablature,
   }) {
     return MusicScoreTheme(
       staffLineColor: staffLineColor ?? this.staffLineColor,
@@ -321,6 +328,7 @@ class MusicScoreTheme {
       strokeWidth: strokeWidth ?? this.strokeWidth,
       textFontFamily: textFontFamily ?? this.textFontFamily,
       textFontPackage: textFontPackage ?? this.textFontPackage,
+      tablature: tablature ?? this.tablature,
     );
   }
 }

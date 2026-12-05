@@ -6,6 +6,48 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — tablature is drawn as tablature (#45)
+
+- A staff with a `tabTuning`, or whose first clef is `ClefType.tab6`/`tab4`
+  (MusicXML `<sign>TAB</sign>`, MEI `@clef.shape="TAB"`), is a tablature
+  staff (`Staff.isTablature`): one line per string (4–7 strings and any
+  tuning, from `Staff.tabTuning` or the default for `lineCount`), the SMuFL TAB
+  clef, and each note's fret printed on its string with the line knocked out
+  behind it. Chords stack per string. A note with a pitch but no string or
+  fret is placed on the lowest fret that plays it (`TabFretting`).
+- The rhythm is drawn below the staff: stems, flags, beams per beat (or the
+  file's own beams), dots, tuplet numbers, rests. `MusicScoreTheme.tablature`
+  (`TablatureStyle`) sets the string spacing and turns the rhythm or the rests
+  off ("tab only"). A tied continuation is not restruck; at the start of a
+  system it is restated in parentheses.
+- Techniques (`Note.tabTechniques`, `TabTechniques`): hammer-on and pull-off
+  arcs with H/P, shift and legato slides, slides into and out of a note,
+  bends with their curve and amount (¼, ½, full, 1½…, release, pre-bend),
+  vibrato, palm mute and let ring as `P.M.`/`let ring` lines over the run,
+  natural (`<12>`), artificial (`A.H.`) and pinch (`P.H.`) harmonics, dead
+  notes (`x`), ghost notes (`(5)`) and tapping (`T`).
+- Notation above a linked tab staff: `Staff.toTablature()` builds the tab
+  staff from a notation staff (same note objects, tab clef, no key
+  signature), and `GrandStaff` lays the two out on one onset grid. A tap on a
+  fret reports its note. `MusicScore` draws a tablature staff through
+  `GrandStaff`, the painter that can give a staff its own height.
+- `GrandStaffPainter.staffOffset(i)` places each staff of a system; a
+  tablature staff adds the room it needs above (techniques) and below
+  (rhythm), and keeps its barlines to itself. For a score without tablature
+  every offset is `i * staffGap` and nothing moves. `staffOrigin` and
+  `firstStaffMiddleY` expose the system geometry.
+- MusicXML: `<technical><string>/<fret>`, `<hammer-on>`, `<pull-off>`,
+  `<bend>`, `<harmonic>`, `<tap>`, `<slide>`, the `scoop`/`plop`/`falloff`/
+  `doit` articulations (slides in and out), `x` and parenthesised noteheads,
+  and `<staff-details><staff-tuning>`/`<capo>` are imported and exported, so
+  tablature round-trips. Palm mute, let ring, vibrato, pinch harmonics and
+  legato slides travel as `<other-technical>`.
+
+### Fixed — the TAB clef in MusicXML export
+
+- A TAB clef was exported to MusicXML as a C clef on line 3; it is written as
+  `<sign>TAB</sign>` now.
+
 ### Added — a page model
 
 - **`PageFormat`** (in `notemus_core`): paper size (`PaperSize.a3`, `a4`,

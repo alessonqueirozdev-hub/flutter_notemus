@@ -4,6 +4,7 @@ import 'package:xml/xml.dart';
 
 import '../../core/core.dart';
 import 'import_guard.dart';
+import 'musicxml_tablature.dart';
 import 'notation_format.dart';
 
 part 'mei_import_support.dart';
@@ -2125,8 +2126,11 @@ class _MusicXmlImportParser {
           // known before the measures are added.
           final partId = part.getAttribute('id');
           final transposition = _musicXmlTranspose(part, staffNumber: filter);
+          final tab = musicXmlStaffTuning([part], staffNumber: filter);
           final staff = Staff(
             lineCount: _musicXmlStaffLines([part], staffNumber: filter),
+            tabTuning: tab.tuning,
+            capo: tab.capo,
             // <part-name>/<part-abbreviation> used to be dropped on the floor:
             // `StaffGroup.name` came back null and `Staff` had no name at all,
             // so every instrument label of an imported conductor score was
@@ -2227,8 +2231,11 @@ class _MusicXmlImportParser {
       for (var p = 0; p < partCount; p++) {
         final partElements = partMeasures[p] ?? const <XmlElement>[];
         final partId = partIds[p];
+        final tab = musicXmlStaffTuning(partElements);
         final staff = Staff(
           lineCount: _musicXmlStaffLines(partElements),
+          tabTuning: tab.tuning,
+          capo: tab.capo,
           name: partList.partName[partId],
           abbreviation: partList.partAbbreviation[partId],
           transposition: _transpositionOf(
@@ -2514,8 +2521,11 @@ class _MusicXmlImportParser {
     final part = parts[partIndex];
     final partId = part.getAttribute('id');
     final partList = _parsePartList(root);
+    final tab = musicXmlStaffTuning([part]);
     final staff = Staff(
       lineCount: _musicXmlStaffLines([part]),
+      tabTuning: tab.tuning,
+      capo: tab.capo,
       name: partList.partName[partId],
       abbreviation: partList.partAbbreviation[partId],
       // `<transpose>` used to be unreachable through a bare Staff — the dartdoc
@@ -2555,9 +2565,12 @@ class _MusicXmlImportParser {
     // `<part>` inside a `<measure>`.
     final partList = _parsePartList(root);
     final partId = selectedParts.firstOrNull?.getAttribute('id');
+    final tab = musicXmlStaffTuning(selectedParts);
     return Staff(
       measures: measures,
       lineCount: _musicXmlStaffLines(selectedParts),
+      tabTuning: tab.tuning,
+      capo: tab.capo,
       name: partList.partName[partId],
       abbreviation: partList.partAbbreviation[partId],
       transposition: _transpositionOf(
@@ -3005,9 +3018,14 @@ class _MusicXmlImportParser {
         );
         return;
       }
+      // <technical><string>/<fret> and the fretted-string techniques.
+      final tab = musicXmlTabOf(noteElement);
       final note = Note(
         pitch: pitch,
         duration: duration,
+        tabString: tab.string,
+        tabFret: tab.fret,
+        tabTechniques: tab.techniques,
         beam: _musicXmlBeamType(noteElement),
         articulations: _musicXmlArticulations(noteElement),
         tie: _musicXmlTieType(noteElement),
