@@ -140,7 +140,9 @@ class ScorePages {
 
   TextPainter _text(String text, TextStyle style, {double? maxWidth}) =>
       TextPainter(
-        text: TextSpan(text: text, style: style),
+        // Already a fallback style; passing it through again is a no-op that
+        // keeps the package's text-face rule visible at the TextPainter.
+        text: TextSpan(text: text, style: style.withMusicTextFallback()),
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.center,
         maxLines: 3,
