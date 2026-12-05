@@ -68,10 +68,10 @@ class TabEvent {
 /// Vertical metrics of a tablature staff, in pixels.
 @immutable
 class TabStaffMetrics {
-  /// Number of strings (= lines).
   /// Most strings a tablature staff draws.
   static const maxStrings = 16;
 
+  /// Number of strings (= lines).
   final int stringCount;
 
   /// Distance between two lines.
