@@ -434,7 +434,7 @@ class TabStaffRenderer {
       _paintCentered(canvas, l.tp, l.x, metrics.lineY(l.string, middleY));
     }
 
-    if (style.showRhythm) _drawRhythm(canvas, evs);
+    if (style.showRhythm) _drawRhythm(canvas, evs, engine);
     _drawTechniques(canvas, evs);
   }
 
@@ -607,7 +607,7 @@ class TabStaffRenderer {
   double get _stemTop => _bottomY + metrics.lineGap * 0.5;
   double get _stemBottom => _stemTop + style.stemLength * staffSpace;
 
-  void _drawRhythm(Canvas canvas, List<TabEvent> evs) {
+  void _drawRhythm(Canvas canvas, List<TabEvent> evs, LayoutEngine? engine) {
     final stemColor = theme.stemColor;
     final stemWidth =
         metadata.getEngravingDefault('stemThickness', 0.12) * staffSpace;
@@ -621,7 +621,7 @@ class TabStaffRenderer {
 
     // Beam groups: the author's beams when the bar has any, else one group
     // per beat of eighths and shorter.
-    final groups = beamGroups(evs);
+    final groups = beamGroups(evs, engine: engine);
     final grouped = <TabEvent>{for (final g in groups) ...g};
 
     for (final ev in evs) {
@@ -712,10 +712,12 @@ class TabStaffRenderer {
 
   /// Beam groups of [evs]: consecutive beamable events of one voice and bar.
   ///
-  /// Where the bar carries the author's own beams (an imported file), those
-  /// are followed; otherwise eighths and shorter are grouped per beat (a
+  /// Where [engine] has decided the bar's beams (its automatic grouping, or
+  /// the author's own beams read through `LayoutEngine.beamOf`, ADR-005),
+  /// those are followed, so a tab staff beams exactly like the notation staff
+  /// it is linked to; otherwise eighths and shorter are grouped per beat (a
   /// quarter in simple time, a dotted quarter in compound time).
-  List<List<TabEvent>> beamGroups(List<TabEvent> evs) {
+  List<List<TabEvent>> beamGroups(List<TabEvent> evs, {LayoutEngine? engine}) {
     final byBar = <(int, int), List<TabEvent>>{};
     for (final e in evs) {
       if (e.isGrace) continue;
@@ -725,9 +727,10 @@ class TabStaffRenderer {
     for (final list in byBar.values) {
       list.sort((a, b) => a.onset.compareTo(b.onset));
       BeamType? authored(TabEvent e) {
+        if (engine == null) return null;
         final el = e.element;
-        if (el is Note) return el.beam;
-        if (el is Chord) return el.beam ?? el.notes.first.beam;
+        if (el is Note) return engine.beamOf(el);
+        if (el is Chord) return engine.beamOf(el.notes.first);
         return null;
       }
 

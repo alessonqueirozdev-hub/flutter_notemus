@@ -696,7 +696,6 @@ extension StaffTablature on Staff {
           ..autoBeaming = m.autoBeaming
           ..beamingMode = m.beamingMode
           ..manualBeamGroups = m.manualBeamGroups
-          ..inheritedTimeSignature = m.inheritedTimeSignature
           ..number = m.number
           ..isImplicit = m.isImplicit
           ..isIrregular = m.isIrregular;
@@ -710,7 +709,6 @@ extension StaffTablature on Staff {
           autoBeaming: m.autoBeaming,
           beamingMode: m.beamingMode,
           manualBeamGroups: m.manualBeamGroups,
-          inheritedTimeSignature: m.inheritedTimeSignature,
           number: m.number,
           isImplicit: m.isImplicit,
           isIrregular: m.isIrregular,
