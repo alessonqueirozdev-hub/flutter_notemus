@@ -47,6 +47,18 @@ import 'duration.dart';
 /// which keeps its content inside `Voice` objects) override
 /// [musicalValueByVoice] and [allElements]; iterate a measure through
 /// [allElements] to stay correct for every subclass.
+/// An explicit break in front of a bar.
+enum MeasureBreak {
+  /// No break is asked for: the line breaker decides.
+  none,
+
+  /// A new system starts with this bar.
+  system,
+
+  /// A new page (and so a new system) starts with this bar.
+  page,
+}
+
 class Measure {
   /// All musical elements in this measure, in order.
   ///
@@ -124,6 +136,12 @@ class Measure {
   /// played two beats of silence.
   bool isIrregular;
 
+  /// A system or page break the score asks for in front of this bar:
+  /// MusicXML `<print new-system="yes">` / `<print new-page="yes">`, MEI
+  /// `<sb/>` / `<pb/>`. The line breaker always starts a system here, and the
+  /// page planner a page for [MeasureBreak.page].
+  MeasureBreak breakBefore;
+
   /// Whether the bar lasts as long as its content rather than its meter:
   /// [isImplicit] or [isIrregular].
   bool get lastsAsLongAsContent => isImplicit || isIrregular;
@@ -150,6 +168,7 @@ class Measure {
     this.number,
     this.isImplicit = false,
     this.isIrregular = false,
+    this.breakBefore = MeasureBreak.none,
   });
 
   /// Voice number attributed to elements that do not declare one.

@@ -489,7 +489,7 @@ not against intent. `SUPPORTED` means it survives the whole path
 | Transposing instruments | **SUPPORTED** | `Staff.transposition` is imported, applied by `MidiMapper` and exported (2.7.1). `Pitch` is the SOUNDING pitch and octave clefs are applied on the drawing side only — see [ADR-003](doc/adr/ADR-003-pitch-is-the-sounding-pitch.md). Concert-pitch RESPELLING is still missing |
 | Cue notes | **NOT SUPPORTED** | `<cue/>` is not modelled; cue-*size* is used only for mid-system clef changes |
 | Rehearsal marks | **SUPPORTED** | imported from MusicXML and engraved in a SMuFL box (2.7.0); the golden is `m04s_rehearsal_marks` |
-| Page numbers | **NOT SUPPORTED** | there is no page model; PDF export paginates by system |
+| Page numbers | **SUPPORTED** | `PageFormat` (`notemus_core`): paper size (A3, A4, A5, B4, Letter, Legal, Tabloid or custom, in mm, inches or points), orientation, margins, staff size in mm or rastral size; numbers on every page or from the second on, running header and footer. `ScorePages` engraves on those pages for `PagedScoreView(pageFormat: …)`, `PdfExporter.exportPages` and PNG per page |
 | Ossia staves | **NOT SUPPORTED** | |
 | Hidden / invisible notes | **NOT SUPPORTED** | no `print-object` equivalent |
 | Coloured notes | **PARTIAL** | colours are per-theme, not per-element; `Voice.color` is not consumed |
@@ -1279,6 +1279,36 @@ PagedScoreView(
 
 The page is A4 portrait by default (`pageSize`, `pageMargin`); pinch or
 `zoomBy` to zoom a page. Every page paints only its own systems.
+
+#### Real pages
+
+Give the view a `PageFormat` and it shows the score engraved on real pages:
+the paper size, margins and staff size you ask for, the title, subtitle,
+composer and lyricist on the first page, systems justified to the margins and
+spread down each page, a running header and footer, and page numbers. The PDF
+export and the PNG export print the very same pages.
+
+```dart
+const format = PageFormat(
+  paper: PaperSize.a4,                 // or PaperSize.letter, .custom(...)
+  orientation: PageOrientation.portrait,
+  margins: PageMargins.all(15),        // millimetres
+  staffSize: StaffSize.mm(7),          // or StaffSize.rastral(4)
+  pageNumbering: PageNumbering.skipFirst,
+  hideEmptyStaves: true,               // after the first system
+);
+
+PagedScoreView(score: score, pageFormat: format);
+
+final pdf = await PdfExporter(score: score).exportPages(format: format);
+
+final pages = ScorePages(score: score, metadata: metadata, format: format);
+final png = await pages.toPng(0, pixelRatio: 300 / 72); // 300 dpi
+```
+
+System and page breaks written in the score are kept: MusicXML
+`<print new-system="yes">` / `<print new-page="yes">` and MEI `<sb/>` / `<pb/>`
+are read into `Measure.breakBefore`, and you can set it yourself.
 
 `ScoreHitTester` turns a laid-out score into something a user can point at. It
 returns **your own model objects**, not copies — which is why editing and

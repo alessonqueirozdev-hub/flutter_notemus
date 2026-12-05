@@ -18,10 +18,13 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:notemus_core/notemus_core.dart' show PageFormat;
+
 import '../../core/core.dart';
 import '../interaction/score_taps.dart';
 import '../playback/playback_plan.dart';
 import '../rendering/grand_staff_painter.dart';
+import '../rendering/score_pages.dart';
 import '../smufl/smufl_metadata_loader.dart';
 import '../theme/music_score_theme.dart';
 import 'grand_staff.dart' show GrandStaffPlayheadPainter;
@@ -145,6 +148,14 @@ class PagedScoreView extends StatefulWidget {
   /// Page navigation and zoom; one is made (and disposed) when omitted.
   final PagedScoreController? controller;
 
+  /// Engrave the score on real pages of this format: paper size, margins,
+  /// staff size, title block, header, footer and page numbers, exactly as
+  /// `PdfExporter.exportPages` and `ScorePages.toPng` print them. When set,
+  /// [pageSize], [pageMargin], [staffSpace] and [staffGap] are ignored.
+  /// When null, the view keeps its 3.x behaviour: bands of one continuous
+  /// layout on pages of [pageSize].
+  final PageFormat? pageFormat;
+
   const PagedScoreView({
     super.key,
     required this.score,
@@ -158,6 +169,7 @@ class PagedScoreView extends StatefulWidget {
     this.playbackPosition,
     this.followPlayback = true,
     this.controller,
+    this.pageFormat,
   }) : assert(pageMargin >= 0),
        assert(staffSpace > 0);
 
@@ -177,6 +189,9 @@ class _PagedScoreViewState extends State<PagedScoreView> {
   GrandStaffPainter? _painter;
   List<_Page> _pages = const [];
   Object? _painterKey;
+
+  /// The engraved pages, when [PagedScoreView.pageFormat] is set.
+  ScorePages? _engraved;
 
   @override
   void initState() {
@@ -259,8 +274,38 @@ class _PagedScoreViewState extends State<PagedScoreView> {
       widget.staffSpace,
       widget.staffGap,
       widget.theme,
+      widget.pageFormat,
     );
     if (_painter != null && key == _painterKey) return;
+    final format = widget.pageFormat;
+    if (format != null) {
+      final engraved = ScorePages(
+        score: widget.score,
+        metadata: _metadata,
+        format: format,
+        theme: widget.theme,
+      );
+      _engraved = engraved;
+      _painter = engraved.painter;
+      _painterKey = key;
+      _pages = [
+        for (final page in engraved.plan.pages)
+          (
+            firstSystem: page.firstSystem,
+            systemCount: page.systemCount,
+            top: 0.0,
+            height: engraved.pageSize.height,
+          ),
+      ];
+      final count = _pages.length;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _controller._setPageCount(count);
+        _followCursor();
+      });
+      return;
+    }
+    _engraved = null;
     final painter = GrandStaffPainter(
       groups: widget.score.staffGroups,
       staffSpace: widget.staffSpace,
@@ -318,6 +363,7 @@ class _PagedScoreViewState extends State<PagedScoreView> {
           // emptied.
           _painter = null;
           _painterKey = null;
+          _engraved = null;
           _pages = const [];
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) _controller._setPageCount(0);
@@ -327,7 +373,7 @@ class _PagedScoreViewState extends State<PagedScoreView> {
         _ensureLayout();
         return LayoutBuilder(
           builder: (context, constraints) {
-            final page = widget.pageSize;
+            final page = _engraved?.pageSize ?? widget.pageSize;
             // Unbounded (a Column child without Expanded, a scroll view): one
             // page and its gutter. The PageView is held to this size below; it
             // used to get the unbounded constraint itself and fail layout.
@@ -368,13 +414,22 @@ class _PagedScoreViewState extends State<PagedScoreView> {
                         clipBehavior: Clip.hardEdge,
                         child: FittedBox(
                           fit: BoxFit.contain,
-                          child: _PageSheet(
-                            key: ValueKey(index),
-                            view: widget,
-                            painter: _painter!,
-                            page: _pages[index],
-                            headerHeight: index == 0 ? _headerHeight : 0.0,
-                          ),
+                          child: _engraved != null
+                              ? _EngravedSheet(
+                                  key: ValueKey(index),
+                                  view: widget,
+                                  pages: _engraved!,
+                                  index: index,
+                                )
+                              : _PageSheet(
+                                  key: ValueKey(index),
+                                  view: widget,
+                                  painter: _painter!,
+                                  page: _pages[index],
+                                  headerHeight: index == 0
+                                      ? _headerHeight
+                                      : 0.0,
+                                ),
                         ),
                       ),
                     ),
@@ -522,6 +577,131 @@ class _PageSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One engraved page of a [ScorePages], with taps and the cursor mapped from
+/// page coordinates to the systems on it.
+class _EngravedSheet extends StatelessWidget {
+  const _EngravedSheet({
+    super.key,
+    required this.view,
+    required this.pages,
+    required this.index,
+  });
+
+  final PagedScoreView view;
+  final ScorePages pages;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = pages.pageSize;
+    Widget sheet = SizedBox(
+      width: size.width,
+      height: size.height,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: CustomPaint(painter: _EngravedPagePainter(pages, index)),
+          ),
+          if (view.playbackPosition != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _EngravedPlayheadPainter(
+                      pages: pages,
+                      index: index,
+                      position: view.playbackPosition!,
+                      color:
+                          view.theme.playheadColor ??
+                          view.theme.noteheadColor.withValues(alpha: 0.65),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    final onNoteTap = view.onNoteTap;
+    final onMeasureTap = view.onMeasureTap;
+    if (onNoteTap != null || onMeasureTap != null) {
+      sheet = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (details) {
+          final located = pages.canvasPointAt(index, details.localPosition);
+          if (located == null) return;
+          if (onMeasureTap != null) {
+            final bar = pages.painter.measureTapAt(
+              located.canvasPoint,
+              globalPosition: details.globalPosition,
+            );
+            if (bar != null) onMeasureTap(bar);
+          }
+          if (onNoteTap != null) {
+            final note = pages.painter.noteTapAt(
+              located.canvasPoint,
+              globalPosition: details.globalPosition,
+            );
+            if (note != null) onNoteTap(note);
+          }
+        },
+        child: sheet,
+      );
+    }
+    return sheet;
+  }
+}
+
+class _EngravedPagePainter extends CustomPainter {
+  _EngravedPagePainter(this.pages, this.index);
+
+  final ScorePages pages;
+  final int index;
+
+  @override
+  void paint(Canvas canvas, Size size) => pages.paintPage(canvas, index);
+
+  @override
+  bool shouldRepaint(covariant _EngravedPagePainter old) =>
+      !identical(old.pages, pages) || old.index != index;
+}
+
+class _EngravedPlayheadPainter extends CustomPainter {
+  _EngravedPlayheadPainter({
+    required this.pages,
+    required this.index,
+    required this.position,
+    required this.color,
+  }) : super(repaint: position);
+
+  final ScorePages pages;
+  final int index;
+  final ValueListenable<PlaybackPosition?> position;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final value = position.value;
+    if (value == null) return;
+    final at = pages.playheadAt(value);
+    if (at == null || at.page != index) return;
+    canvas.drawLine(
+      Offset(at.x, at.top),
+      Offset(at.x, at.bottom),
+      Paint()
+        ..color = color
+        ..strokeWidth = pages.staffSpace * 0.25,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _EngravedPlayheadPainter old) =>
+      !identical(old.pages, pages) ||
+      old.index != index ||
+      !identical(old.position, position) ||
+      old.color != color;
 }
 
 /// Title, subtitle and composer at the head of the first page.

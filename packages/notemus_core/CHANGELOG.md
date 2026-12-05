@@ -6,6 +6,22 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — pages
+
+- `PageFormat`, `PaperSize`, `PageOrientation`, `PageMargins`, `StaffSize`
+  (mm or rastral 0–8), `PageUnit`, `PageNumbering`, `MeasureNumbering`: a
+  page format in real units.
+- `PagePlanner`, `PagePlan`, `PlannedPage`, `SystemExtent`: systems onto
+  pages, with vertical justification and forced page breaks.
+- `Measure.breakBefore` (`MeasureBreak`): explicit system and page breaks,
+  read from MusicXML `<print new-system/new-page>` and MEI `<sb/>`/`<pb/>`,
+  and written back by both exporters.
+- `Score.lyricist`; the MusicXML import reads the title, subtitle, composer,
+  lyricist, arranger and rights from `<work>`, `<movement-title>`,
+  `<identification>` and `<credit>`, and `scoreToMusicXML` writes them.
+- `LayoutEngine.inkExtent`: how far a staff's ink reaches above and below
+  it.
+
 ### Added — line breaking
 
 - `SystemBreaker`, `MeasureSpan`, `SystemBreakerOptions` and `SystemLine`: an
