@@ -6,6 +6,8 @@ import '../../core/core.dart';
 import 'import_guard.dart';
 import 'notation_format.dart';
 
+part 'mei_import_support.dart';
+
 NotationFormat detectNotationFormat(String source) =>
     guardImport('notation', () => _detectNotationFormat(source));
 
@@ -267,21 +269,32 @@ Score _parseMeiScore(String source, {List<String>? warnings}) {
   final staffGrp = scoreElement?.findAllElements('staffGrp').firstOrNull;
 
   return Score(
-    title: header?.fileDescription.title,
+    // MEI requires a <title>; an empty one stands for "no title".
+    title: (header?.fileDescription.title.isEmpty ?? true)
+        ? null
+        : header!.fileDescription.title,
     subtitle: header?.fileDescription.subtitle,
     composer: composer,
-    staffGroups: <StaffGroup>[
-      StaffGroup(
-        staves: staves,
-        bracket: staves.length > 1 && scoreElement != null
-            ? _meiStaffGrpBracket(scoreElement)
-            : BracketType.none,
-        name: staffGrp == null ? null : _meiLabel(staffGrp, 'label'),
-        abbreviation: staffGrp == null
-            ? null
-            : _meiLabel(staffGrp, 'labelAbbr'),
-      ),
-    ],
+    arranger: header?.fileDescription.contributors
+        .where((c) => c.role == ResponsibilityRole.arranger)
+        .firstOrNull
+        ?.name,
+    copyright: header?.fileDescription.publication?.availability,
+    // Nested <staffGrp>s are separate groups; see _MeiImportExtras.
+    staffGroups:
+        _MeiImportExtras.staffGroups(scoreElement, staves) ??
+        <StaffGroup>[
+          StaffGroup(
+            staves: staves,
+            bracket: staves.length > 1 && scoreElement != null
+                ? _meiStaffGrpBracket(scoreElement)
+                : BracketType.none,
+            name: staffGrp == null ? null : _meiLabel(staffGrp, 'label'),
+            abbreviation: staffGrp == null
+                ? null
+                : _meiLabel(staffGrp, 'labelAbbr'),
+          ),
+        ],
     meiHeader: header,
   );
 }
@@ -915,7 +928,7 @@ BarlineType? _parseBarlineType(dynamic raw) {
       'rptboth': BarlineType.repeatBoth,
       'dbldashed': BarlineType.double,
       'dbldotted': BarlineType.double,
-      'dblheavy': BarlineType.heavy,
+      'dblheavy': BarlineType.heavyHeavy,
       'dotted': BarlineType.dashed,
       'invis': BarlineType.none,
     },
@@ -4020,50 +4033,9 @@ class _MeiImportParser {
 
   void _warn(String message) => warnings?.add(message);
 
-  // Measure-scoped control events resolved by @startid/@endid -> note xml:id.
-  final Map<String, SlurType> _slurById = <String, SlurType>{};
-  final Map<String, TieType> _tieById = <String, TieType>{};
-  final Map<String, List<MusicalElement>> _afterNoteById =
-      <String, List<MusicalElement>>{};
-
-  static String? _stripHash(String? id) =>
-      id == null ? null : (id.startsWith('#') ? id.substring(1) : id);
-
-  /// Scans a measure's control events (slur/tie/dynam) and indexes them by
-  /// the referenced note xml:id via @startid/@endid.
-  ///
-  /// The indexes are measure-scoped: they are cleared on entry so events never
-  /// leak into the following measure (F-42).
-  void _collectMeiControlEvents(XmlElement measureElement) {
-    _slurById.clear();
-    _tieById.clear();
-    _afterNoteById.clear();
-
-    for (final ev in measureElement.children.whereType<XmlElement>()) {
-      final startId = _stripHash(ev.getAttribute('startid'));
-      final endId = _stripHash(ev.getAttribute('endid'));
-      switch (ev.name.local) {
-        case 'slur':
-          if (startId != null) _slurById[startId] = SlurType.start;
-          if (endId != null) _slurById[endId] = SlurType.end;
-          break;
-        case 'tie':
-          if (startId != null) _tieById[startId] = TieType.start;
-          if (endId != null) _tieById[endId] = TieType.end;
-          break;
-        case 'dynam':
-          if (startId != null) {
-            final d = _parseDynamicType(ev.innerText.trim());
-            if (d != null) {
-              (_afterNoteById[startId] ??= <MusicalElement>[]).add(
-                Dynamic(type: d),
-              );
-            }
-          }
-          break;
-      }
-    }
-  }
+  /// Control events, layer events and attributes read by
+  /// [_MeiImportExtras]; see mei_import_support.dart.
+  late final _MeiImportExtras _extras = _MeiImportExtras(staffIndex);
 
   Staff parse(XmlDocument document) {
     final root = document.rootElement;
@@ -4082,6 +4054,7 @@ class _MeiImportParser {
       _warn('MEI <score> has no <section>; an empty staff was returned.');
       return Staff();
     }
+    _extras.beginDocument(score);
 
     // MEI encodes the initial clef/key/meter in <scoreDef>/<staffDef>, not
     // inline in <staff>. Capture them and seed the first measure.
@@ -4112,6 +4085,7 @@ class _MeiImportParser {
         final ending = _meiEndingAncestor(measure, section);
         final lead = <MusicalElement>[
           if (first) ...defaults,
+          ..._extras.changesBefore(measure),
           if (ending != null && !identical(ending, openEnding))
             VoltaBracket(
               number:
@@ -4235,11 +4209,6 @@ class _MeiImportParser {
     final List<MusicalElement> metadataElements = <MusicalElement>[];
     TimeSignature? currentTimeSignature;
 
-    // Resolve measure-level control events (slur/tie/dynam) that reference notes
-    // by @startid/@endid, so they apply even though they sit outside <staff>.
-    // The collector clears the previous measure's index first.
-    _collectMeiControlEvents(measureElement);
-
     _VoiceAccumulator voice(int number) {
       return voices.putIfAbsent(number, () => _VoiceAccumulator(number));
     }
@@ -4265,6 +4234,9 @@ class _MeiImportParser {
     }
 
     final staffElement = staffElements[staffIndex];
+    // Control events of the measure (dynamics, text, ornaments, ...) that
+    // belong to this staff; the layer walk places them.
+    _extras.beginMeasure(measureElement, staffElement);
 
     // Seed the first measure with the scoreDef/staffDef clef/key/meter, unless
     // the staff redeclares that element type inline.
@@ -4456,6 +4428,7 @@ class _MeiImportParser {
     for (final child in layerElement.children.whereType<XmlElement>()) {
       _appendMeiChild(child, accumulator, voiceNumber, currentTimeSignature);
     }
+    _extras.takeTrailing(layerElement).forEach(accumulator.append);
   }
 
   /// Appends one MEI layer child. `<beam>`/`<tuplet>` are CONTAINERS (the common
@@ -4467,6 +4440,8 @@ class _MeiImportParser {
     TimeSignature? currentTimeSignature, {
     BeamType? beamOverride,
   }) {
+    // Control events anchored to this event (or to a container's first one).
+    _extras.takeBefore(child).forEach(accumulator.append);
     switch (child.name.local) {
       case 'beam':
         // Position-based beam types over the beamable (note/chord) children.
@@ -4512,14 +4487,14 @@ class _MeiImportParser {
         accumulator.finishTuplet();
         return;
       case 'note':
-        final noteId = child.getAttribute('xml:id');
-        final note = _meiNote(
+        final note = _extras.refineNote(
           child,
-          voiceNumber: voiceNumber,
-          beamOverride: beamOverride,
-          slurOverride: noteId == null ? null : _slurById[noteId],
-          tieOverride: noteId == null ? null : _tieById[noteId],
-          warnings: warnings,
+          _meiNote(
+            child,
+            voiceNumber: voiceNumber,
+            beamOverride: beamOverride,
+            warnings: warnings,
+          ),
         );
         if (note == null) return;
         final tupletInfo = _meiTupletInfo(child);
@@ -4532,18 +4507,12 @@ class _MeiImportParser {
           );
         }
         accumulator.append(note);
-        // Control events (e.g. <dynam startid>) anchored to this note.
-        if (noteId != null) {
-          for (final extra in _afterNoteById[noteId] ?? const []) {
-            accumulator.append(extra);
-          }
-        }
         if (tupletInfo.endsTuplet) {
           accumulator.finishTuplet();
         }
         return;
       case 'rest':
-        final rest = _meiRest(child);
+        final rest = _extras.refineRest(child, _meiRest(child));
         final tupletInfo = _meiTupletInfo(child);
         if (tupletInfo.startsTuplet) {
           accumulator.startTuplet(
@@ -4559,10 +4528,9 @@ class _MeiImportParser {
         }
         break;
       case 'chord':
-        final chord = _meiChord(
+        final chord = _extras.refineChord(
           child,
-          voiceNumber: voiceNumber,
-          warnings: warnings,
+          _meiChord(child, voiceNumber: voiceNumber, warnings: warnings),
         );
         if (chord == null) return;
         final tupletInfo = _meiTupletInfo(child);
@@ -4629,6 +4597,17 @@ class _MeiImportParser {
           accumulator.append(barline);
         }
         break;
+      default:
+        _extras.appendOther(
+          child,
+          accumulator.append,
+          (inner) => _appendMeiChild(
+            inner,
+            accumulator,
+            voiceNumber,
+            currentTimeSignature,
+          ),
+        );
     }
   }
 }
@@ -4990,8 +4969,6 @@ Note? _meiNote(
   XmlElement noteElement, {
   required int voiceNumber,
   BeamType? beamOverride,
-  SlurType? slurOverride,
-  TieType? tieOverride,
   List<String>? warnings,
 }) {
   final rawStep = noteElement.getAttribute('pname');
@@ -5049,8 +5026,8 @@ Note? _meiNote(
     articulations: _parseArticulationList(
       noteElement.getAttribute('artic')?.split(RegExp(r'\s+')),
     ),
-    tie: tieOverride ?? _parseTieType(noteElement.getAttribute('tie')),
-    slur: slurOverride ?? _parseSlurType(noteElement.getAttribute('slur')),
+    tie: _parseTieType(noteElement.getAttribute('tie')),
+    slur: _parseSlurType(noteElement.getAttribute('slur')),
     ornaments: _parseOrnamentList(noteElement.getAttribute('ornam')),
     voice: voiceNumber,
     isGraceNote: noteElement.getAttribute('grace') != null,

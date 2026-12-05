@@ -1,4 +1,5 @@
 import '../../core/core.dart';
+import 'mei_exporter.dart';
 import 'parser_support.dart';
 
 /// Entry points for MEI v5 import.
@@ -41,4 +42,16 @@ class MEIParser {
   /// Useful for building a library index without paying for the full parse.
   static MeiHeader? headerFromMei(String meiString) =>
       scoreFromMei(meiString).meiHeader;
+
+  /// Writes a whole [Score] as MEI 5.1; see [MeiExporter.scoreToMei].
+  ///
+  /// The counterpart of [scoreFromMei], as `MusicXMLParser.scoreToMusicXML`
+  /// is of `MusicXMLParser.scoreFromMusicXML`.
+  static String scoreToMei(Score score, {List<String>? warnings}) =>
+      MeiExporter.scoreToMei(score, warnings: warnings);
+
+  /// Writes one [Staff] as a one-staff MEI 5.1 score; see
+  /// [MeiExporter.staffToMei].
+  static String staffToMei(Staff staff, {List<String>? warnings}) =>
+      MeiExporter.staffToMei(staff, warnings: warnings);
 }

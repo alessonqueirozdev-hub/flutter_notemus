@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei"><music><body><mdiv><score>
+  <scoreDef><staffGrp><staffDef n="1" lines="5">
+    <clef shape="G" line="2" dis="8" dis.place="below"/>
+  </staffDef></staffGrp></scoreDef>
+  <section><measure n="1"><staff n="1"><layer n="1">
+    <note pname="c" oct="4" dur="4"/>
+  </layer></staff></measure></section>
+</score></mdiv></body></music></mei>

@@ -63,6 +63,13 @@ jobs:
       - name: Test (excluding pixel goldens)
         run: flutter test --exclude-tags golden --reporter=expanded
 
+      # test/mei_schema_test.dart validates exported MEI with xmllint, which the
+      # Ubuntu image lacks (macOS ships it; the test is skipped on Windows).
+      # On CI a missing xmllint fails that test rather than skipping it.
+      - name: Install xmllint for the MEI schema test
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libxml2-utils
+
       # packages/notemus_core is pure Dart. `dart test` runs it on the plain
       # Dart VM, where `dart:ui` does not exist, so a Flutter import anywhere in
       # its lib/ fails here at compile time; test/no_flutter_test.dart then
