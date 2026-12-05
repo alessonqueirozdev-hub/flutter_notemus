@@ -6,7 +6,10 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'package:notemus_core/notemus_core.dart' show PageFormat;
+
 import '../../core/core.dart';
+import '../rendering/score_pages.dart';
 import '../smufl/smufl_metadata_loader.dart';
 import '../theme/music_score_theme.dart';
 import 'score_rasterizer.dart';
@@ -136,6 +139,69 @@ class PdfExporter {
       pdf.addPage(_buildNotationUnavailablePage());
     }
 
+    return pdf.save();
+  }
+
+  /// Exports the score engraved on real pages of [format]: one PDF page per
+  /// page of [ScorePages], at the paper size of [format] (not [pageFormat]),
+  /// with its margins, title block, header, footer and page numbers. Each
+  /// page is rasterized at [PdfQualitySettings.dpi].
+  ///
+  /// [export] predates the page model: it lays each staff group out on its
+  /// own and cuts pages of [pageFormat] from that layout, with a separate
+  /// title page. This is the page-for-page twin of `PagedScoreView` with a
+  /// `pageFormat` and of [ScorePages.toPng].
+  ///
+  /// As with [export], check [warnings] afterwards.
+  Future<Uint8List> exportPages({
+    PageFormat format = const PageFormat(),
+  }) async {
+    warnings.clear();
+    final pdf = pw.Document(
+      title: score.title,
+      author: score.composer,
+      creator: 'Flutter Notemus',
+      subject: score.subtitle,
+    );
+    final paper = PdfPageFormat(
+      format.widthMm * PdfPageFormat.mm,
+      format.heightMm * PdfPageFormat.mm,
+    );
+    final resolvedMetadata = await _resolveMetadata();
+    var rendered = false;
+    if (resolvedMetadata != null) {
+      try {
+        final pages = ScorePages(
+          score: score,
+          metadata: resolvedMetadata,
+          format: format,
+          theme: theme,
+        );
+        // ScorePages works in points by default, so this is dots per point.
+        final pixelRatio = (quality.dpi / 72.0).clamp(1.0, 8.0);
+        for (var i = 0; i < pages.pageCount; i++) {
+          final png = await pages.toPng(i, pixelRatio: pixelRatio);
+          pdf.addPage(
+            pw.Page(
+              pageFormat: paper,
+              build: (context) => pw.Image(
+                pw.MemoryImage(png),
+                width: paper.width,
+                height: paper.height,
+                fit: pw.BoxFit.fill,
+              ),
+            ),
+          );
+          rendered = true;
+        }
+      } catch (error) {
+        warnings.add(
+          'The pages could not be rasterized ($error); the PDF does not '
+          'contain the notation.',
+        );
+      }
+    }
+    if (!rendered) pdf.addPage(_buildNotationUnavailablePage());
     return pdf.save();
   }
 
