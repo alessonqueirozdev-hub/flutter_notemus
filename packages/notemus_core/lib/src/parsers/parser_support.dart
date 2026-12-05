@@ -357,10 +357,20 @@ Score parseMeiScore(String source, {List<String>? warnings}) {
   // label while the MusicXML import of the same music kept it.
   final staffGrp = scoreElement?.findAllElements('staffGrp').firstOrNull;
 
+  final lyricist = header?.fileDescription.contributors
+      .where(
+        (c) =>
+            c.role == ResponsibilityRole.lyricist ||
+            c.role == ResponsibilityRole.librettist,
+      )
+      .firstOrNull
+      ?.name;
+
   return Score(
     title: header?.fileDescription.title,
     subtitle: header?.fileDescription.subtitle,
     composer: composer,
+    lyricist: lyricist,
     staffGroups: <StaffGroup>[
       StaffGroup(
         staves: staves,
