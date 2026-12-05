@@ -73,6 +73,70 @@ void main() {
 
 A runnable version is in [`example/notemus_core_example.dart`](example/notemus_core_example.dart).
 
+## Malformed and hostile input
+
+Every import entry point (`MusicXMLParser` text and bytes, `MEIParser`,
+`JsonMusicParser`, `SimpleJsonParser`, `NotationParser`, `GabcParser`)
+either returns a result or throws a `FormatException`:
+
+| Thrown | When |
+| --- | --- |
+| `FormatException` | the document cannot be read (bad XML or JSON, a pitch with no octave, a corrupt `.mxl`, invalid UTF-8, …) |
+| `ImportLimitException` (a `FormatException`) | the document exceeds an `ImportLimits` bound |
+| `NotationImportError` (a `FormatException`) | the last-resort guard caught an internal error: a bug, please report it with the document |
+
+Nothing else escapes: no `RangeError`, `TypeError`, null-check error,
+`StateError` or stack overflow. Import time is bounded per input byte and
+allocation is bounded:
+
+| `ImportLimits` field | Default | Why |
+| --- | --- | --- |
+| `maxInputLength` | 64 Mi code units / bytes | a large orchestral score is a few MiB |
+| `maxNestingDepth` | 512 | the importers recurse into tuplets and beams |
+| `maxStaves` | 256 per score or per MusicXML part | each staff is a pass over its part |
+| `maxArchiveEntries` | 1024 | a `.mxl` holds a handful of files |
+| `maxEntryBytes` | 64 MiB inflated | enforced while inflating, so a lying ZIP header is cut off too |
+| `maxCompressionRatio` | 200:1 above 1 MiB | MusicXML compresses 6–20:1; a zip bomb ~1000:1 |
+
+The bytes entry points (`decodeBytes`, `scoreFromBytes`,
+`parseMusicXMLBytes`) take a `limits:` argument. DTDs are never resolved: an
+internal entity (billion laughs) or an external one (`SYSTEM "file:///…"`)
+stays unexpanded text, and nothing is fetched.
+
+Values out of any musical range are clamped or dropped with a line in
+`warnings`, never passed on: a `0` meter denominator, a `0:2` tuplet, more
+than 8 augmentation dots, a `<forward>` gap over 64 whole notes, `NaN` or
+`Infinity` anywhere a number is read.
+
+`MidiFileWriter.write` accepts any sequence (negative ticks, empty tracks,
+thousands of voices, gaps longer than a delta time) and throws an
+`ArgumentError` only for what a Standard MIDI File cannot hold, such as more
+than 65535 tracks.
+
+### Fuzzing
+
+The contract is checked by fuzzing, in `test/fuzz/`:
+
+- **mutation** of a seed corpus (truncation, deleted, duplicated or renamed
+  tags, swapped attributes, extreme numbers, NaN, deep nesting, invalid
+  UTF-8, entity expansion, external entities, hostile ZIP archives);
+- **grammar-aware generation** of MusicXML, MEI, JSON and GABC (voices,
+  `<backup>`/`<forward>`, tuplets, ties, divisions that change mid-part);
+- every result also goes through `MidiMapper` and `MidiFileWriter`.
+
+```sh
+dart test                                  # includes the fixed-seed fuzz run
+dart test --tags fuzz                      # only the fuzz run and the scaling test
+dart run tool/fuzz.dart --minutes 20       # open-ended, random seed
+dart run tool/fuzz.dart --seed 42 --target gabc.parse --minutes 5
+dart run tool/fuzz.dart --coverage         # coverage-guided (needs --enable-vm-service)
+dart run --enable-vm-service tool/fuzz_repro.dart <target> <file>   # replay one input
+```
+
+Each crash found becomes a minimized fixture in `test/fuzz/regressions/`, a
+focused test in `test/fuzz/importer_hardening_test.dart` and a fix in the
+importer.
+
 ## Versioning
 
 `notemus_core` and `flutter_notemus` are released together, with the same

@@ -6,6 +6,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Fixed — importers never crash, hang or exhaust memory on hostile input
+
+The MusicXML (text and `.mxl`), MEI, JSON, simple JSON and GABC importers in
+`notemus_core` now either return a result or throw a `FormatException` (or its
+subclasses `ImportLimitException` and `NotationImportError`), within bounded
+time and memory. Fuzzing found 60 distinct crashes, hangs and runaway
+allocations before the fix and none after; details in
+`packages/notemus_core/CHANGELOG.md`. New public names, re-exported here:
+`ImportLimits`, `ImportLimitException`, `NotationImportError`, `ImportGuard`.
+
 ### Changed — the Flutter-free core is its own package
 
 - **New package `notemus_core`** (in `packages/notemus_core`, a pub

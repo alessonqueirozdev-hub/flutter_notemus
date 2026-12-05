@@ -4,6 +4,39 @@ All notable changes to notemus_core are documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [Unreleased]
+
+### Fixed — importers never crash, hang or exhaust memory
+
+Every import entry point now returns a result or throws a `FormatException`
+(see "Malformed and hostile input" in the README). Fuzzing found 60 distinct
+failures in 17,043 cases (15 minutes, seed 2): 13 `TypeError`s in
+`SimpleJsonParser`, `UnsupportedError`s from `NaN`/`Infinity` reaching
+`round()`/`toInt()` in the importers and the MIDI mapper, `ArgumentError` from
+`Pitch.fromString` in JSON, `XmlNodeTypeException` for two DOCTYPEs, hangs on
+a huge `dots`, `<forward>` or `<staves>` value and on GABC regular-expression
+backtracking, and a `<forward>` that allocated 250 million rests. The same run
+now finds none.
+
+- New `ImportLimits` (input length, nesting depth, staves, `.mxl` entries,
+  inflated size, compression ratio) and `ImportLimitException`.
+- `.mxl` entries are inflated under a size and ratio cap, enforced while
+  inflating, so a zip bomb whose header lies is stopped at the limit.
+- New last-resort guard: an unexpected error becomes a `NotationImportError`
+  (a `FormatException`), counted in `ImportGuard.unexpectedErrors`.
+- Numbers read from documents are dropped when non-finite or beyond ±2^31;
+  meters and tuplet ratios need both terms in 1..1024; dots are clamped to 8;
+  `<forward>` padding to 64 whole notes. Each is reported in `warnings`.
+- Linear time: importers no longer call `Measure.add` per element (it re-summed
+  the bar each time, O(n²) per bar), and `MusicDuration.absoluteValue` is
+  O(1) instead of a loop over the dots.
+- `MidiFileWriter` bridges gaps longer than a delta time instead of looping
+  for ever in its VLQ encoder, writes negative ticks at 0, and throws an
+  `ArgumentError` for more than 65535 tracks. `MidiMapper` no longer throws on
+  an infinite or `NaN` duration.
+- Fuzzing in `test/fuzz/` (fixed seeds on every PR) and `tool/fuzz.dart`
+  (open-ended, optional coverage guidance).
+
 ## [3.0.0] - Unreleased
 
 First release as a package of its own. The code is the Flutter-free part of

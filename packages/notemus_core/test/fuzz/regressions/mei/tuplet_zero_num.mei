@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei"><music><body><mdiv><score><scoreDef><staffGrp><staffDef n="1" lines="5" clef.shape="G" clef.line="2" meter.count="4" meter.unit="4"/></staffGrp></scoreDef><section><measure n="1"><staff n="1"><layer n="1"><tuplet num="0" numbase="2"><note pname="c" oct="4" dur="8"/></tuplet></layer></staff></measure></section></score></mdiv></body></music></mei>
