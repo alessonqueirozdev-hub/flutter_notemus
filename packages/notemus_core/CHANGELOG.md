@@ -58,8 +58,7 @@ What Verovio and other MEI 5 tools write too, and what was dropped before:
 - Nested `<staffGrp>`s become separate `StaffGroup`s, with `@bar.thru`; the
   header's arranger and `<availability>` fill `Score.arranger` and
   `Score.copyright`; an empty `<title>` is no title.
-- `@right="dblheavy"` is `BarlineType.heavyHeavy` (it was `heavy`), and a
-  short bar (`@metcon="false"`) with no `@n` is an uncounted bar.
+- `@right="dblheavy"` is `BarlineType.heavyHeavy` (it was `heavy`).
 
 ### Fixed — importers never crash, hang or exhaust memory
 

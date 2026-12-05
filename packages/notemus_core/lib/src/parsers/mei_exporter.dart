@@ -63,6 +63,8 @@ class MeiExporter {
     'Volta continuation markers: a bar inside an ending that is not its '
         'first bar carries no VoltaBracket after import',
     'Clef.staffPosition, ClefType.percussion2 (written as perc)',
+    'Measure.isImplicit on a bar after the first that has no number: MEI '
+        'has no "uncounted" flag, so it comes back as an irregular bar',
     'KeySignature.previousCount (cancellation naturals)',
     'TimeSignature.isFreeTime',
     'Voice.name, forcedStemDirection, horizontalOffset and color',

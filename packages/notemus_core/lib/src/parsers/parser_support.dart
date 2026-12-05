@@ -4203,11 +4203,7 @@ class _MeiImportParser {
     // an irregular bar that still counts — marking it implicit made the next
     // bar repeat its number — but it still lasts only as long as its content.
     final bool shortOfMeter = measureElement.getAttribute('metcon') == 'false';
-    // A short bar with no @n at all is an uncounted bar too: numbered bars
-    // around it, and none on it, is how an uncounted bar is written.
-    final bool isImplicit =
-        shortOfMeter &&
-        (isFirst || number == 0 || measureElement.getAttribute('n') == null);
+    final bool isImplicit = shortOfMeter && (isFirst || number == 0);
     final bool isIrregular = shortOfMeter && !isImplicit;
     final Map<int, _VoiceAccumulator> voices = <int, _VoiceAccumulator>{};
     final List<MusicalElement> metadataElements = <MusicalElement>[];
