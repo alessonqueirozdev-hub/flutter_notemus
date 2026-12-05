@@ -77,9 +77,35 @@ flutter_notemus ships a **notation-agnostic data model that covers the breadth o
 
 **Important — what is actually imported/rendered vs. modeled.** MEI *import* and *rendering* focus on **Common Music Notation (CMN)**, which is well supported. Several advanced MEI modules exist in the data model (you can construct them in Dart) but are **not yet wired to the MEI parser/renderer** — they are marked *Model only* below. The table reflects what is genuinely imported and/or rendered, not just representable. (An adversarial audit found ~58% of catalogued items fully wired; the rest are model-only or partial.)
 
-**MEI is import-only.** There is no MEI serializer — `lib/src/parsers/` has a
-reader and no writer. Nothing in this table should be read as MEI round-trip.
-Export exists for **MusicXML** only. Full analysis:
+**MEI is imported and exported.** `MeiExporter.scoreToMei` (also
+`MEIParser.scoreToMei`) writes MEI 5.1 CMN, and what it writes reads back to
+the same model:
+
+- **MEI → model → MEI → model** gives an identical model for every MEI
+  document in the test suites (24 fixtures, including a hand-written one with
+  every construct), and a second export is byte-identical to the first.
+- **MusicXML → model → MEI → model**, measured on the engraving-bench corpus
+  (570 OpenScore Lieder and LilyPond test files): **99.87 %** of the model
+  items survive (416 169 of 416 694), 451 of the 570 models come back
+  identical, no file fails. What is lost: volta continuation markers,
+  uncounted bars that have no number, slurs
+  whose start or end is missing in the source, invisible and
+  `heavyLight`/`tick`/`short` barlines, and quarter-tone alterations with no
+  written accidental.
+- Every exported document validates against the official MEI 5.1
+  `mei-all.rng` (pinned, checked in CI with xmllint) and renders without error
+  in Verovio 6.4.1 (`packages/notemus_core/tool/verovio_check.py`).
+
+What the model holds but MEI export does not keep is listed in
+`MeiExporter.notExported`: tuplet bracket/number styling and nested tuplets,
+hairpin and octave-line ends (the model has only the start), volta
+continuation markers, note-attached dynamics and techniques (written as
+measure-level `<dynam>`/`<dir>`), `marcato`/`legato`/`thumb`/`halfStopped`,
+alternate pitches, voice and beaming hints, page layout, and the mensural,
+neume and tablature-only elements (written, not read back). Barlines
+`heavyLight`, `tick` and `short_` have no MEI 5.1 form.
+`NotationConverter.convert(bytes, from, to)` converts between MusicXML,
+`.mxl`, MEI and JSON in both directions, and to MIDI. Full analysis:
 [`doc/MEI_V5_AUDIT.md`](doc/MEI_V5_AUDIT.md), which separates *model only* /
 *parsed* / *rendered* / *exported* / *round-trippable* per module.
 
@@ -103,12 +129,12 @@ Legend: ✅ modeled **and** imported/rendered · ◐ partial (see note) · ○ *
 | **CMN — Navigation** | ✅ | `RepeatMark`, `VoltaBracket`, `BarlineType` (15 types); MEI `<ending>` → `VoltaBracket` since 2.7.0 |
 | **Lyrics & Text** | ◐ | `Syllable`/`SyllableType` imported & rendered; `Verse` grouping not populated by the parser yet |
 | **Metadata (meiHead / FRBR)** | ✅ | parsed since 2.7.0 via `MEIParser.scoreFromMei` (`fileDesc`, `titleStmt`, contributors, `pubStmt`, `workList`, `revisionDesc`) |
-| **Harmonic Analysis** | ○ | `HarmonicLabel`, `ScaleDegree`, `ChordTable` exist; **not parsed/rendered** |
-| **Figured Bass** | ○ | `FiguredBass`, `FigureElement` exist; **not parsed/rendered** |
+| **Harmonic Analysis** | ◐ | `HarmonicLabel`, `ScaleDegree`, `ChordTable` exist; the label's symbol is exported and imported as `<harm type="analysis">`, not rendered |
+| **Figured Bass** | ◐ | `FiguredBass`, `FigureElement` are exported and imported as `<harm><fb><f>`; not rendered |
 | **Microtonality** | ✅ | `AccidentalType` (sagittal, koma, quarter-tone) — modeled & rendered |
 | **Solmization** | ✅ | `Pitch.fromSolmization()`, `Pitch.solmizationName` |
 | **Tablature** | ◐ *model only* | `Note.tabFret`/`tabString` are modeled and MEI `@tab.fret`/`@tab.string` are parsed (including inside `<chord>`), but **tablature is not RENDERED as tablature**: the renderer draws an ordinary notehead on a five-line staff with ledger lines, where tab needs one line per string and the fret NUMBER printed on it. This said `rendered` until 2.8.0 and that was an overclaim — tracked as [#45](https://github.com/alessonqueirozdev-hub/flutter_notemus/issues/45) |
-| **Mensural Notation** | ○ | `MensuralNote`, `Ligature`, `Mensur` exist; **no MEI import/render** |
+| **Mensural Notation** | ○ | `MensuralNote`, `Ligature`, `Mensur` exist; **no MEI import/export/render** |
 | **Neume Notation** | ◐ | rendered via **GABC/Gregorian**; MEI `<neume>` import not implemented |
 
 ### Key MEI v5 features
@@ -172,8 +198,8 @@ Neume(type: NeumeType.pes, components: [
 // MEI header (meiHead) — constructible here AND parsed from MEI XML since
 // 2.7.0 by MEIParser.scoreFromMei (whole score) / MEIParser.headerFromMei
 // (header alone): fileDesc/titleStmt (title, subtitle, contributors), pubStmt,
-// sourceDesc, encodingDesc, workList and revisionDesc. There is still no MEI
-// writer, so a header is read but never written back out.
+// sourceDesc, encodingDesc, workList and revisionDesc, and written back out by
+// MeiExporter.scoreToMei.
 Score(
   staffGroups: [],
   meiHeader: MeiHeader(

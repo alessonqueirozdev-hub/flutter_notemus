@@ -3,9 +3,16 @@ import 'dart:convert';
 import 'package:xml/xml.dart';
 
 import '../../core/core.dart';
+import 'import_guard.dart';
 import 'notation_format.dart';
 
-NotationFormat detectNotationFormat(String source) {
+part 'mei_import_support.dart';
+
+NotationFormat detectNotationFormat(String source) =>
+    guardImport('notation', () => _detectNotationFormat(source));
+
+NotationFormat _detectNotationFormat(String source) {
+  checkInputLength(source.length, 'Notation');
   final trimmed = source.trimLeft();
   if (trimmed.isEmpty) {
     throw const FormatException('Notation source is empty.');
@@ -78,7 +85,7 @@ Staff parseNotationStaff(
   int partIndex = 0,
   int staffIndex = 0,
   List<String>? warnings,
-}) {
+}) => guardImport('notation', () {
   final resolvedFormat = format ?? detectNotationFormat(source);
   return switch (resolvedFormat) {
     NotationFormat.json => parseJsonStaff(
@@ -97,7 +104,7 @@ Staff parseNotationStaff(
       warnings: warnings,
     ),
   };
-}
+});
 
 /// Reports every measure that holds more music than its meter allows.
 ///
@@ -151,7 +158,9 @@ Staff parseJsonStaff(
   String source, {
   int staffIndex = 0,
   List<String>? warnings,
-}) {
+}) => guardImport('JSON', () {
+  checkInputLength(source.length, 'JSON');
+  checkJsonNesting(source, 'JSON');
   final dynamic decoded = jsonDecode(source);
   if (decoded is! Map<String, dynamic>) {
     throw const FormatException('JSON notation root must be an object.');
@@ -163,44 +172,45 @@ Staff parseJsonStaff(
   ).parse(decoded);
   warnOverfullMeasures(staff, warnings);
   return staff;
-}
+});
 
 Staff parseMusicXmlStaff(
   String source, {
   int partIndex = 0,
   List<String>? warnings,
-}) {
-  final document = XmlDocument.parse(source);
+}) => guardImport('MusicXML', () {
+  final document = parseXmlForImport(source, 'MusicXML');
   final staff = _MusicXmlImportParser(
     partIndex: partIndex,
     warnings: warnings,
   ).parse(document);
   warnOverfullMeasures(staff, warnings);
   return staff;
-}
+});
 
 /// Imports every part/staff of a MusicXML document into a [Score].
-Score parseMusicXmlScore(String source, {List<String>? warnings}) {
-  final document = XmlDocument.parse(source);
-  return _MusicXmlImportParser(
-    partIndex: 0,
-    warnings: warnings,
-  ).parseScore(document);
-}
+Score parseMusicXmlScore(String source, {List<String>? warnings}) =>
+    guardImport('MusicXML', () {
+      final document = parseXmlForImport(source, 'MusicXML');
+      return _MusicXmlImportParser(
+        partIndex: 0,
+        warnings: warnings,
+      ).parseScore(document);
+    });
 
 Staff parseMeiStaff(
   String source, {
   int staffIndex = 0,
   List<String>? warnings,
-}) {
-  final document = XmlDocument.parse(source);
+}) => guardImport('MEI', () {
+  final document = parseXmlForImport(source, 'MEI');
   final staff = _MeiImportParser(
     staffIndex: staffIndex,
     warnings: warnings,
   ).parse(document);
   warnOverfullMeasures(staff, warnings);
   return staff;
-}
+});
 
 /// Imports every staff of an MEI document into a [Score], together with the
 /// `<meiHead>` bibliographic metadata.
@@ -216,8 +226,11 @@ Staff parseMeiStaff(
 /// this entry point is not reachable from the package's public surface" — which
 /// has not been true since `scoreFromMei` was added; measured, it round-trips a
 /// `<meiHead>` title/composer into [Score].
-Score parseMeiScore(String source, {List<String>? warnings}) {
-  final document = XmlDocument.parse(source);
+Score parseMeiScore(String source, {List<String>? warnings}) =>
+    guardImport('MEI', () => _parseMeiScore(source, warnings: warnings));
+
+Score _parseMeiScore(String source, {List<String>? warnings}) {
+  final document = parseXmlForImport(source, 'MEI');
   final root = document.rootElement;
   if (root.name.local != 'mei') {
     throw const FormatException('MEI root element must be <mei>.');
@@ -226,6 +239,17 @@ Score parseMeiScore(String source, {List<String>? warnings}) {
   final header = _parseMeiHeader(root);
   final scoreElement = root.findAllElements('score').firstOrNull;
   final staffCount = scoreElement == null ? 1 : _meiStaffCount(scoreElement);
+  // Each staff is a full pass over the document (see _MeiImportParser), so
+  // the count multiplies the import time.
+  final staffLimit = ImportLimits.defaults.maxStaves;
+  if (staffCount > staffLimit) {
+    throw ImportLimitException(
+      'maxStaves',
+      staffCount,
+      staffLimit,
+      'MEI staff count',
+    );
+  }
   final staves = <Staff>[
     for (var index = 0; index < staffCount; index++)
       _MeiImportParser(staffIndex: index, warnings: warnings).parse(document),
@@ -245,21 +269,32 @@ Score parseMeiScore(String source, {List<String>? warnings}) {
   final staffGrp = scoreElement?.findAllElements('staffGrp').firstOrNull;
 
   return Score(
-    title: header?.fileDescription.title,
+    // MEI requires a <title>; an empty one stands for "no title".
+    title: (header?.fileDescription.title.isEmpty ?? true)
+        ? null
+        : header!.fileDescription.title,
     subtitle: header?.fileDescription.subtitle,
     composer: composer,
-    staffGroups: <StaffGroup>[
-      StaffGroup(
-        staves: staves,
-        bracket: staves.length > 1 && scoreElement != null
-            ? _meiStaffGrpBracket(scoreElement)
-            : BracketType.none,
-        name: staffGrp == null ? null : _meiLabel(staffGrp, 'label'),
-        abbreviation: staffGrp == null
-            ? null
-            : _meiLabel(staffGrp, 'labelAbbr'),
-      ),
-    ],
+    arranger: header?.fileDescription.contributors
+        .where((c) => c.role == ResponsibilityRole.arranger)
+        .firstOrNull
+        ?.name,
+    copyright: header?.fileDescription.publication?.availability,
+    // Nested <staffGrp>s are separate groups; see _MeiImportExtras.
+    staffGroups:
+        _MeiImportExtras.staffGroups(scoreElement, staves) ??
+        <StaffGroup>[
+          StaffGroup(
+            staves: staves,
+            bracket: staves.length > 1 && scoreElement != null
+                ? _meiStaffGrpBracket(scoreElement)
+                : BracketType.none,
+            name: staffGrp == null ? null : _meiLabel(staffGrp, 'label'),
+            abbreviation: staffGrp == null
+                ? null
+                : _meiLabel(staffGrp, 'labelAbbr'),
+          ),
+        ],
     meiHeader: header,
   );
 }
@@ -314,10 +349,17 @@ class _VoiceAccumulator {
     TimeSignature? timeSignature,
     bool implicit = false,
     double? unit,
+    void Function(String message)? warn,
   }) {
+    final ratio = _validatedTupletRatio(
+      actualNotes,
+      normalNotes,
+      warn,
+      'A tuplet',
+    );
     activeTuplet = _TupletAccumulator(
-      actualNotes: actualNotes,
-      normalNotes: normalNotes,
+      actualNotes: ratio.actual,
+      normalNotes: ratio.normal,
       bracketConfig: bracketConfig,
       numberConfig: numberConfig,
       timeSignature: timeSignature,
@@ -513,12 +555,16 @@ bool _isRhythmicElement(MusicalElement element) {
       element is Space;
 }
 
+/// Appends [element] to [measure] whether or not the bar has room for it.
+///
+/// This used to call [Measure.add] and fall back to `elements.add` on a
+/// [MeasureCapacityException]: the same result, since the element was added
+/// either way, but [Measure.add] re-sums every element of the voice on each
+/// call, so importing one bar of n events cost O(n²). A 3 MB bar of eighth
+/// notes took minutes. Over-full bars are reported afterwards, once, by
+/// [warnOverfullMeasures].
 void _appendElementToMeasure(Measure measure, MusicalElement element) {
-  try {
-    measure.add(element);
-  } on MeasureCapacityException {
-    measure.elements.add(element);
-  }
+  measure.elements.add(element);
 }
 
 Map<String, dynamic>? _asMap(dynamic value) {
@@ -541,18 +587,116 @@ String? _asString(dynamic value) {
   return value.toString();
 }
 
+/// Largest magnitude an imported integer may have.
+///
+/// Every count, duration, number and offset a document carries goes through
+/// [_asInt]. Before this bound, `<duration>9223372036854775807</duration>`
+/// and `"dots": 1e308` came through unchanged (a double out of range rounds
+/// to the largest int) and drove tick arithmetic past 2^63 or a loop through
+/// 2^63 iterations. No legitimate value in a score comes near 2^31.
+const int _maxImportedInt = 0x7FFFFFFF;
+
+/// Largest magnitude an imported real number may have (see [_maxImportedInt]).
+const double _maxImportedDouble = 1e9;
+
+/// An integer read from JSON or XML text, or `null` when the value is
+/// missing, not a number, not finite, or beyond ±[_maxImportedInt].
+///
+/// `double.nan.round()` throws an `UnsupportedError`; `<sound tempo="NaN">`
+/// reached exactly that through the old version of this function.
 int? _asInt(dynamic value) {
-  if (value is int) return value;
-  if (value is double) return value.round();
-  if (value is String) return int.tryParse(value.trim());
+  final int? result;
+  if (value is int) {
+    result = value;
+  } else if (value is double) {
+    result = value.isFinite ? value.round() : null;
+  } else if (value is String) {
+    result = int.tryParse(value.trim());
+  } else {
+    result = null;
+  }
+  if (result == null || result > _maxImportedInt || result < -_maxImportedInt) {
+    return null;
+  }
+  return result;
+}
+
+/// A real number read from JSON or XML text, or `null` when the value is
+/// missing, not a number, NaN, infinite, or beyond ±[_maxImportedDouble].
+double? _asDouble(dynamic value) {
+  final double? result;
+  if (value is double) {
+    result = value;
+  } else if (value is int) {
+    result = value.toDouble();
+  } else if (value is String) {
+    result = double.tryParse(value.trim());
+  } else {
+    result = null;
+  }
+  if (result == null || !result.isFinite || result.abs() > _maxImportedDouble) {
+    return null;
+  }
+  return result;
+}
+
+/// Most augmentation dots an imported note keeps. Real notation stops at
+/// three or four; a document asking for more (`"dots": 1e308`, a thousand
+/// `<dot/>`s) is clamped, and the importer warns.
+const int _maxDots = 8;
+
+/// [dots] clamped to `0..`[_maxDots], warning through [warn] when it was not.
+int _clampDots(int dots, void Function(String message)? warn, String source) {
+  if (dots >= 0 && dots <= _maxDots) return dots;
+  final clamped = dots < 0 ? 0 : _maxDots;
+  warn?.call('$source asks for $dots augmentation dots; $clamped were kept.');
+  return clamped;
+}
+
+/// Largest numerator or denominator an imported meter or tuplet ratio may
+/// have. A meter of `1000000/4` or a `0:2` tuplet is not music; worse, a zero
+/// denominator made every bar infinitely long and the MIDI mapper failed on
+/// `Infinity.toInt()`.
+const int _maxRatioTerm = 1024;
+
+bool _isValidRatioTerm(int value) => value >= 1 && value <= _maxRatioTerm;
+
+/// [meter] when both of its terms are in `1..`[_maxRatioTerm] (or it is a
+/// free-time meter), otherwise `null` after a warning through [warn].
+TimeSignature? _validatedMeter(
+  TimeSignature meter,
+  void Function(String message)? warn,
+  String source,
+) {
+  if (meter.isFreeTime ||
+      (_isValidRatioTerm(meter.numerator) &&
+          _isValidRatioTerm(meter.denominator))) {
+    return meter;
+  }
+  warn?.call(
+    '$source declares the meter ${meter.numerator}/${meter.denominator}; '
+    'both terms must be in 1..$_maxRatioTerm, so it was ignored and the '
+    'meter in force was kept.',
+  );
   return null;
 }
 
-double? _asDouble(dynamic value) {
-  if (value is double) return value;
-  if (value is int) return value.toDouble();
-  if (value is String) return double.tryParse(value.trim());
-  return null;
+/// A tuplet ratio with both terms in `1..`[_maxRatioTerm]; anything else
+/// becomes 1:1 (a plain group) after a warning through [warn].
+({int actual, int normal}) _validatedTupletRatio(
+  int actual,
+  int normal,
+  void Function(String message)? warn,
+  String source,
+) {
+  if (_isValidRatioTerm(actual) && _isValidRatioTerm(normal)) {
+    return (actual: actual, normal: normal);
+  }
+  warn?.call(
+    '$source declares the tuplet ratio $actual:$normal; both terms must be '
+    'in 1..$_maxRatioTerm, so the group was read as 1:1.',
+  );
+  return (actual: 1, normal: 1);
 }
 
 bool? _asBool(dynamic value) {
@@ -784,7 +928,7 @@ BarlineType? _parseBarlineType(dynamic raw) {
       'rptboth': BarlineType.repeatBoth,
       'dbldashed': BarlineType.double,
       'dbldotted': BarlineType.double,
-      'dblheavy': BarlineType.heavy,
+      'dblheavy': BarlineType.heavyHeavy,
       'dotted': BarlineType.dashed,
       'invis': BarlineType.none,
     },
@@ -967,7 +1111,20 @@ int _validatePitchOctave(int octave, String source) {
 
 Pitch? _parsePitch(dynamic raw) {
   if (raw is String) {
-    return Pitch.fromString(raw);
+    // Pitch.fromString reports a bad spelling with an ArgumentError, which
+    // is right for a programmer calling it and wrong for an importer: the
+    // document is what is malformed. `"pitch": "C"` (no octave) escaped
+    // JsonMusicParser.parseStaff as an ArgumentError.
+    final Pitch pitch;
+    try {
+      pitch = Pitch.fromString(raw);
+    } on ArgumentError catch (error) {
+      throw FormatException(
+        'Invalid JSON pitch string "$raw": ${error.message}',
+      );
+    }
+    _validatePitchOctave(pitch.octave, 'JSON pitch string');
+    return pitch;
   }
 
   final map = _asMap(raw);
@@ -1012,7 +1169,7 @@ Duration _parseDuration(dynamic raw, {bool grace = false}) {
               _asString(map['dur']),
         ) ??
         (grace ? DurationType.eighth : DurationType.quarter),
-    dots: _asInt(map['dots']) ?? 0,
+    dots: _clampDots(_asInt(map['dots']) ?? 0, null, 'A JSON duration'),
   );
 }
 
@@ -1078,12 +1235,16 @@ List<PlayingTechnique> _parseTechniqueList(dynamic raw) {
   return techniques;
 }
 
-TimeSignature? _parseTimeSignatureMap(Map<String, dynamic>? map) {
+TimeSignature? _parseTimeSignatureMap(
+  Map<String, dynamic>? map, [
+  void Function(String message)? warn,
+]) {
   if (map == null) return null;
   final numerator = _asInt(map['numerator']) ?? _asInt(map['count']);
   final denominator = _asInt(map['denominator']) ?? _asInt(map['unit']);
   if (numerator == null || denominator == null) return null;
   return _jsonTimeSignature(
+    warn: warn,
     map,
     numerator: numerator,
     denominator: denominator,
@@ -1095,22 +1256,32 @@ TimeSignature? _parseTimeSignatureMap(Map<String, dynamic>? map) {
 /// group numerators, e.g. `[3, 2, 2]` for (3+2+2)/8). Each is written only
 /// when it differs from the default, so a document without them reads back
 /// as a plain meter.
-TimeSignature _jsonTimeSignature(
+///
+/// Returns `null`, after a warning through [warn], for a meter whose terms are
+/// out of range (see [_validatedMeter]).
+TimeSignature? _jsonTimeSignature(
   Map<String, dynamic> map, {
   required int numerator,
   required int denominator,
+  void Function(String message)? warn,
 }) {
   final groups = <AdditiveMeterGroup>[];
   for (final value in _asList(map['additiveGroups'])) {
     final group = _asInt(value);
-    if (group != null && group > 0) groups.add(AdditiveMeterGroup(group));
+    if (group != null && _isValidRatioTerm(group)) {
+      groups.add(AdditiveMeterGroup(group));
+    }
   }
-  return TimeSignature(
-    numerator: numerator,
-    denominator: denominator,
-    displayCommonTimeSignatureGlyphs: _jsonCommonTimeGlyphs(map),
-    isFreeTime: _asBool(map['isFreeTime']) ?? false,
-    additiveGroups: groups.isEmpty ? null : groups,
+  return _validatedMeter(
+    TimeSignature(
+      numerator: numerator,
+      denominator: denominator,
+      displayCommonTimeSignatureGlyphs: _jsonCommonTimeGlyphs(map),
+      isFreeTime: _asBool(map['isFreeTime']) ?? false,
+      additiveGroups: groups.isEmpty ? null : groups,
+    ),
+    warn,
+    'A JSON time signature',
   );
 }
 
@@ -1396,6 +1567,7 @@ class _JsonImportParser {
           map,
           numerator: _asInt(map['numerator']) ?? 4,
           denominator: _asInt(map['denominator']) ?? 4,
+          warn: _warn,
         );
       case 'note':
       case 'gracenote':
@@ -1638,9 +1810,15 @@ class _JsonImportParser {
     final bracketMap = _asMap(map['bracket']);
     final numberMap = _asMap(map['number']);
 
+    final ratio = _validatedTupletRatio(
+      _asInt(map['actualNotes']) ?? 3,
+      _asInt(map['normalNotes']) ?? 2,
+      _warn,
+      'A JSON tuplet',
+    );
     return Tuplet(
-      actualNotes: _asInt(map['actualNotes']) ?? 3,
-      normalNotes: _asInt(map['normalNotes']) ?? 2,
+      actualNotes: ratio.actual,
+      normalNotes: ratio.normal,
       elements: elements,
       bracketConfig: bracketMap == null
           ? null
@@ -2172,6 +2350,10 @@ class _MusicXmlImportParser {
   }
 
   /// Number of staves in a part (max `staves` or per-note `staff`; default 1).
+  ///
+  /// Throws an [ImportLimitException] above [ImportLimits.maxStaves]: every
+  /// staff is a separate pass over the whole part, so `<staves>100000</staves>`
+  /// in a 2 KB document meant a hundred thousand passes and a hang.
   int _partStaffCount(XmlElement part) {
     var maxStaff = 1;
     for (final staves in part.findAllElements('staves')) {
@@ -2181,6 +2363,15 @@ class _MusicXmlImportParser {
     for (final st in part.findAllElements('staff')) {
       final n = _asInt(st.innerText.trim());
       if (n != null && n > maxStaff) maxStaff = n;
+    }
+    final limit = ImportLimits.defaults.maxStaves;
+    if (maxStaff > limit) {
+      throw ImportLimitException(
+        'maxStaves',
+        maxStaff,
+        limit,
+        'MusicXML part "${part.getAttribute('id')}" staff count',
+      );
     }
     return maxStaff;
   }
@@ -2617,7 +2808,20 @@ class _MusicXmlImportParser {
     final double gap = onset - filled;
     if (gap <= 0) return;
 
-    for (final duration in _splitWholeNoteValue(gap / _divisions / 4.0)) {
+    var gapWhole = gap / _divisions / 4.0;
+    if (gapWhole > _maxPaddingWholeNotes) {
+      // One `<forward><duration>2147483647</duration>` at divisions=1 asked
+      // for 536 million whole notes of Space: 67 million maxima objects
+      // before the importer returned, which is a hang and then an
+      // out-of-memory. No bar is that long.
+      _warn(
+        'Measure $_measureLabel: a <forward> gap of'
+        ' ${gapWhole.toStringAsFixed(1)} whole notes in voice $voiceNumber'
+        ' was cut to $_maxPaddingWholeNotes.',
+      );
+      gapWhole = _maxPaddingWholeNotes;
+    }
+    for (final duration in _splitWholeNoteValue(gapWhole)) {
       accumulator.append(Space(duration: duration));
     }
     voiceFilled[voiceNumber] = onset;
@@ -2724,6 +2928,7 @@ class _MusicXmlImportParser {
       if (accumulator.activeTuplet == null &&
           (tuplets.hasTimeModification || tuplets.startsTuplet)) {
         accumulator.startTuplet(
+          warn: _warn,
           actualNotes: tuplets.actualNotes,
           normalNotes: tuplets.normalNotes,
           bracketConfig: tuplets.bracketConfig,
@@ -2806,7 +3011,7 @@ List<MusicalElement> _parseMusicXmlAttributes(
         final beats = _asInt(_childText(child, 'beats'));
         final beatType = _asInt(_childText(child, 'beat-type'));
         if (beats != null && beatType != null) {
-          result.add(
+          final meter = _validatedMeter(
             TimeSignature(
               numerator: beats,
               denominator: beatType,
@@ -2815,7 +3020,10 @@ List<MusicalElement> _parseMusicXmlAttributes(
                 warn,
               ),
             ),
+            warn,
+            'A MusicXML <time>',
           );
+          if (meter != null) result.add(meter);
         }
         break;
     }
@@ -3337,12 +3545,20 @@ Duration? _durationFromWholeNoteValue(
   return bestError <= _durationMatchTolerance ? best : null;
 }
 
+/// Longest gap, in whole notes, that invisible padding may fill (eight
+/// maxima). See `_padVoiceToOnset`.
+const double _maxPaddingWholeNotes = 64.0;
+
 /// Splits [wholeNoteValue] into the fewest [Duration]s that add up to it.
 ///
 /// Used to build the invisible `<space>` padding that a `<forward>` gap needs
 /// (F-07). A value that maps onto a single (possibly dotted) note value yields
 /// one entry; anything else is decomposed greedily from the largest value down.
 List<Duration> _splitWholeNoteValue(double wholeNoteValue) {
+  if (!wholeNoteValue.isFinite || wholeNoteValue <= 0) return <Duration>[];
+  if (wholeNoteValue > _maxPaddingWholeNotes) {
+    wholeNoteValue = _maxPaddingWholeNotes;
+  }
   final exact = _durationFromWholeNoteValue(wholeNoteValue);
   if (exact != null) return <Duration>[exact];
 
@@ -3431,7 +3647,11 @@ Duration _musicXmlDurationFromNote(
   final DurationType? notatedType = _parseDurationType(
     _childText(noteElement, 'type'),
   );
-  final int writtenDots = noteElement.findElements('dot').length;
+  final int writtenDots = _clampDots(
+    noteElement.findElements('dot').length,
+    null,
+    'A MusicXML <note>',
+  );
 
   if (notatedType != null) {
     // Validate the dots against the measured value, but only when the source
@@ -3813,50 +4033,9 @@ class _MeiImportParser {
 
   void _warn(String message) => warnings?.add(message);
 
-  // Measure-scoped control events resolved by @startid/@endid -> note xml:id.
-  final Map<String, SlurType> _slurById = <String, SlurType>{};
-  final Map<String, TieType> _tieById = <String, TieType>{};
-  final Map<String, List<MusicalElement>> _afterNoteById =
-      <String, List<MusicalElement>>{};
-
-  static String? _stripHash(String? id) =>
-      id == null ? null : (id.startsWith('#') ? id.substring(1) : id);
-
-  /// Scans a measure's control events (slur/tie/dynam) and indexes them by
-  /// the referenced note xml:id via @startid/@endid.
-  ///
-  /// The indexes are measure-scoped: they are cleared on entry so events never
-  /// leak into the following measure (F-42).
-  void _collectMeiControlEvents(XmlElement measureElement) {
-    _slurById.clear();
-    _tieById.clear();
-    _afterNoteById.clear();
-
-    for (final ev in measureElement.children.whereType<XmlElement>()) {
-      final startId = _stripHash(ev.getAttribute('startid'));
-      final endId = _stripHash(ev.getAttribute('endid'));
-      switch (ev.name.local) {
-        case 'slur':
-          if (startId != null) _slurById[startId] = SlurType.start;
-          if (endId != null) _slurById[endId] = SlurType.end;
-          break;
-        case 'tie':
-          if (startId != null) _tieById[startId] = TieType.start;
-          if (endId != null) _tieById[endId] = TieType.end;
-          break;
-        case 'dynam':
-          if (startId != null) {
-            final d = _parseDynamicType(ev.innerText.trim());
-            if (d != null) {
-              (_afterNoteById[startId] ??= <MusicalElement>[]).add(
-                Dynamic(type: d),
-              );
-            }
-          }
-          break;
-      }
-    }
-  }
+  /// Control events, layer events and attributes read by
+  /// [_MeiImportExtras]; see mei_import_support.dart.
+  late final _MeiImportExtras _extras = _MeiImportExtras(staffIndex);
 
   Staff parse(XmlDocument document) {
     final root = document.rootElement;
@@ -3875,6 +4054,7 @@ class _MeiImportParser {
       _warn('MEI <score> has no <section>; an empty staff was returned.');
       return Staff();
     }
+    _extras.beginDocument(score);
 
     // MEI encodes the initial clef/key/meter in <scoreDef>/<staffDef>, not
     // inline in <staff>. Capture them and seed the first measure.
@@ -3905,6 +4085,7 @@ class _MeiImportParser {
         final ending = _meiEndingAncestor(measure, section);
         final lead = <MusicalElement>[
           if (first) ...defaults,
+          ..._extras.changesBefore(measure),
           if (ending != null && !identical(ending, openEnding))
             VoltaBracket(
               number:
@@ -4028,11 +4209,6 @@ class _MeiImportParser {
     final List<MusicalElement> metadataElements = <MusicalElement>[];
     TimeSignature? currentTimeSignature;
 
-    // Resolve measure-level control events (slur/tie/dynam) that reference notes
-    // by @startid/@endid, so they apply even though they sit outside <staff>.
-    // The collector clears the previous measure's index first.
-    _collectMeiControlEvents(measureElement);
-
     _VoiceAccumulator voice(int number) {
       return voices.putIfAbsent(number, () => _VoiceAccumulator(number));
     }
@@ -4058,6 +4234,9 @@ class _MeiImportParser {
     }
 
     final staffElement = staffElements[staffIndex];
+    // Control events of the measure (dynamics, text, ornaments, ...) that
+    // belong to this staff; the layer walk places them.
+    _extras.beginMeasure(measureElement, staffElement);
 
     // Seed the first measure with the scoreDef/staffDef clef/key/meter, unless
     // the staff redeclares that element type inline.
@@ -4249,6 +4428,7 @@ class _MeiImportParser {
     for (final child in layerElement.children.whereType<XmlElement>()) {
       _appendMeiChild(child, accumulator, voiceNumber, currentTimeSignature);
     }
+    _extras.takeTrailing(layerElement).forEach(accumulator.append);
   }
 
   /// Appends one MEI layer child. `<beam>`/`<tuplet>` are CONTAINERS (the common
@@ -4260,6 +4440,8 @@ class _MeiImportParser {
     TimeSignature? currentTimeSignature, {
     BeamType? beamOverride,
   }) {
+    // Control events anchored to this event (or to a container's first one).
+    _extras.takeBefore(child).forEach(accumulator.append);
     switch (child.name.local) {
       case 'beam':
         // Position-based beam types over the beamable (note/chord) children.
@@ -4289,6 +4471,7 @@ class _MeiImportParser {
         return;
       case 'tuplet':
         accumulator.startTuplet(
+          warn: _warn,
           actualNotes: _asInt(child.getAttribute('num')) ?? 3,
           normalNotes: _asInt(child.getAttribute('numbase')) ?? 2,
           timeSignature: currentTimeSignature,
@@ -4304,40 +4487,36 @@ class _MeiImportParser {
         accumulator.finishTuplet();
         return;
       case 'note':
-        final noteId = child.getAttribute('xml:id');
-        final note = _meiNote(
+        final note = _extras.refineNote(
           child,
-          voiceNumber: voiceNumber,
-          beamOverride: beamOverride,
-          slurOverride: noteId == null ? null : _slurById[noteId],
-          tieOverride: noteId == null ? null : _tieById[noteId],
-          warnings: warnings,
+          _meiNote(
+            child,
+            voiceNumber: voiceNumber,
+            beamOverride: beamOverride,
+            warnings: warnings,
+          ),
         );
         if (note == null) return;
         final tupletInfo = _meiTupletInfo(child);
         if (tupletInfo.startsTuplet) {
           accumulator.startTuplet(
+            warn: _warn,
             actualNotes: tupletInfo.actualNotes,
             normalNotes: tupletInfo.normalNotes,
             timeSignature: currentTimeSignature,
           );
         }
         accumulator.append(note);
-        // Control events (e.g. <dynam startid>) anchored to this note.
-        if (noteId != null) {
-          for (final extra in _afterNoteById[noteId] ?? const []) {
-            accumulator.append(extra);
-          }
-        }
         if (tupletInfo.endsTuplet) {
           accumulator.finishTuplet();
         }
         return;
       case 'rest':
-        final rest = _meiRest(child);
+        final rest = _extras.refineRest(child, _meiRest(child));
         final tupletInfo = _meiTupletInfo(child);
         if (tupletInfo.startsTuplet) {
           accumulator.startTuplet(
+            warn: _warn,
             actualNotes: tupletInfo.actualNotes,
             normalNotes: tupletInfo.normalNotes,
             timeSignature: currentTimeSignature,
@@ -4349,15 +4528,15 @@ class _MeiImportParser {
         }
         break;
       case 'chord':
-        final chord = _meiChord(
+        final chord = _extras.refineChord(
           child,
-          voiceNumber: voiceNumber,
-          warnings: warnings,
+          _meiChord(child, voiceNumber: voiceNumber, warnings: warnings),
         );
         if (chord == null) return;
         final tupletInfo = _meiTupletInfo(child);
         if (tupletInfo.startsTuplet) {
           accumulator.startTuplet(
+            warn: _warn,
             actualNotes: tupletInfo.actualNotes,
             normalNotes: tupletInfo.normalNotes,
             timeSignature: currentTimeSignature,
@@ -4418,6 +4597,17 @@ class _MeiImportParser {
           accumulator.append(barline);
         }
         break;
+      default:
+        _extras.appendOther(
+          child,
+          accumulator.append,
+          (inner) => _appendMeiChild(
+            inner,
+            accumulator,
+            voiceNumber,
+            currentTimeSignature,
+          ),
+        );
     }
   }
 }
@@ -4682,11 +4872,21 @@ List<int>? _meiMeterCounts(String? raw) {
 /// [commonGlyphs] is `true` only when the source asks for the C or cut C
 /// symbol: MEI draws a meter as numbers unless `@sym`/`@meter.sym` says
 /// otherwise.
-TimeSignature _meiMeterFromCounts(
+///
+/// Returns `null` when a group, their sum or [denominator] is out of
+/// `1..`[_maxRatioTerm] (see [_validatedMeter]).
+TimeSignature? _meiMeterFromCounts(
   List<int> counts,
   int denominator, {
   bool commonGlyphs = false,
 }) {
+  var total = 0;
+  for (final count in counts) {
+    if (!_isValidRatioTerm(count)) return null;
+    total += count;
+    if (total > _maxRatioTerm) return null;
+  }
+  if (!_isValidRatioTerm(denominator)) return null;
   if (counts.length > 1) {
     return TimeSignature.additive(groups: counts, denominator: denominator);
   }
@@ -4769,8 +4969,6 @@ Note? _meiNote(
   XmlElement noteElement, {
   required int voiceNumber,
   BeamType? beamOverride,
-  SlurType? slurOverride,
-  TieType? tieOverride,
   List<String>? warnings,
 }) {
   final rawStep = noteElement.getAttribute('pname');
@@ -4818,14 +5016,18 @@ Note? _meiNote(
     duration: Duration(
       _parseDurationType(noteElement.getAttribute('dur')) ??
           DurationType.quarter,
-      dots: _asInt(noteElement.getAttribute('dots')) ?? 0,
+      dots: _clampDots(
+        _asInt(noteElement.getAttribute('dots')) ?? 0,
+        warnings?.add,
+        'An MEI <note>',
+      ),
     ),
     beam: beamOverride ?? _parseBeamType(noteElement.getAttribute('beam')),
     articulations: _parseArticulationList(
       noteElement.getAttribute('artic')?.split(RegExp(r'\s+')),
     ),
-    tie: tieOverride ?? _parseTieType(noteElement.getAttribute('tie')),
-    slur: slurOverride ?? _parseSlurType(noteElement.getAttribute('slur')),
+    tie: _parseTieType(noteElement.getAttribute('tie')),
+    slur: _parseSlurType(noteElement.getAttribute('slur')),
     ornaments: _parseOrnamentList(noteElement.getAttribute('ornam')),
     voice: voiceNumber,
     isGraceNote: noteElement.getAttribute('grace') != null,
@@ -4880,7 +5082,11 @@ Rest _meiRest(XmlElement restElement) {
     duration: Duration(
       _parseDurationType(restElement.getAttribute('dur')) ??
           DurationType.quarter,
-      dots: _asInt(restElement.getAttribute('dots')) ?? 0,
+      dots: _clampDots(
+        _asInt(restElement.getAttribute('dots')) ?? 0,
+        null,
+        'An MEI <rest>',
+      ),
     ),
     ornaments: _parseOrnamentList(restElement.getAttribute('ornam')),
   );
@@ -4894,7 +5100,11 @@ Chord? _meiChord(
   final duration = Duration(
     _parseDurationType(chordElement.getAttribute('dur')) ??
         DurationType.quarter,
-    dots: _asInt(chordElement.getAttribute('dots')) ?? 0,
+    dots: _clampDots(
+      _asInt(chordElement.getAttribute('dots')) ?? 0,
+      null,
+      'An MEI <chord>',
+    ),
   );
 
   final List<Note> notes = <Note>[];

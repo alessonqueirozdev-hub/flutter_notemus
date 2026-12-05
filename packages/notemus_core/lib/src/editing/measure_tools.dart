@@ -44,12 +44,15 @@ Voice copyVoice(Voice voice, {List<MusicalElement>? elements}) => Voice(
 );
 
 /// Copies the mutable settings of [from] onto [to].
+///
+/// `Measure.inheritedTimeSignature` is not copied: it is an input hint the
+/// editor never writes (ADR-005, action item 8). The meter in force is read
+/// from the explicit time signatures instead (see [meterInForce]).
 void copySettings(Measure from, Measure to) {
   to
     ..autoBeaming = from.autoBeaming
     ..beamingMode = from.beamingMode
     ..manualBeamGroups = from.manualBeamGroups
-    ..inheritedTimeSignature = from.inheritedTimeSignature
     ..number = from.number
     ..isImplicit = from.isImplicit
     ..isIrregular = from.isIrregular;

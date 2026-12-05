@@ -1,0 +1,11 @@
+# Test tags for notemus_core.
+#
+# `fuzz` marks the fixed-seed fuzz run and the linear-scaling test. They take
+# a minute or two and their timing bounds are calibrated for one platform, so
+# CI runs them only in the Ubuntu `core` job:
+#
+#   dart test --exclude-tags fuzz   # everything else (all three OSes)
+#   dart test --tags fuzz           # only the fuzz run and the scaling test
+tags:
+  fuzz:
+    timeout: 4x
