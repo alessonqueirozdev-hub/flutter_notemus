@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei">
+        <music>
+          <body>
+            <mdiv>
+              <score>
+                <section>
+                  <measure n="1" right="rptend">
+                    <staff n="1">
+                      <repeatMark func="segno"/>
+                      <barLine form="dashed"/>
+                      <layer n="1">
+                        <note pname="c" oct="4" dur="4"/>
+                      </layer>
+                    </staff>
+                  </measure>
+                </section>
+              </score>
+            </mdiv>
+          </body>
+        </music>
+      </mei>

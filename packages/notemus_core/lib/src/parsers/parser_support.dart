@@ -269,7 +269,10 @@ Score _parseMeiScore(String source, {List<String>? warnings}) {
   final staffGrp = scoreElement?.findAllElements('staffGrp').firstOrNull;
 
   return Score(
-    title: header?.fileDescription.title,
+    // MEI requires a <title>; an empty one stands for "no title".
+    title: (header?.fileDescription.title.isEmpty ?? true)
+        ? null
+        : header!.fileDescription.title,
     subtitle: header?.fileDescription.subtitle,
     composer: composer,
     arranger: header?.fileDescription.contributors
@@ -925,7 +928,7 @@ BarlineType? _parseBarlineType(dynamic raw) {
       'rptboth': BarlineType.repeatBoth,
       'dbldashed': BarlineType.double,
       'dbldotted': BarlineType.double,
-      'dblheavy': BarlineType.heavy,
+      'dblheavy': BarlineType.heavyHeavy,
       'dotted': BarlineType.dashed,
       'invis': BarlineType.none,
     },
@@ -4200,7 +4203,11 @@ class _MeiImportParser {
     // an irregular bar that still counts — marking it implicit made the next
     // bar repeat its number — but it still lasts only as long as its content.
     final bool shortOfMeter = measureElement.getAttribute('metcon') == 'false';
-    final bool isImplicit = shortOfMeter && (isFirst || number == 0);
+    // A short bar with no @n at all is an uncounted bar too: numbered bars
+    // around it, and none on it, is how an uncounted bar is written.
+    final bool isImplicit =
+        shortOfMeter &&
+        (isFirst || number == 0 || measureElement.getAttribute('n') == null);
     final bool isIrregular = shortOfMeter && !isImplicit;
     final Map<int, _VoiceAccumulator> voices = <int, _VoiceAccumulator>{};
     final List<MusicalElement> metadataElements = <MusicalElement>[];

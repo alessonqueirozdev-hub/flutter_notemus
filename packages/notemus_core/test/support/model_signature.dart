@@ -126,8 +126,9 @@ String _syl(List<Syllable>? s) => s == null
     ? ''
     : s.map((x) => '${x.text}:${x.type.name}${x.italic ? 'i' : ''}').join('|');
 
+// The order of a note's slur boundaries carries no meaning; Note.slur does.
 String _slurs(Note n) =>
-    '${n.slur?.name ?? ''}{${n.slurs.map((e) => '${e.number}${e.type.name}').join(',')}}';
+    '${n.slur?.name ?? ''}{${(n.slurs.map((e) => '${e.number}${e.type.name}').toList()..sort()).join(',')}}';
 
 /// The content of one element, or null for elements that are not compared.
 String? elementToken(MusicalElement e) {

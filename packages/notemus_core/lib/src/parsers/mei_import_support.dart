@@ -575,13 +575,16 @@ class _MeiImportExtras {
 
   /// Beam position of [element] inside the nearest `<beam>` around it,
   /// counting the notes and chords of nested tuplets too; otherwise its
-  /// `@beam`.
-  static BeamType? _beamOf(XmlElement element) {
+  /// `@beam`. Grace notes inside a beam of ordinary notes are not part of
+  /// it. `decided` is false when MEI says nothing, so the importer's own
+  /// value stands.
+  static ({bool decided, BeamType? type}) _beamOf(XmlElement element) {
+    bool isGrace(XmlElement e) => e.getAttribute('grace') != null;
     for (var p = element.parent; p is XmlElement; p = p.parent) {
       final name = p.name.local;
       if (name == 'layer') break;
       if (name != 'beam') continue;
-      final beamable = <XmlElement>[];
+      var beamable = <XmlElement>[];
       void collect(XmlElement parent) {
         for (final c in parent.children.whereType<XmlElement>()) {
           final n = c.name.local;
@@ -594,13 +597,27 @@ class _MeiImportExtras {
       }
 
       collect(p);
+      if (beamable.any((e) => !isGrace(e))) {
+        if (isGrace(element)) {
+          return (decided: true, type: _beamAttribute(element));
+        }
+        beamable = beamable.where((e) => !isGrace(e)).toList();
+      }
       if (beamable.length < 2) break;
       final index = beamable.indexWhere((e) => identical(e, element));
       if (index < 0) break;
-      return index == 0
-          ? BeamType.start
-          : (index == beamable.length - 1 ? BeamType.end : BeamType.inner);
+      return (
+        decided: true,
+        type: index == 0
+            ? BeamType.start
+            : (index == beamable.length - 1 ? BeamType.end : BeamType.inner),
+      );
     }
+    final type = _beamAttribute(element);
+    return (decided: type != null, type: type);
+  }
+
+  static BeamType? _beamAttribute(XmlElement element) {
     final raw = element.getAttribute('beam')?.trim();
     if (raw == null || raw.isEmpty) return null;
     return switch (raw[0]) {
@@ -668,7 +685,7 @@ class _MeiImportExtras {
       duration: durationType == null || inChord
           ? note.duration
           : Duration(durationType, dots: note.duration.dots),
-      beam: inChord ? null : (_beamOf(element) ?? note.beam),
+      beam: inChord ? null : _beamOrDefault(element, note.beam),
       articulations: artics.articulations ?? note.articulations,
       tie: (id == null ? null : _tieType[id]) ?? note.tie,
       slur: (id == null ? null : _slurType[id]) ?? note.slur,
@@ -725,7 +742,7 @@ class _MeiImportExtras {
           (id == null ? null : _slurType[id]) ??
           chord.slur ??
           notes.firstOrNull?.slur,
-      beam: _beamOf(element) ?? chord.beam,
+      beam: _beamOrDefault(element, chord.beam),
       ornaments: [
         ...chord.ornaments,
         ...?_ornaments[element],
@@ -733,6 +750,11 @@ class _MeiImportExtras {
       ],
       voice: chord.voice,
     )..xmlId = id;
+  }
+
+  static BeamType? _beamOrDefault(XmlElement element, BeamType? fallback) {
+    final beam = _beamOf(element);
+    return beam.decided ? beam.type : fallback;
   }
 
   static Note _withChordValues(Note n, Duration duration, bool grace) => Note(

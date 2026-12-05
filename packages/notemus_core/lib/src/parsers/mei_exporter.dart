@@ -388,7 +388,12 @@ class _MeiWriter {
     final subtitle = fileDesc?.subtitle ?? score.subtitle;
 
     final contributors = <Contributor>[
-      ...?fileDesc?.contributors,
+      ...?fileDesc?.contributors.where(
+        (c) => c.role == ResponsibilityRole.composer,
+      ),
+      ...?fileDesc?.contributors.where(
+        (c) => c.role != ResponsibilityRole.composer,
+      ),
       if (fileDesc == null && score.composer != null)
         Contributor(name: score.composer!, role: ResponsibilityRole.composer),
       if (fileDesc == null && score.arranger != null)
@@ -432,8 +437,10 @@ class _MeiWriter {
       _el('title', {}, [XmlText(title)]),
       if (subtitle != null)
         _el('title', {'type': 'subtitle'}, [XmlText(subtitle)]),
-      for (final c in contributors)
-        if (dedicated.containsKey(c.role)) person(c, dedicated[c.role]!),
+      // Role by role, in the order the importer reads them back.
+      for (final role in dedicated.keys)
+        for (final c in contributors)
+          if (c.role == role) person(c, dedicated[role]!),
       if (others.isNotEmpty)
         _el('respStmt', {}, [
           for (final c in others)
@@ -452,7 +459,7 @@ class _MeiWriter {
         _el('date', {}, [XmlText(publication!.date!)]),
       if (availability != null)
         _el('availability', {}, [
-          _el('p', {}, [XmlText(availability)]),
+          _el('useRestrict', {}, [XmlText(availability)]),
         ]),
     ]);
 
@@ -844,19 +851,39 @@ class _MeiWriter {
 
   // ---------------------------------------------------------------- slurs
 
-  /// Pairs slur starts and ends across the whole staff, in time order, so a
-  /// slur may cross barlines. Returns, per measure index, the `<slur>` control
-  /// events that start in it.
+  /// Pairs slur starts and ends in time order across every staff of a
+  /// group (a piano part, say), so a slur may cross barlines and staves.
+  /// Returns, per measure index, the `<slur>` control events that start in
+  /// it.
   Map<int, List<XmlElement>> _pairSlurs(List<List<List<_VoiceLine>>> voices) {
     final result = <int, List<XmlElement>>{};
-    for (var s = 0; s < voices.length; s++) {
-      final open = <int, List<({String id, int measure, int layer})>>{};
-      for (var m = 0; m < voices[s].length; m++) {
-        final ordered = <({MusicalElement event, double onset, int layer})>[
-          for (final line in voices[s][m])
-            for (final ev in line.events)
-              (event: ev.event, onset: ev.onset, layer: line.number),
-        ];
+    var first = 0;
+    for (final group in score.staffGroups) {
+      final staffIndexes = [
+        for (var i = 0; i < group.staves.length; i++) first + i,
+      ];
+      first += group.staves.length;
+      final s = staffIndexes.first;
+      final measureCount = staffIndexes.fold<int>(
+        0,
+        (n, i) => voices[i].length > n ? voices[i].length : n,
+      );
+      final open =
+          <int, List<({String id, int measure, int staff, bool numbered})>>{};
+      for (var m = 0; m < measureCount; m++) {
+        final ordered =
+            <({MusicalElement event, double onset, int layer, int staff})>[
+              for (final i in staffIndexes)
+                if (m < voices[i].length)
+                  for (final line in voices[i][m])
+                    for (final ev in line.events)
+                      (
+                        event: ev.event,
+                        onset: ev.onset,
+                        layer: line.number,
+                        staff: i,
+                      ),
+            ];
         // Stable sort by onset keeps voice order for simultaneous events.
         final indexed = ordered.asMap().entries.toList()
           ..sort((a, b) {
@@ -871,24 +898,40 @@ class _MeiWriter {
             if (ev.event is Note) ev.event,
           ];
           for (final carrier in carriers) {
-            for (final slur in _slurEvents(carrier, ev.event)) {
+            // Ends first: a note that closes one slur and opens the next
+            // must not close the slur it opens.
+            final events = _slurEvents(carrier, ev.event).toList()
+              ..sort(
+                (a, b) => (a.type == SlurType.end ? 0 : 1).compareTo(
+                  b.type == SlurType.end ? 0 : 1,
+                ),
+              );
+            for (final slur in events) {
               final stack = open.putIfAbsent(slur.number, () => []);
               final id = _id(carrier);
               if (slur.type == SlurType.start) {
-                stack.add((id: id, measure: m, layer: ev.layer));
+                stack.add((
+                  id: id,
+                  measure: m,
+                  staff: ev.staff,
+                  numbered: carrier is Note && carrier.slurs.isNotEmpty,
+                ));
               } else if (slur.type == SlurType.end) {
                 if (stack.isEmpty) {
                   _warn(
-                    'Staff ${s + 1}, measure ${m + 1}: a slur end has no start;'
-                    ' it was not written.',
+                    'Staff ${ev.staff + 1}, measure ${m + 1}: a slur end has'
+                    ' no start; it was not written.',
                   );
                   continue;
                 }
                 final start = stack.removeLast();
                 (result[start.measure] ??= []).add(
                   _el('slur', {
-                    'staff': '${s + 1}',
-                    'n': '${slur.number}',
+                    'staff': start.staff == ev.staff
+                        ? '${start.staff + 1}'
+                        : '${start.staff + 1} ${ev.staff + 1}',
+                    // Numbered only when the model numbered it (Note.slurs).
+                    'n': start.numbered ? '${slur.number}' : null,
                     'startid': '#${start.id}',
                     'endid': '#$id',
                   }),
@@ -901,7 +944,7 @@ class _MeiWriter {
       for (final stack in open.values) {
         if (stack.isNotEmpty) {
           _warn(
-            'Staff ${s + 1}: ${stack.length} slur(s) never end; '
+            'Staff ${s + 1}: ${stack.length} slur(s) in its group never end; '
             'they were not written.',
           );
         }

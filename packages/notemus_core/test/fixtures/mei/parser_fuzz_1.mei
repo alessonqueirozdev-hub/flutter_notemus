@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei">
+  <meiHead><fileDesc><titleStmt><title>Fuzz</title></titleStmt></fileDesc></meiHead>
+  <music><body><mdiv><score>
+    <scoreDef><staffGrp><staffDef n="1" lines="5" clef.shape="G" clef.line="2" meter.count="4" meter.unit="4"/></staffGrp></scoreDef>
+    <section n="1">
+      <measure n="1"><staff n="1"><layer n="1">
+        <note xml:id="n1" pname="c" oct="5" dur="4"/>
+        <note xml:id="n2" pname="d" oct="5" dur="4"/>
+        <beam><note pname="e" oct="5" dur="8"/><note pname="f" oct="5" dur="8"/></beam>
+        <rest dur="4"/>
+      </layer></staff></measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>
