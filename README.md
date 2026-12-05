@@ -85,9 +85,10 @@ the same model:
   document in the test suites (24 fixtures, including a hand-written one with
   every construct), and a second export is byte-identical to the first.
 - **MusicXML → model → MEI → model**, measured on the engraving-bench corpus
-  (570 OpenScore Lieder and LilyPond test files): **99.90 %** of the model
-  items survive (416 288 of 416 694), 465 of the 570 models come back
-  identical, no file fails. What is lost: volta continuation markers, slurs
+  (570 OpenScore Lieder and LilyPond test files): **99.87 %** of the model
+  items survive (416 169 of 416 694), 451 of the 570 models come back
+  identical, no file fails. What is lost: volta continuation markers,
+  uncounted bars that have no number, slurs
   whose start or end is missing in the source, invisible and
   `heavyLight`/`tick`/`short` barlines, and quarter-tone alterations with no
   written accidental.

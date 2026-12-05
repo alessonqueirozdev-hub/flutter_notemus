@@ -26,8 +26,8 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   both directions, and to MIDI. Pure Dart and byte based, for the coming CLI.
 - **Measured round trips.** MEI → model → MEI → model is identical for all
   24 MEI fixtures, and the second export is byte-identical to the first.
-  MusicXML → MEI → model keeps 99.90 % of the model items of the 570-file
-  engraving-bench corpus (465 models identical, no failure). Exported MEI validates against the pinned MEI 5.1
+  MusicXML → MEI → model keeps 99.87 % of the model items of the 570-file
+  engraving-bench corpus (451 models identical, no failure). Exported MEI validates against the pinned MEI 5.1
   `mei-all.rng` in CI (xmllint) and renders without error in Verovio 6.4.1
   (`tool/verovio_check.py`).
 
