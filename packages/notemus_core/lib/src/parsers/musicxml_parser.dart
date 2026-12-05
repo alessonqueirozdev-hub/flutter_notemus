@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import '../../core/core.dart';
 import 'musicxml_container.dart';
+import 'musicxml_tablature.dart';
 import 'parser_support.dart';
 
 /// # Round-trip fidelity (Staff -> MusicXML -> Staff)
@@ -176,6 +177,7 @@ class MusicXMLParser {
                 numberToken: numbers[index],
                 staffLines: staff.lineCount,
                 transposition: staff.transposition,
+                staff: staff,
               );
             }
           },
@@ -345,6 +347,7 @@ class MusicXMLParser {
                   numberToken: numbers[m],
                   staffLines: part.staff.lineCount,
                   transposition: part.staff.transposition,
+                  staff: part.staff,
                 );
               }
             },
@@ -473,6 +476,7 @@ class MusicXMLParser {
                   numberToken: numbers[measureIndex],
                   staffLines: staffs[index].lineCount,
                   transposition: staffs[index].transposition,
+                  staff: staffs[index],
                 );
               }
             },
@@ -524,7 +528,13 @@ void _buildMeasureXml(
   String? numberToken,
   int staffLines = 5,
   Transposition? transposition,
+  Staff? staff,
 }) {
+  // Hammer-on / pull-off ENDS are written on the next note of the string,
+  // which may sit in a later bar, so they are resolved over the whole staff.
+  _activeLegatoStops = staff == null
+      ? const {}
+      : (_legatoStopsCache[staff] ??= _staffLegatoStops(staff));
   builder.element(
     'measure',
     nest: () {
@@ -546,7 +556,10 @@ void _buildMeasureXml(
 
       // A non-standard staff (percussion = 1 line, tablature = 4/6 lines) is
       // declared once, on the first measure, as <staff-details><staff-lines>.
-      final needsStaffDetails = number == 1 && staffLines != 5;
+      final tabTuning = staff?.tabTuning;
+      final capo = staff?.capo ?? 0;
+      final needsStaffDetails =
+          number == 1 && (staffLines != 5 || tabTuning != null || capo > 0);
 
       // The first measure always carries <divisions>; later measures only emit
       // <attributes> when a clef/key/time actually appears.
@@ -563,6 +576,13 @@ void _buildMeasureXml(
                   'clef',
                   nest: () {
                     final type = element.actualClefType;
+                    if (type == ClefType.tab6 || type == ClefType.tab4) {
+                      // MusicXML has one TAB sign; the string count is the
+                      // staff's <staff-lines>.
+                      builder.element('sign', nest: 'TAB');
+                      builder.element('line', nest: 5);
+                      return;
+                    }
                     final sign = type.name.startsWith('treble')
                         ? 'G'
                         : type.name.startsWith('bass')
@@ -617,7 +637,10 @@ void _buildMeasureXml(
             if (needsStaffDetails) {
               builder.element(
                 'staff-details',
-                nest: () => builder.element('staff-lines', nest: staffLines),
+                nest: () {
+                  builder.element('staff-lines', nest: staffLines);
+                  if (staff != null) writeMusicXmlStaffTuning(builder, staff);
+                },
               );
             }
             // <transpose> follows <staff-details>. It used to be dropped on
@@ -1146,6 +1169,9 @@ void _buildNoteXml(
           },
         );
       }
+      // `x` (dead) and parenthesised (ghost) tab noteheads; <notehead> goes
+      // after <time-modification>/<stem> and before <staff>/<beam>.
+      writeMusicXmlTabNotehead(builder, note);
       // Cross-staff display (keyboard music): the notehead is drawn on another
       // staff than its home one. Home staff is 1 in a single-Staff export.
       if (note.crossStaffMove != 0) {
@@ -1184,12 +1210,23 @@ void _buildNoteXml(
           if (!articulationNames.contains(_techniqueToString(t.type))) t,
       ];
       final hasTremolo = note.tremoloStrokes > 0;
+      final legatoStop = _activeLegatoStops[note];
+      final hasTabTechnical = hasMusicXmlTabTechnical(
+        note,
+        legatoStop: legatoStop,
+      );
+      final slideArticulation = musicXmlSlideArticulation(note);
+      final startsSlide = startsMusicXmlSlide(note);
       final bool hasTupletNotation =
           tupletEdge != null && tupletEdge != _TupletEdge.inner;
       if (articulations.isNotEmpty ||
           note.slur != null ||
           ornamentNames.isNotEmpty ||
           technicalTechniques.isNotEmpty ||
+          hasTabTechnical ||
+          slideArticulation != null ||
+          startsSlide ||
+          _activeSlideStops.contains(note) ||
           hasTremolo ||
           hasTupletNotation) {
         builder.element(
@@ -1202,6 +1239,18 @@ void _buildNoteXml(
                   'type',
                   note.slur == SlurType.end ? 'stop' : 'start',
                 ),
+              );
+            }
+            if (_activeSlideStops.contains(note)) {
+              builder.element(
+                'slide',
+                nest: () => builder.attribute('type', 'stop'),
+              );
+            }
+            if (startsSlide) {
+              builder.element(
+                'slide',
+                nest: () => builder.attribute('type', 'start'),
               );
             }
             if (hasTupletNotation) {
@@ -1235,22 +1284,30 @@ void _buildNoteXml(
                 },
               );
             }
-            if (technicalTechniques.isNotEmpty) {
+            if (technicalTechniques.isNotEmpty || hasTabTechnical) {
               builder.element(
                 'technical',
                 nest: () {
                   for (final technique in technicalTechniques) {
                     _buildTechnicalChild(builder, technique);
                   }
+                  writeMusicXmlTabTechnical(
+                    builder,
+                    note,
+                    legatoStop: legatoStop,
+                  );
                 },
               );
             }
-            if (articulations.isNotEmpty) {
+            if (articulations.isNotEmpty || slideArticulation != null) {
               builder.element(
                 'articulations',
                 nest: () {
                   for (final articulation in articulations) {
                     builder.element(_articulationToString(articulation));
+                  }
+                  if (slideArticulation != null) {
+                    builder.element(slideArticulation);
                   }
                 },
               );
@@ -1647,4 +1704,42 @@ String _dynamicTypeToString(DynamicType type) {
     // crescendo/diminuendo are emitted as <wedge>, never as <dynamics>.
     _ => 'other-dynamics',
   };
+}
+
+/// Hammer-on / pull-off ends of the staff being exported, per note (see
+/// [musicXmlLegatoStops]). Set by [_buildMeasureXml].
+Map<Note, TabLegato> _activeLegatoStops = const {};
+
+/// Notes that end a slide of the staff being exported.
+Set<Note> get _activeSlideStops =>
+    _slideStopsCache[_activeLegatoStops] ?? const <Note>{};
+
+final Expando<Map<Note, TabLegato>> _legatoStopsCache = Expando();
+final Expando<Set<Note>> _slideStopsCache = Expando();
+
+/// Legato and slide ends of [staff], resolved per voice across its bars.
+Map<Note, TabLegato> _staffLegatoStops(Staff staff) {
+  final byVoice = <int, List<MusicalElement>>{};
+  for (final measure in staff.measures) {
+    if (measure is MultiVoiceMeasure) {
+      for (final v in measure.sortedVoices) {
+        byVoice.putIfAbsent(v.number, () => []).addAll(v.elements);
+      }
+    } else {
+      for (final e in measure.elements) {
+        final voice = e is Note
+            ? (e.voice ?? 1)
+            : (e is Chord ? (e.voice ?? 1) : 1);
+        byVoice.putIfAbsent(voice, () => []).add(e);
+      }
+    }
+  }
+  final stops = Map<Note, TabLegato>.identity();
+  final slides = Set<Note>.identity();
+  for (final elements in byVoice.values) {
+    stops.addAll(musicXmlLegatoStops(elements));
+    slides.addAll(musicXmlSlideStops(elements));
+  }
+  _slideStopsCache[stops] = slides;
+  return stops;
 }
