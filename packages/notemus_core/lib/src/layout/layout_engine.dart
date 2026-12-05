@@ -3245,11 +3245,13 @@ class LayoutEngine {
     final leadIn =
         _syllableOverhang(currentElement) + _syllableOverhang(previousElement);
 
-    if (_spacingScale < 1.0) {
+    if (spacingScale < 1.0) {
       // Squeezing takes room from the rhythm only. The accidental's width
       // and a syllable's overhang are ink that has to fit whatever the
       // spacing; scaling them too ran accidentals into the previous note and
-      // lyrics into each other on every squeezed system.
+      // lyrics into each other on every squeezed system. (The single-staff
+      // emergency compression of an over-wide bar keeps its old arithmetic,
+      // so layouts at the default scale are unchanged to the bit.)
       spacing *= _spacingScale;
       spacing += _leftExtent(currentElement);
       if (leadIn > 0) spacing += leadIn;
