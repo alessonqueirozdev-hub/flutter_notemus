@@ -354,19 +354,11 @@ void main() {
               'being tested',
         );
 
-        // Find the system holding the rest (the same one in both, since the
-        // extra TimeSignature only widens one bar slightly).
-        (double, double)? found;
-        var foundSystem = -1;
-        for (var s = 0; s < inherited.systemCount; s++) {
-          final pair = restAndBarline(inherited, s);
-          if (pair != null) {
-            found = pair;
-            foundSystem = s;
-            break;
-          }
-        }
-        expect(found, isNotNull, reason: 'the full-bar rest was never placed');
+        // The system holding the rest. The two scores may break differently
+        // (the re-declared meter widens bar 6, and the line breaker squeezes
+        // every system to the line), so each is looked up on its own.
+        final foundSystem = inherited.systemOfMeasure(6)!;
+        final declaredSystem = declared.systemOfMeasure(6)!;
         expect(
           foundSystem,
           greaterThan(0),
@@ -375,33 +367,46 @@ void main() {
               'the trap is only sprung from system 2 on',
         );
 
-        final (restX, barlineX) = found!;
-        // Centred means the rest sits well right of the bar's content edge. The
-        // uncentred (broken) placement is the content edge itself, so comparing
-        // against the OTHER staff's note X on the same system is the sharpest
-        // available yardstick: a centred rest is right of it by half the slack.
-        final leftEdge = inherited
-            .alignedSystem(foundSystem)
-            .first
-            .where((pe) => pe.element is Clef || pe.element is Rest)
-            .map((pe) => pe.position.dx)
-            .reduce((a, b) => a < b ? a : b);
-        expect(
-          restX,
-          greaterThan(leftEdge),
-          reason: 'the rest was not moved at all',
-        );
-        expect(barlineX - restX, greaterThan(0));
+        /// The room left of the rest (from the barline or attributes before
+        /// it) over the room right of it (to the closing barline). Centring
+        /// moves the rest right by half the bar's slack, so a centred rest has
+        /// clearly more room on its left (measured 30 px against 20, 1.5); a
+        /// rest left at the start of its bar has less (23 against 27, 0.85,
+        /// measured with the inherited meter deliberately dropped).
+        double leftOverRight(GrandStaffPainter painter, int system) {
+          final top = painter.alignedSystem(system).first;
+          var start = 0.0;
+          double? rest;
+          for (final pe in top) {
+            final e = pe.element;
+            if (e is Rest) {
+              rest = pe.position.dx;
+            } else if (rest == null &&
+                (e is Barline ||
+                    e is Clef ||
+                    e is KeySignature ||
+                    e is TimeSignature)) {
+              start = pe.position.dx;
+            } else if (rest != null && e is Barline) {
+              return (rest - start) / (pe.position.dx - rest);
+            }
+          }
+          fail('the full-bar rest was never placed');
+        }
 
-        // The decisive check: inheriting the meter must place the rest exactly
-        // where declaring it in the same bar does.
-        final declaredPair = restAndBarline(declared, foundSystem);
-        expect(declaredPair, isNotNull);
-        final slackInherited = barlineX - restX;
-        final slackDeclared = declaredPair!.$2 - declaredPair.$1;
+        // The decisive check: inheriting the meter must centre the rest as
+        // declaring it in the same bar does. The two layouts are not compared
+        // position for position: the re-declared meter takes room inside the
+        // bar, and the line breaker squeezes the two scores' systems to
+        // different scales.
         expect(
-          slackInherited,
-          closeTo(slackDeclared, 0.5),
+          leftOverRight(declared, declaredSystem),
+          greaterThan(1.15),
+          reason: 'the yardstick itself: a declared meter centres the rest',
+        );
+        expect(
+          leftOverRight(inherited, foundSystem),
+          greaterThan(1.15),
           reason:
               'the wrapped system lost its inherited meter: the full-bar '
               'rest was centred when the meter was re-declared in the bar and '

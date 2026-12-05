@@ -235,9 +235,10 @@ void main() {
           metadata: metadata,
         );
 
-        // Measured: the painter places its last element at x = 679.99 and the
-        // content edge (brace pad + element + trailing air) lands at 718.39.
-        expect(contentWidth, greaterThan(requestedWidth * 3));
+        // Measured: the content edge (brace pad + element + trailing air)
+        // lands at 418.39. It was 718.39 before the line breaker learned to
+        // squeeze a system; the bar still cannot fit 200 px.
+        expect(contentWidth, greaterThan(requestedWidth * 2));
 
         final layout = ScoreRasterizer.layoutGroup(
           group: group,
@@ -268,9 +269,11 @@ void main() {
     test(
       'no rasterized page exceeds the documented maximum texture dimension',
       () async {
-        // 60 bars wrap into 20 systems: measured 5064 logical px, which the
+        // 60 bars wrapped into 20 systems: measured 5064 logical px, which the
         // unguarded path turned into a 10128 px tall texture at pixelRatio 2.
-        final group = _pianoGroup(bars: 60);
+        // Squeezed systems hold more bars since the optimal line breaker, so
+        // the fixture now has 120.
+        final group = _pianoGroup(bars: 120);
 
         final single = await ScoreRasterizer.renderGroupToPage(
           group: group,

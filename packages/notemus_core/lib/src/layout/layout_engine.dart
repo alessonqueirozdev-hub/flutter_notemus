@@ -269,6 +269,11 @@ class LayoutCursor {
   /// MusicXML/MEI citations.
   final OctaveSpanTimeline octaveTimeline;
 
+  /// Factor on [LayoutEngine.barlineTrailingSpace], the space a barline leaves
+  /// before the next measure. 1.0 except when a system is laid out tighter
+  /// than natural spacing (see [LayoutEngine.spacingScale]).
+  final double trailingSpaceScale;
+
   /// Displacement resolved for the element most recently passed to
   /// [addElement], so [activeOctaveShift] answers for the same point the
   /// caller just placed.
@@ -285,6 +290,7 @@ class LayoutCursor {
     this.noteOctaveShifts,
     this.octaveTimeline = OctaveSpanTimeline.empty,
     this.chordGeometry,
+    this.trailingSpaceScale = 1.0,
   }) : _currentX = systemMargin,
        _currentY =
            staffSpace *
@@ -339,7 +345,9 @@ class LayoutCursor {
         staffBaselineY: _currentY,
       ),
     );
-    advance(LayoutEngine.barlineTrailingSpace * staffSpace);
+    advance(
+      LayoutEngine.barlineTrailingSpace * staffSpace * trailingSpaceScale,
+    );
   }
 
   /// Adds double barline final (end of the peça)
@@ -357,7 +365,9 @@ class LayoutCursor {
         staffBaselineY: _currentY,
       ),
     );
-    advance(LayoutEngine.barlineTrailingSpace * staffSpace);
+    advance(
+      LayoutEngine.barlineTrailingSpace * staffSpace * trailingSpaceScale,
+    );
   }
 
   void endMeasure() {
@@ -984,6 +994,22 @@ class LayoutEngine {
   /// piece ended on every line.
   final bool continuesAfter;
 
+  /// Factor on the rhythmic (duration-dependent) spacing of every measure.
+  ///
+  /// 1.0 is natural spacing. A line breaker that justifies systems lays each
+  /// one out at the scale that makes it exactly as wide as the line: below 1
+  /// to squeeze a system, above 1 to stretch it. Glyph advances never scale,
+  /// and two noteheads never come closer than the engine's minimum gap. When
+  /// the scale is below 1, the space before and after each barline shrinks
+  /// with it, down to half of its natural size.
+  final double spacingScale;
+
+  /// Factor on the barline paddings for [spacingScale]: the scale itself
+  /// when squeezing, never below 0.5, and 1 when stretching (a stretched
+  /// system puts its extra room between the notes, not around the barlines).
+  double get _paddingScale =>
+      spacingScale >= 1.0 ? 1.0 : (spacingScale < 0.5 ? 0.5 : spacingScale);
+
   // Fix: SMuFL: Larguras agora consultadas dinamicamente of the metadata
   // Valores de fallback mantidos for compatibilidade
   static const double _gClefWidthFallback = 2.684;
@@ -1052,7 +1078,10 @@ class LayoutEngine {
     this.continuesAfter = false,
     spacing.SpacingPreferences? spacingPreferences,
     TextMeasurer? textMeasurer,
-  }) : textMeasurer = textMeasurer ?? const ApproximateTextMeasurer() {
+    this.spacingScale = 1.0,
+  }) : assert(spacingScale > 0, 'spacingScale must be positive'),
+       textMeasurer = textMeasurer ?? const ApproximateTextMeasurer() {
+    _spacingScale = spacingScale;
     // Initialise spacing engine
     _spacingPreferences =
         spacingPreferences ?? spacing.SpacingPreferences.normal;
@@ -1267,6 +1296,7 @@ class LayoutEngine {
       noteOctaveShifts: _noteOctaveShifts,
       octaveTimeline: _octaveTimeline,
       chordGeometry: _resolveChordGeometry,
+      trailingSpaceScale: _paddingScale,
     );
 
     final List<PositionedElement> positionedElements = [];
@@ -1409,10 +1439,9 @@ class LayoutEngine {
       final headroom = usable - (cursor.currentX - cursor.systemMargin);
       var overflowingMeasure = false;
       if (measureWidth > headroom && headroom > 0) {
-        _spacingScale = (headroom / measureWidth).clamp(
-          minimumSpacingScale,
-          1.0,
-        );
+        _spacingScale =
+            spacingScale *
+            (headroom / measureWidth).clamp(minimumSpacingScale, 1.0);
         // The compression bottomed out: remember it, and report only after the
         // bar has actually been laid out, so the factor quoted is the REAL
         // overflow and not the pre-pass estimate. Measured on the 40-whole-note
@@ -1427,7 +1456,7 @@ class LayoutEngine {
         positionedElements,
         cursor.isFirstMeasureInSystem,
       );
-      _spacingScale = 1.0;
+      _spacingScale = spacingScale;
       if (overflowingMeasure && !_measuring) {
         _recordOverflowWarning(
           measureIndex: i,
@@ -1456,16 +1485,16 @@ class LayoutEngine {
       if (!nextMeasureStartsWithBarline && !currentMeasureEndsWithBarline) {
         if (isLast && !continuesAfter) {
           // Double barline Final
-          cursor.advance(measureEndPadding * staffSpace);
+          cursor.advance(measureEndPadding * staffSpace * _paddingScale);
           cursor.addDoubleBarline(positionedElements, onset: onsetCursor);
         } else {
           // BARLINE NORMAL between measures
-          cursor.advance(measureEndPadding * staffSpace);
+          cursor.advance(measureEndPadding * staffSpace * _paddingScale);
           cursor.addBarline(positionedElements, onset: onsetCursor);
         }
       } else {
         // Measure ends with barline Or next começa with barline - only add padding
-        cursor.advance(measureEndPadding * staffSpace);
+        cursor.advance(measureEndPadding * staffSpace * _paddingScale);
       }
 
       cursor.endMeasure();
@@ -1852,7 +1881,7 @@ class LayoutEngine {
     final scrap = <PositionedElement>[];
     final savedScale = _spacingScale;
     try {
-      _spacingScale = 1.0;
+      _spacingScale = spacingScale;
       _measuring = true;
       _layoutMeasureCursor(measure, probe, scrap, isFirstInSystem);
     } finally {
@@ -3209,17 +3238,26 @@ class LayoutEngine {
     // left of its notehead into THIS gap. The real metadata advance is used,
     // not a flat constant: `accidentalDoubleFlat` is 1.652 staff spaces wide
     // against `accidentalNatural`'s 0.672, and a constant cannot serve both.
-    spacing += _leftExtent(currentElement);
-
     // A lyric syllable is centred on its notehead, so its left half hangs into
     // this gap. Without this a long syllable simply overlapped the previous
     // note (measured: "Extraordinarily" produced exactly the same spacing as no
     // syllable at all).
     final leadIn =
         _syllableOverhang(currentElement) + _syllableOverhang(previousElement);
-    if (leadIn > 0) spacing += leadIn;
 
-    spacing *= _spacingScale;
+    if (_spacingScale < 1.0) {
+      // Squeezing takes room from the rhythm only. The accidental's width
+      // and a syllable's overhang are ink that has to fit whatever the
+      // spacing; scaling them too ran accidentals into the previous note and
+      // lyrics into each other on every squeezed system.
+      spacing *= _spacingScale;
+      spacing += _leftExtent(currentElement);
+      if (leadIn > 0) spacing += leadIn;
+    } else {
+      spacing += _leftExtent(currentElement);
+      if (leadIn > 0) spacing += leadIn;
+      spacing *= _spacingScale;
+    }
 
     // Never let compression (or an ultra-short duration) push two noteheads
     // into each other.
@@ -3337,7 +3375,13 @@ class LayoutEngine {
     // when this gap is applied, so the floor only has to cover what the CURRENT
     // element hangs to its left, plus air. Adding the previous extent here
     // would double-count it.
-    return _leftExtent(currentElement) + head * 0.9;
+    // A system the line breaker squeezes ([spacingScale] below 1) may bring
+    // the heads closer, down to 0.54 of a head of air at a scale of 0.6 or
+    // less; at natural spacing the floor is unchanged.
+    final air = spacingScale >= 1.0
+        ? 0.9
+        : 0.9 * (spacingScale < 0.6 ? 0.6 : spacingScale);
+    return _leftExtent(currentElement) + head * air;
   }
 
   /// Meter assumed for a bar under no meter at all — one that comes before any

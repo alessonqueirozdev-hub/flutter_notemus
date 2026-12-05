@@ -376,6 +376,7 @@ class LayoutEngine {
     int measureNumberOffset = 0,
     bool continuesAfter = false,
     spacing.SpacingPreferences? spacingPreferences,
+    double spacingScale = 1.0,
   }) : _core = core.LayoutEngine(
          staff,
          availableWidth: availableWidth,
@@ -386,6 +387,7 @@ class LayoutEngine {
          continuesAfter: continuesAfter,
          spacingPreferences: spacingPreferences,
          textMeasurer: const FlutterTextMeasurer(),
+         spacingScale: spacingScale,
        ) {
     _register();
   }
@@ -485,6 +487,9 @@ class LayoutEngine {
   /// anacrusis numbering wrong), the offset is passed here and the count
   /// continues from it (see [displayMeasureNumbers]).
   int get measureNumberOffset => _core.measureNumberOffset;
+
+  /// See the core `LayoutEngine.spacingScale`.
+  double get spacingScale => _core.spacingScale;
 
   /// Whether the music carries on after this [staff]'s last bar — true for a
   /// wrapped system that `GrandStaffPainter` lays out on its own. The last bar

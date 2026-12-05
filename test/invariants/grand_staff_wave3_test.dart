@@ -62,7 +62,7 @@ void main() {
   ];
 
   group('M-01 mid-voice clef change drives the system restatement', () {
-    // Ten polyphonic bars, one per system at 400 px, with a bass clef written
+    // Ten polyphonic bars, a few per system at 400 px, with a bass clef written
     // in the MIDDLE of voice 1 of bar 3 (index 2).
     List<Staff> tenBars() {
       final measures = <Measure>[];
@@ -105,16 +105,22 @@ void main() {
 
     test('every system after the change restates BASS, not treble', () {
       final painter = painterFor(tenBars(), availableWidth: 400);
-      expect(painter.systemCount, 10);
+      // Squeezed systems hold more than one bar since the optimal line
+      // breaker; what matters is where the change falls.
+      expect(painter.systemCount, greaterThan(2));
+      final changeSystem = painter.systemOfMeasure(2)!;
+      expect(changeSystem, lessThan(painter.systemCount - 1));
 
       // Before the change: treble.
-      expect(clefsOf(painter, 0, 0), ['treble@30']);
-      expect(clefsOf(painter, 1, 0), ['treble@30']);
+      for (var system = 0; system < changeSystem; system++) {
+        expect(clefsOf(painter, system, 0), ['treble@30']);
+      }
 
-      // The bar that CARRIES the change still opens with the old clef and then
-      // changes mid-bar. The old code printed no head clef here at all,
-      // because it suppressed the restatement on "the bar has a clef".
-      final onChange = clefsOf(painter, 2, 0);
+      // The system holding the bar that CARRIES the change opens with the old
+      // clef and then changes mid-bar. The old code printed no head clef
+      // there at all, because it suppressed the restatement on "the bar has
+      // a clef".
+      final onChange = clefsOf(painter, changeSystem, 0);
       expect(onChange.first, 'treble@30');
       expect(onChange.length, 2);
       expect(onChange[1], startsWith('bass@'));
@@ -122,10 +128,16 @@ void main() {
       // After the change every system must restate BASS. Measured before the
       // fix: 'treble@30' on systems 3..9 — a twelfth of silent error on every
       // note of those bars.
-      for (var system = 3; system < painter.systemCount; system++) {
-        expect(clefsOf(painter, system, 0), [
-          'bass@30',
-        ], reason: 'system $system restated the wrong clef');
+      for (
+        var system = changeSystem + 1;
+        system < painter.systemCount;
+        system++
+      ) {
+        expect(
+          clefsOf(painter, system, 0),
+          ['bass@30'],
+          reason: 'system $system restated the wrong clef',
+        );
       }
     });
   });

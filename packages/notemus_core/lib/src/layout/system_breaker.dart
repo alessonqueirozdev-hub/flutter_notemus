@@ -96,6 +96,7 @@ class MeasureSpan {
 class SystemBreakerOptions {
   /// Options with the defaults the score painters use.
   const SystemBreakerOptions({
+    this.idealScale = 1.0,
     this.minimumScale = 0.6,
     this.stretchTolerance = 1.8,
     this.linePenalty = 10.0,
@@ -103,8 +104,14 @@ class SystemBreakerOptions {
     this.raggedLast = true,
     this.optimalLimit = 20000,
     this.greedyScale = 0.85,
-  }) : assert(minimumScale > 0 && minimumScale < 1),
-       assert(stretchTolerance > 1);
+  }) : assert(minimumScale > 0 && minimumScale < idealScale),
+       assert(stretchTolerance > idealScale);
+
+  /// The spacing scale a system is best laid out at (badness 0). 1 is the
+  /// layout's natural spacing; a lower value packs more measures per system,
+  /// treating the natural spacing as generous. The last system of a ragged
+  /// layout is never stretched past 1.
+  final double idealScale;
 
   /// The tightest spacing scale a system may be squeezed to. A system that
   /// would need less is not considered, unless it holds a single measure (a
@@ -355,18 +362,19 @@ abstract final class SystemBreaker {
     bool isLast,
     SystemBreakerOptions options,
   ) {
-    if (scale >= 1.0 && isLast && options.raggedLast) {
+    final ideal = options.idealScale;
+    if (scale >= ideal && isLast && options.raggedLast) {
       return (badness: 0.0, fitnessClass: 1);
     }
-    if (scale < 1.0) {
-      final r = math.min(1.0, (1.0 - scale) / (1.0 - options.minimumScale));
+    if (scale < ideal) {
+      final r = math.min(1.0, (ideal - scale) / (ideal - options.minimumScale));
       return (badness: 100.0 * r * r * r, fitnessClass: r > 0.5 ? 0 : 1);
     }
     if (scale == double.infinity) {
       // Nothing elastic and it fits: a line of fixed-width material only.
       return (badness: 0.0, fitnessClass: 1);
     }
-    final r = (scale - 1.0) / (options.stretchTolerance - 1.0);
+    final r = (scale - ideal) / (options.stretchTolerance - ideal);
     final badness = math.min(10000.0, 100.0 * r * r * r);
     return (badness: badness, fitnessClass: r <= 0.5 ? 1 : (r <= 1.0 ? 2 : 3));
   }

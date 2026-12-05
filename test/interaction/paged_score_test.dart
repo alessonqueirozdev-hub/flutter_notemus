@@ -399,7 +399,14 @@ void main() {
           t.widget<CustomPaint>(_painterFinder.first).painter!
               as GrandStaffPainter;
       final pages = painter.pages(maxHeight: 842 - 80);
-      await t.tapAt(t.getCenter(find.byType(PageView)));
+      // Down the middle of the page, from the top, until the tap lands on a
+      // staff: where the systems fall depends on the line breaker, and the
+      // last page may hold only a few systems.
+      final centre = t.getCenter(find.byType(PageView));
+      for (var dy = -380.0; bars.isEmpty && dy < 380; dy += 12) {
+        await t.tapAt(centre + Offset(0, dy));
+        await t.pump(const Duration(milliseconds: 400));
+      }
       expect(bars, isNotEmpty);
       final system = painter.systemOfMeasure(bars.last.measureIndex)!;
       expect(pageOfSystem(pages, system), 1);
