@@ -3637,6 +3637,32 @@ class LayoutEngine {
     return worst;
   }
 
+  /// How far the ink of [elements] reaches above and below the MIDDLE line of
+  /// its staff, in pixels, for a layout on one system (the layout of one
+  /// system of a score, as the score painters make them). Never less than the
+  /// staff itself (two staff spaces each way).
+  ///
+  /// [contentTopOverflow] and [contentBottomOverflow] answer a different
+  /// question, how much MORE room than a default margin the music needs, and
+  /// clamp at zero: they cannot say how close two systems may be stacked on a
+  /// page. This can.
+  ({double above, double below}) inkExtent(List<PositionedElement> elements) {
+    var above = 2.0 * staffSpace;
+    var below = 2.0 * staffSpace;
+    for (final positioned in elements) {
+      final baseline =
+          (positioned.system * systemHeightSpaces + firstBaselineSpaces) *
+          staffSpace;
+      final up =
+          (baseline - positioned.position.dy) + _aboveStaffExtent(positioned);
+      if (up > above) above = up;
+      final down =
+          (positioned.position.dy - baseline) + _belowStaffExtent(positioned);
+      if (down > below) below = down;
+    }
+    return (above: above, below: below);
+  }
+
   /// How much taller than the default bottom margin this score needs below the
   /// last staff line, in pixels. Zero when everything fits.
   ///

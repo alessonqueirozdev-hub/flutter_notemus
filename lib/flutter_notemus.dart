@@ -139,6 +139,10 @@ export 'src/export/export.dart';
 // their own `CustomPaint` need the type to be public.
 export 'src/rendering/grand_staff_painter.dart'
     show GrandStaffPainter, staffGroupsSignature;
+// A score engraved on real pages (PageFormat from notemus_core): what
+// PagedScoreView shows with a pageFormat, what PdfExporter.exportPages
+// prints, and the PNG export per page.
+export 'src/rendering/score_pages.dart' show ScorePages;
 
 /// The main Flutter widget for rendering music notation.
 ///

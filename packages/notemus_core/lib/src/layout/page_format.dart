@@ -249,6 +249,8 @@ class PageFormat {
     this.systemGapSpaces = 8.0,
     this.maxSystemGapFactor = 2.5,
     this.justifyLastPageFill = 0.7,
+    this.headerText,
+    this.footerText,
   }) : assert(systemGapSpaces >= 0),
        assert(maxSystemGapFactor >= 1),
        assert(justifyLastPageFill >= 0 && justifyLastPageFill <= 1);
@@ -305,15 +307,37 @@ class PageFormat {
   /// at the top.
   final double justifyLastPageFill;
 
+  /// A running header printed at the top of every page after the first, in
+  /// the space [headerHeightMm] reserves (none when that is 0). The
+  /// placeholders `{page}`, `{pages}`, `{title}` and `{composer}` are
+  /// replaced; see [expand].
+  final String? headerText;
+
+  /// A footer printed at the bottom of every page, left of the page number
+  /// area, with the same placeholders as [headerText].
+  final String? footerText;
+
+  /// [template] with `{page}`, `{pages}`, `{title}` and `{composer}`
+  /// replaced (a missing title or composer becomes empty text).
+  static String expand(
+    String template, {
+    required int page,
+    required int pages,
+    String? title,
+    String? composer,
+  }) => template
+      .replaceAll('{page}', '$page')
+      .replaceAll('{pages}', '$pages')
+      .replaceAll('{title}', title ?? '')
+      .replaceAll('{composer}', composer ?? '');
+
   /// Page width in mm, after the orientation.
-  double get widthMm => orientation == PageOrientation.portrait
-      ? _short
-      : _long;
+  double get widthMm =>
+      orientation == PageOrientation.portrait ? _short : _long;
 
   /// Page height in mm, after the orientation.
-  double get heightMm => orientation == PageOrientation.portrait
-      ? _long
-      : _short;
+  double get heightMm =>
+      orientation == PageOrientation.portrait ? _long : _short;
 
   double get _short =>
       paper.widthMm < paper.heightMm ? paper.widthMm : paper.heightMm;
@@ -326,11 +350,7 @@ class PageFormat {
   /// Height of the printable area left for music and the title block, after
   /// the margins, header and footer, mm.
   double get contentHeightMm =>
-      heightMm -
-      margins.top -
-      margins.bottom -
-      headerHeightMm -
-      footerHeightMm;
+      heightMm - margins.top - margins.bottom - headerHeightMm - footerHeightMm;
 
   /// One staff space, mm.
   double get staffSpaceMm => staffSize.spaceMm;
@@ -372,6 +392,8 @@ class PageFormat {
     double? systemGapSpaces,
     double? maxSystemGapFactor,
     double? justifyLastPageFill,
+    String? headerText,
+    String? footerText,
   }) => PageFormat(
     paper: paper ?? this.paper,
     orientation: orientation ?? this.orientation,
@@ -387,6 +409,8 @@ class PageFormat {
     systemGapSpaces: systemGapSpaces ?? this.systemGapSpaces,
     maxSystemGapFactor: maxSystemGapFactor ?? this.maxSystemGapFactor,
     justifyLastPageFill: justifyLastPageFill ?? this.justifyLastPageFill,
+    headerText: headerText ?? this.headerText,
+    footerText: footerText ?? this.footerText,
   );
 
   @override
@@ -405,7 +429,9 @@ class PageFormat {
       other.hideEmptyStaves == hideEmptyStaves &&
       other.systemGapSpaces == systemGapSpaces &&
       other.maxSystemGapFactor == maxSystemGapFactor &&
-      other.justifyLastPageFill == justifyLastPageFill;
+      other.justifyLastPageFill == justifyLastPageFill &&
+      other.headerText == headerText &&
+      other.footerText == footerText;
 
   @override
   int get hashCode => Object.hash(
@@ -423,5 +449,7 @@ class PageFormat {
     systemGapSpaces,
     maxSystemGapFactor,
     justifyLastPageFill,
+    headerText,
+    footerText,
   );
 }
