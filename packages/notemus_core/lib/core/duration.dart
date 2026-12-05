@@ -1,5 +1,7 @@
 // lib/src/music_model/duration.dart
 
+import 'dart:math' as math;
+
 /// Define os tipos de duração rítmica.
 ///
 /// Inclui todas as durações do MEI v5: de [maxima] (8 semibreves) a
@@ -173,17 +175,16 @@ class MusicDuration {
 
   /// Calcula a duração real incluindo pontos de aumento.
   /// Fórmula: valor_original + (valor_original * 0.5^1) + (valor_original * 0.5^2) + ...
+  ///
+  /// Closed form of that series: `value × (2 − 0.5^dots)`. It used to be summed
+  /// one dot at a time, so a duration with `dots` near 2^63 (which a JSON
+  /// document could ask for) looped for ever. The two agree exactly for every
+  /// realistic dot count, since each term is a power of two. A negative
+  /// [dots] counts as none.
   double get absoluteValue {
-    double value = type.value;
-    double addedValue = 0;
-    double currentDot = type.value * 0.5;
-
-    for (int i = 0; i < dots; i++) {
-      addedValue += currentDot;
-      currentDot *= 0.5;
-    }
-
-    return value + addedValue;
+    final double value = type.value;
+    if (dots <= 0) return value;
+    return value * (2.0 - math.pow(0.5, dots < 64 ? dots : 64));
   }
 
   /// Duas durações são iguais quando têm o mesmo [type] e o mesmo número

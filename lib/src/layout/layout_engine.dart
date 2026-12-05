@@ -201,7 +201,6 @@ class LayoutResult {
 /// give way to it in 4.0.
 class LayoutCursor {
   final core.LayoutCursor _core;
-  final LayoutTwins _twins = LayoutTwins();
 
   LayoutCursor({
     required double staffSpace,
@@ -317,7 +316,7 @@ class LayoutCursor {
     // fresh one and what it appended is converted and appended here.
     final added = <core.PositionedElement>[];
     _core.addBarline(added, onset: onset);
-    elements.addAll(_twins.allFromCore(added));
+    elements.addAll(LayoutTwins.convertAll(added));
   }
 
   /// Adds double barline final (end of the peça)
@@ -329,7 +328,7 @@ class LayoutCursor {
     // fresh one and what it appended is converted and appended here.
     final added = <core.PositionedElement>[];
     _core.addDoubleBarline(added, onset: onset);
-    elements.addAll(_twins.allFromCore(added));
+    elements.addAll(LayoutTwins.convertAll(added));
   }
 
   void addElement(
@@ -342,7 +341,7 @@ class LayoutCursor {
     // fresh one and what it appended is converted and appended here.
     final added = <core.PositionedElement>[];
     _core.addElement(element, added, voiceNumber: voiceNumber, onset: onset);
-    elements.addAll(_twins.allFromCore(added));
+    elements.addAll(LayoutTwins.convertAll(added));
   }
 }
 
@@ -906,10 +905,10 @@ class LayoutEngine {
 }
 
 /// Lets positioned_element_bridge.dart (and the test that proves the identity
-/// guarantee) reach the private links of an engine or a cursor.
+/// guarantee) reach the private links of an engine. A cursor keeps none: it
+/// only appends, and nothing hands its elements back.
 LayoutTwins _twinsOfOwner(Object owner) => switch (owner) {
   LayoutEngine e => e._twins,
-  LayoutCursor c => c._twins,
   _ => throw ArgumentError.value(owner, 'owner', 'not a facade engine'),
 };
 
