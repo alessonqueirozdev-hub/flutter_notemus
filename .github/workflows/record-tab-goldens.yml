@@ -1,0 +1,26 @@
+# TEMPORARY (feat/tab only): records the new tablature goldens on Windows, the
+# platform every golden in this repository is recorded on, and uploads them
+# as an artifact. Removed before the branch is merged.
+name: Record tab goldens
+
+on:
+  push:
+    branches: ['feat/tab']
+  workflow_dispatch:
+
+jobs:
+  record:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test --tags golden --update-goldens test/golden/tab_golden_test.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tab-goldens
+          path: test/golden/goldens/tab*.png
+          retention-days: 7
