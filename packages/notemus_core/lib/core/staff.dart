@@ -1,6 +1,8 @@
 // lib/core/staff.dart
 
+import 'clef.dart';
 import 'measure.dart';
+import 'tablature.dart';
 
 /// Represents a single staff (line of music) containing an ordered list of
 /// [Measure]s.
@@ -54,13 +56,55 @@ class Staff {
   /// notated pitch is NOT rewritten at import time.
   final Transposition? transposition;
 
+  /// Open-string tuning of a tablature staff, string 1 (the highest) first.
+  ///
+  /// Setting it makes the staff a tablature staff (see [isTablature]).
+  /// MusicXML `<staff-details><staff-tuning>`, MEI `<staffDef><tuning>`.
+  /// Null on a staff that is not tablature, and on a tablature staff whose
+  /// source declared no tuning, in which case [effectiveTabTuning] supplies
+  /// the default for its string count.
+  final TabTuning? tabTuning;
+
+  /// Fret the capo sits on (0 = no capo). MusicXML
+  /// `<staff-details><capo>`.
+  final int capo;
+
   Staff({
     List<Measure>? measures,
     this.lineCount = 5,
     this.name,
     this.abbreviation,
     this.transposition,
+    this.tabTuning,
+    this.capo = 0,
   }) : measures = measures ?? [];
+
+  /// True when this staff is drawn as tablature: it declares a [tabTuning],
+  /// or its first clef is a tablature clef ([ClefType.tab6] /
+  /// [ClefType.tab4], MusicXML `<sign>TAB</sign>`, MEI `@clef.shape="TAB"`).
+  ///
+  /// A tablature staff has one line per string ([tabStringCount]) and prints
+  /// fret numbers instead of noteheads.
+  bool get isTablature {
+    if (tabTuning != null) return true;
+    for (final measure in measures) {
+      for (final element in measure.elements) {
+        if (element is Clef) {
+          return element.clefType == ClefType.tab6 ||
+              element.clefType == ClefType.tab4;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Number of strings of a tablature staff: the tuning's string count, else
+  /// [lineCount].
+  int get tabStringCount => tabTuning?.stringCount ?? lineCount;
+
+  /// [tabTuning], or the default tuning for [tabStringCount] strings.
+  TabTuning get effectiveTabTuning =>
+      tabTuning ?? TabTuning.defaultFor(tabStringCount);
 
   /// Appends a [Measure] to the end of this staff.
   void add(Measure measure) => measures.add(measure);

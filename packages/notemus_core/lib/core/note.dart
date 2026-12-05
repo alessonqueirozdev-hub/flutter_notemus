@@ -7,6 +7,7 @@ import 'ornament.dart';
 import 'dynamic.dart';
 import 'technique.dart';
 import 'text.dart';
+import 'tablature.dart';
 import '../src/music_model/bounding_box_support.dart';
 
 /// Define the articulation types that a note may have.
@@ -121,6 +122,13 @@ class Note extends MusicalElement with BoundingBoxSupport {
   /// Indicates whether this note is a tablature note (has [tabFret] or [tabString]).
   bool get isTabNote => tabFret != null || tabString != null;
 
+  /// Fretted-string techniques (hammer-on, slide, bend, palm mute...), drawn
+  /// on a tablature staff. Null when the note has none.
+  ///
+  /// MusicXML `<technical>` children (`<hammer-on>`, `<pull-off>`, `<bend>`,
+  /// `<harmonic>`, `<tap>`), `<slide>`, and the `x`/parenthesized noteheads.
+  final TabTechniques? tabTechniques;
+
   Note({
     required this.pitch,
     required this.duration,
@@ -137,6 +145,7 @@ class Note extends MusicalElement with BoundingBoxSupport {
     this.alternatePitch,
     this.tabFret,
     this.tabString,
+    this.tabTechniques,
     this.syllables,
     this.accidentalParenthesis = AccidentalParenthesis.none,
     this.slurs = const [],

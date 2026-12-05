@@ -294,6 +294,24 @@ class ScoreRasterizer {
     double pixelRatio = 2.0,
     Color background = const Color(0xFFFFFFFF),
   }) async {
+    // A tablature staff is drawn by the multi-staff painter, as on screen
+    // (see `MusicScore`).
+    if (staff.isTablature) {
+      final group = layoutGroup(
+        group: StaffGroup(staves: [staff]),
+        metadata: metadata,
+        width: width,
+        staffSpace: staffSpace,
+        theme: theme,
+      );
+      return _rasterizeGroupBand(
+        layout: group,
+        topLogicalY: 0,
+        logicalHeight: group.painter.totalHeight,
+        pixelRatio: pixelRatio,
+        background: background,
+      );
+    }
     final layout = layoutStaff(
       staff: staff,
       metadata: metadata,
@@ -380,6 +398,19 @@ class ScoreRasterizer {
     StaffRasterLayout? precomputedLayout,
   }) async {
     if (metadata.isNotLoaded) return const <RasterizedStaffPage>[];
+    // A tablature staff is drawn by the multi-staff painter, as on screen.
+    if (staff.isTablature && precomputedLayout == null) {
+      return renderGroupPages(
+        group: StaffGroup(staves: [staff]),
+        metadata: metadata,
+        width: width,
+        systemsPerPage: systemsPerPage,
+        staffSpace: staffSpace,
+        theme: theme,
+        pixelRatio: pixelRatio,
+        background: background,
+      );
+    }
 
     final layout =
         precomputedLayout ??
