@@ -16,6 +16,36 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   natural spacing (1.0, the default, leaves the layout unchanged).
   `LayoutCursor.trailingSpaceScale` scales the space after a barline.
 
+### Added — the editing layer (#17)
+
+- **`EditSession`**: edits a `Score` in place through the commands of a
+  notation editor, with undo and redo (each command, or each `group` of
+  commands, is one step; undo restores the very same element objects),
+  rollback of a command that throws, and change notifications
+  (`addListener`, `changes`) naming the measures each change touched. See
+  `doc/EDITING.md` in the repository.
+- **Selection** (`EditSelection`: `ElementSelection` for one element or a
+  non-contiguous list, `RangeSelection` for staves × time, whole measures
+  included) and navigation (next/previous element, next/previous measure,
+  staff up/down, chord tones, Shift to extend a range).
+- **Note input** (`NoteInputState`, `EditorMode`): selection and insertion
+  modes, a cursor that advances by the current duration and crosses
+  barlines, the duration number keys (`1` = 64th … `7` = whole), A–G entry in
+  the octave nearest the previous note and with the key's alteration.
+- **Commands**: notes, rests, chords and intervals, dots, ties, accidentals
+  and respelling, chromatic/diatonic/octave transposition, voices 1–4,
+  tuplets, grace notes, articulations, ornaments, dynamics, hairpins, slurs,
+  lyrics (syllables with hyphens and melismas, verses), clef and key changes
+  mid-score, inserting and deleting measures, copy/cut/paste of a range, and
+  `ScoreCommand` for your own.
+- **Bar semantics**: overwrite mode (the music after a written note does not
+  move); a note that does not fit the bar is tied across the barline; deleting
+  leaves rests, not gaps; capacity is per voice; ties that no longer join two
+  equal pitches are removed. A randomized test checks after every step that
+  bars hold exactly their meter, ties are sound, and undoing everything
+  restores the original objects.
+- `ScoreTime` (exact fractions of a whole note, tuplets included),
+  `DurationMath` and `PitchMath`.
 ### Added — MEI export (#31)
 
 - **`MeiExporter.scoreToMei` / `staffToMei`** (also `MEIParser.scoreToMei` /
@@ -100,6 +130,30 @@ now finds none.
   an infinite or `NaN` duration.
 - Fuzzing in `test/fuzz/` (fixed seeds on every PR) and `tool/fuzz.dart`
   (open-ended, optional coverage guidance).
+
+### Added — breath marks in the editor
+
+- `addBreathMark` writes a breath mark after each selected note.
+
+### Added — re-barring (#46)
+
+- **`rebar(Staff)`**: a pure function returning a new `Staff` in which no bar
+  holds more than its meter. Each voice carries its overflow into the next
+  bar; a note straddling the barline is split and tied (it still sounds as one
+  note), pickups and unmetered bars are left alone, and an over-full voice 2
+  does not move voice 1's barlines. `RebarResult` reports what moved. Opt-in:
+  no importer calls it.
+- **Insert mode** in the editor: `enterNote(..., shift: true)` pushes the
+  rest of the voice later and re-bars it, tying across each barline where a
+  note is cut.
+- **`EditSession.setTimeSignature`** changes the meter mid-score and re-bars
+  every staff up to the next meter change; `rebarOverfullMeasures` re-bars an
+  imported score as one undoable step.
+
+### Fixed — editing
+
+- Deleting bars keeps the clef, key and meter in force for the music after
+  them.
 
 ## [3.0.0] - Unreleased
 
