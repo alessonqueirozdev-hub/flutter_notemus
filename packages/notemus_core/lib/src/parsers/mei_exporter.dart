@@ -1055,9 +1055,14 @@ class _MeasureWriter {
   String? rightBarline;
   XmlElement? firstLayer;
 
-  /// Onset of every element of the bar, in whole notes from its start.
+  /// Onset of every element of the bar, in whole notes from its start, and
+  /// the tuplet scale it is played at.
   final Map<MusicalElement, double> _onsets =
       Map<MusicalElement, double>.identity();
+  final Map<MusicalElement, double> _scales =
+      Map<MusicalElement, double>.identity();
+
+  double _scaleOf(MusicalElement e) => _scales[e] ?? 1.0;
 
   /// The meter unit in force, for `@tstamp`.
   int get _unit {
@@ -1140,6 +1145,7 @@ class _MeasureWriter {
     void time(List<MusicalElement> list, double scale) {
       for (final e in list) {
         _onsets[e] = cursor;
+        _scales[e] = scale;
         if (e is Tuplet) {
           time(e.elements, scale * e.normalNotes / e.actualNotes);
         } else {
@@ -1311,10 +1317,16 @@ class _MeasureWriter {
     };
   }
 
-  /// `@endid` of [end], or a `@tstamp2` at the end of the bar.
-  Map<String, String?> _end(MusicalElement? end, _VoiceLine line) => end == null
-      ? {'tstamp2': '0m+${_fmt(1 + line.length * _unit)}'}
-      : {'endid': '#${w._id(end)}'};
+  /// `@endid` of [end], or a `@tstamp2` at the end of the bar (of its
+  /// longest voice, so a line in a voice with no notes still has a length).
+  Map<String, String?> _end(MusicalElement? end, _VoiceLine line) {
+    if (end != null) return {'endid': '#${w._id(end)}'};
+    final bar = lines.fold<double>(
+      line.length,
+      (m, l) => l.length > m ? l.length : m,
+    );
+    return {'tstamp2': '0m+${_fmt(1 + bar * _unit)}'};
+  }
 
   /// Writes a control event for a model element that stands between events.
   void _control(MusicalElement e, MusicalElement? anchor, _VoiceLine line) {
@@ -1326,7 +1338,13 @@ class _MeasureWriter {
           _el('hairpin', {
             ...at,
             'form': e.type == DynamicType.diminuendo ? 'dim' : 'cres',
-            ..._end(end, line),
+            // A hairpin under one note ends where that note ends.
+            ...(end != null && identical(end, anchor)
+                ? {
+                    'tstamp2':
+                        '0m+${_fmt(1 + ((_onsets[end] ?? 0) + _length(end, _scaleOf(end))) * _unit)}',
+                  }
+                : _end(end, line)),
           }),
         );
         return;
