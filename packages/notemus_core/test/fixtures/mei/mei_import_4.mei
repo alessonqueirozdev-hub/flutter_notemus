@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei"><music><body><mdiv><score><section><measure n="1"><staff n="1"><layer n="1"><note xml:id="n1" pname="c" oct="5" dur="4"/></layer></staff><dynam startid="#n1">f</dynam></measure></section></score></mdiv></body></music></mei>

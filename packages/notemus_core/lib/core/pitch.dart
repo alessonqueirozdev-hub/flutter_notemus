@@ -287,8 +287,14 @@ class Pitch {
 
   /// Calculates the MIDI note number (C4 = 60).
   /// For microtones, returns the nearest integer value.
+  ///
+  /// A non-finite alteration (NaN or infinite, which only a hand-built model
+  /// can hold: the importers reject one) counts as none rather than throwing
+  /// from `double.round`.
   int get midiNumber {
-    return (octave + 1) * 12 + _stepSemitone + effectiveAlter.round();
+    final alter = effectiveAlter;
+    final semitones = alter.isFinite ? alter.clamp(-1e6, 1e6).round() : 0;
+    return (octave + 1) * 12 + _stepSemitone + semitones;
   }
 
   /// Calculates the frequency in Hz (A4 = 440 Hz).

@@ -3279,12 +3279,19 @@ class LayoutEngine {
   ///
   /// The measurement is cached: a syllable is re-measured on every relayout
   /// otherwise, and a `TextPainter.layout()` is not free.
-  static final Map<TextMeasurer, LruCache<String, double>> _textWidthCaches =
-      {};
+  /// One width cache per measurer, so widths from two measurers never mix,
+  /// for the few measurers most recently used. Bounded: a host that builds a
+  /// new measurer for every layout must not grow this registry with each one.
+  static final LruCache<TextMeasurer, LruCache<String, double>>
+  _textWidthCaches = LruCache(8);
 
-  /// One cache per measurer, so widths from two measurers never mix.
-  LruCache<String, double> get _textWidthCache =>
-      _textWidthCaches.putIfAbsent(textMeasurer, () => LruCache(512));
+  LruCache<String, double> get _textWidthCache {
+    final existing = _textWidthCaches.get(textMeasurer);
+    if (existing != null) return existing;
+    final cache = LruCache<String, double>(512);
+    _textWidthCaches.put(textMeasurer, cache);
+    return cache;
+  }
 
   /// How the layout measures lyrics and tempo text: whatever the host
   /// passes (package:flutter_notemus passes a `TextPainter`-backed measurer),
