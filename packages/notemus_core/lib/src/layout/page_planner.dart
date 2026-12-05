@@ -132,8 +132,7 @@ abstract final class PagePlanner {
         count++;
       }
       final isLast = first + count >= systems.length;
-      final forcedNext =
-          !isLast && systems[first + count].pageBreakBefore;
+      final forcedNext = !isLast && systems[first + count].pageBreakBefore;
       final free = height - used;
       var extra = 0.0;
       final full = !isLast || used >= height * format.justifyLastPageFill;

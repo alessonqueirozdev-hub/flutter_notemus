@@ -125,11 +125,15 @@ void main() {
     });
 
     test('a system taller than the page gets a page of its own', () {
-      final plan = PagePlanner.plan([
-        const SystemExtent(above: 2, staffSpan: 10, below: 2),
-        const SystemExtent(above: 2, staffSpan: 200, below: 2),
-        const SystemExtent(above: 2, staffSpan: 10, below: 2),
-      ], format, pageHeight: 100);
+      final plan = PagePlanner.plan(
+        [
+          const SystemExtent(above: 2, staffSpan: 10, below: 2),
+          const SystemExtent(above: 2, staffSpan: 200, below: 2),
+          const SystemExtent(above: 2, staffSpan: 10, below: 2),
+        ],
+        format,
+        pageHeight: 100,
+      );
       expect([for (final p in plan.pages) p.systemCount], [1, 1, 1]);
     });
   });

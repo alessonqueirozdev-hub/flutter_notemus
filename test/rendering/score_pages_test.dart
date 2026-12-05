@@ -225,22 +225,18 @@ void main() {
   });
 
   group('PdfExporter.exportPages', () {
-    test(
-      'one PDF page per engraved page, at the paper size',
-      () async {
-        final score = Score(title: 'Pages', staffGroups: [_piano(80)]);
-        final pages = pagesOf(score);
-        final exporter = PdfExporter(
-          score: score,
-          metadata: metadata,
-          quality: const PdfQualitySettings(dpi: 72),
-        );
-        final bytes = await exporter.exportPages();
-        expect(exporter.warnings, isEmpty);
-        expect(_pdfPageCount(bytes), pages.pageCount);
-      },
-      timeout: const Timeout.factor(10),
-    );
+    test('one PDF page per engraved page, at the paper size', () async {
+      final score = Score(title: 'Pages', staffGroups: [_piano(80)]);
+      final pages = pagesOf(score);
+      final exporter = PdfExporter(
+        score: score,
+        metadata: metadata,
+        quality: const PdfQualitySettings(dpi: 72),
+      );
+      final bytes = await exporter.exportPages();
+      expect(exporter.warnings, isEmpty);
+      expect(_pdfPageCount(bytes), pages.pageCount);
+    }, timeout: const Timeout.factor(10));
   });
 
   group('PagedScoreView with a pageFormat', () {
