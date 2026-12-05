@@ -121,6 +121,10 @@ now finds none.
 - Fuzzing in `test/fuzz/` (fixed seeds on every PR) and `tool/fuzz.dart`
   (open-ended, optional coverage guidance).
 
+### Added — breath marks in the editor
+
+- `addBreathMark` writes a breath mark after each selected note.
+
 ### Added — re-barring (#46)
 
 - **`rebar(Staff)`**: a pure function returning a new `Staff` in which no bar

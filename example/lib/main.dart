@@ -32,6 +32,7 @@ import 'examples/gregorian_chant_example.dart';
 import 'examples/jianpu_example.dart';
 import 'examples/key_signatures_example.dart';
 import 'examples/live_editor_example.dart';
+import 'examples/score_editor_example.dart';
 import 'examples/long_score_export_example.dart';
 import 'examples/lyrics_text_example.dart';
 import 'examples/mei_interop_example.dart';
@@ -624,6 +625,15 @@ class _MainScreenState extends State<MainScreen> {
       icon: CupertinoIcons.paintbrush,
       accentColor: const Color(0xFF0891B2),
       builder: () => const ThemingExample(),
+    ),
+    _ExampleEntry(
+      category: 'Interoperability',
+      title: 'Score Editor',
+      subtitle: 'Select, write and edit notes with the pointer or keyboard; '
+          'undo, redo and export to MusicXML.',
+      icon: CupertinoIcons.music_note_2,
+      accentColor: const Color(0xFF7C3AED),
+      builder: () => const ScoreEditorExample(),
     ),
     _ExampleEntry(
       category: 'Interoperability',

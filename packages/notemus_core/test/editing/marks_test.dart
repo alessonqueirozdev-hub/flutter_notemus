@@ -103,6 +103,20 @@ void main() {
     });
   });
 
+  group('breath marks', () {
+    test('a breath mark stands after the selected note', () {
+      final s = _scale();
+      s.select(s.eventsIn(0, 0)[1]);
+      s.addBreathMark();
+      final m = s.staves.first.measures.first.elements;
+      final i = m.indexWhere((e) => e is Breath);
+      expect((m[i - 1] as Note).pitch.step, 'D');
+      expect((m[i + 1] as Note).pitch.step, 'E');
+      s.addBreathMark();
+      expect(m.whereType<Breath>(), hasLength(1));
+    });
+  });
+
   group('slurs', () {
     test('from the first to the last selected note', () {
       final s = _scale();
