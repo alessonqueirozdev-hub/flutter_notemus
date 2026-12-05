@@ -28,6 +28,11 @@ import 'parser_support.dart';
 /// - `<direction><dynamics>` and `<wedge>` hairpins, `<metronome>` tempo.
 /// - [Measure.number] as `@number` (a non-integer token such as `X1` comes
 ///   back as `null`), and [Measure.isImplicit] as `implicit="yes"`.
+/// - [Measure.breakBefore] as `<print new-system="yes">` or
+///   `<print new-page="yes">`.
+/// - In [scoreToMusicXML], the score's title (`<work-title>`), subtitle
+///   (`<movement-title>`), composer, lyricist and arranger (`<creator>`) and
+///   copyright (`<rights>`).
 ///
 /// ## Exported, but currently NOT read back by the importer
 /// (the markup is correct MusicXML; the loss is on the import side)
@@ -50,8 +55,8 @@ import 'parser_support.dart';
 ///   their abbreviations ([DynamicType.p], …).
 ///
 /// ## NOT exported at all (lost on the way out)
-/// - Page/system layout: `<print>`, `<page-layout>`, `<system-layout>`,
-///   `<staff-layout>`, new-page/new-system breaks.
+/// - Page/system layout: `<page-layout>`, `<system-layout>`,
+///   `<staff-layout>` (the breaks themselves are kept, see above).
 /// - Fonts and appearance: `<defaults>`, `<font-*>`, `<appearance>`,
 ///   line widths, note sizes.
 /// - Manual positioning: every `default-x` / `default-y` / `relative-x` /
@@ -59,8 +64,8 @@ import 'parser_support.dart';
 ///   (`<notehead>`).
 /// - Cue notes (`<cue>`) and grace-note attributes (`slash`, `steal-time-*`);
 ///   grace notes are exported as a bare `<grace/>` with no slash.
-/// - Score metadata: `<work>`, `<identification>`/`<creator>`, `<credit>`;
-///   part names are hardcoded ("Music" / "Part N") and part ids are synthetic.
+/// - Score metadata other than the fields listed above (`<credit>` layout,
+///   `<encoding>`); part names are hardcoded ("Music" / "Part N") and part ids are synthetic.
 /// - Instrument/MIDI data: `<score-instrument>`, `<midi-instrument>`,
 ///   `<transpose>`, `<measure-style>` (multi-measure rests, slashes).
 /// - Spanners other than slur/tie/wedge: `<glissando>`, `<slide>`,
@@ -232,29 +237,40 @@ class MusicXMLParser {
       nest: () {
         builder.attribute('version', '4.0');
 
-        if (score.title != null || score.composer != null) {
+        if (score.title != null) {
           builder.element(
             'work',
             nest: () {
-              if (score.title != null) {
-                builder.element('work-title', nest: score.title);
-              }
+              builder.element('work-title', nest: score.title);
             },
           );
-          if (score.composer != null) {
-            builder.element(
-              'identification',
-              nest: () {
+        }
+        if (score.subtitle != null) {
+          builder.element('movement-title', nest: score.subtitle);
+        }
+        final creators = <(String, String)>[
+          if (score.composer != null) ('composer', score.composer!),
+          if (score.lyricist != null) ('lyricist', score.lyricist!),
+          if (score.arranger != null) ('arranger', score.arranger!),
+        ];
+        if (creators.isNotEmpty || score.copyright != null) {
+          builder.element(
+            'identification',
+            nest: () {
+              for (final (type, name) in creators) {
                 builder.element(
                   'creator',
                   nest: () {
-                    builder.attribute('type', 'composer');
-                    builder.text(score.composer!);
+                    builder.attribute('type', type);
+                    builder.text(name);
                   },
                 );
-              },
-            );
-          }
+              }
+              if (score.copyright != null) {
+                builder.element('rights', nest: score.copyright);
+              }
+            },
+          );
         }
 
         builder.element(
@@ -565,6 +581,20 @@ void _buildMeasureXml(
         numberToken ?? (measure.number ?? number).toString(),
       );
       if (measure.isImplicit) builder.attribute('implicit', 'yes');
+      switch (measure.breakBefore) {
+        case MeasureBreak.none:
+          break;
+        case MeasureBreak.system:
+          builder.element(
+            'print',
+            nest: () => builder.attribute('new-system', 'yes'),
+          );
+        case MeasureBreak.page:
+          builder.element(
+            'print',
+            nest: () => builder.attribute('new-page', 'yes'),
+          );
+      }
 
       final systemElements = measure.elements.where(
         (element) =>

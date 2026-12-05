@@ -9,6 +9,7 @@ import 'dart:ui' show PictureRecorder;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_notemus/flutter_notemus.dart' hide Duration;
+import 'package:flutter_notemus/flutter_notemus.dart' as fn show Duration;
 import 'package:flutter_notemus/src/rendering/tab/tab_staff_renderer.dart';
 
 import '../golden/_harness.dart' show loadNotemusFonts;
@@ -77,6 +78,82 @@ void main() {
       }
       expect(compared, greaterThan(5));
     });
+  });
+
+  group('hidden staves (hideEmptyStaves)', () {
+    Measure bar(int i, {bool rest = false}) => Measure()
+      ..elements.addAll([
+        if (i == 0) Clef(clefType: ClefType.treble8vb),
+        if (i == 0) TimeSignature(numerator: 4, denominator: 4),
+        if (rest)
+          Rest(duration: const fn.Duration(DurationType.whole))
+        else
+          for (final step in const ['C', 'E', 'G', 'B'])
+            Note(
+              pitch: Pitch(step: step, octave: 4),
+              duration: const fn.Duration(DurationType.quarter),
+            ),
+      ]);
+    const bars = 24;
+    Staff staff({int restFrom = bars}) => Staff(
+      measures: [for (var i = 0; i < bars; i++) bar(i, rest: i >= restFrom)],
+    );
+    GrandStaffPainter hiding(List<Staff> staves) => GrandStaffPainter(
+      staffGroup: StaffGroup(staves: staves),
+      staffSpace: sp,
+      metadata: metadata,
+      theme: const MusicScoreTheme(),
+      availableWidth: 900,
+      hideEmptyStaves: true,
+    );
+
+    test('a tab staff below a hidden one moves up with its notation', () {
+      final guitar = staff();
+      final p = hiding([staff(restFrom: 2), guitar, guitar.toTablature()]);
+      final later = p.systemCount - 1;
+      expect(later, greaterThan(0));
+      expect(p.systemStaves(later), [1, 2]);
+      // The two rows sit exactly as in a score of just those two staves.
+      final pair = painterFor([guitar, guitar.toTablature()]);
+      final gap = p.staffOrigin(later, 1).dy - p.staffOrigin(later, 0).dy;
+      expect(gap, closeTo(pair.staffOffset(1) - pair.staffOffset(0), 1e-9));
+      // The staff span reaches the tab staff's bottom line.
+      final tab = TabStaffMetrics.of(
+        guitar.toTablature(),
+        sp,
+        const TablatureStyle(),
+      );
+      expect(
+        p.systemExtent(later).staffSpan,
+        closeTo(gap + sp * 2 + tab.halfHeight, 1e-9),
+      );
+    });
+
+    test(
+      'a system that shows only its tab staff starts at the tab top line',
+      () {
+        final guitar = staff();
+        final p = hiding([guitar.toTablature(), staff(restFrom: 2)]);
+        final later = p.systemCount - 1;
+        expect(p.systemStaves(later), [0]);
+        final tab = TabStaffMetrics.of(
+          guitar.toTablature(),
+          sp,
+          const TablatureStyle(),
+        );
+        expect(
+          p.systemTopLineY(later),
+          closeTo(p.staffOrigin(later, 0).dy - tab.halfHeight, 1e-9),
+        );
+        expect(
+          p.systemExtent(later).staffSpan,
+          closeTo(tab.halfHeight * 2, 1e-9),
+        );
+        final recorder = PictureRecorder();
+        p.paintSystem(Canvas(recorder), Size(p.contentWidth, 400), later);
+        recorder.endRecording().dispose();
+      },
+    );
   });
 
   group('taps', () {

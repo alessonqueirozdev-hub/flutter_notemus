@@ -104,6 +104,16 @@ class GrandStaffPainter extends CustomPainter {
   /// Baseline-to-baseline vertical distance between adjacent staves.
   final double staffGap;
 
+  /// Whether a staff holding nothing but rests in a system is left out of
+  /// that system ("hide empty staves"). The first system always shows every
+  /// staff, and the staves of a braced group (a piano) are hidden only
+  /// together. See [systemStaves].
+  final bool hideEmptyStaves;
+
+  /// Whether the number of the first bar of every system is printed above
+  /// it.
+  final bool showMeasureNumbers;
+
   /// One aligned list of per-staff layouts per system (the group wraps into
   /// systems when it doesn't fit on one line; every staff breaks at the same
   /// measures so barlines line up).
@@ -220,6 +230,30 @@ class GrandStaffPainter extends CustomPainter {
   /// down, by [_extraAbove] of it.
   double staffOffset(int i) => i * staffGap + _extraBefore[i] + _extraAbove(0);
 
+  /// [staffOffset] for the staves [staves] (score-wide indices, top to
+  /// bottom) drawn as one system: the offset of row [row].
+  double _offsetAlong(List<int> staves, int row) {
+    var y = _extraAbove(staves.first);
+    for (var k = 1; k <= row; k++) {
+      y += staffGap + _extraBelow(staves[k - 1]) + _extraAbove(staves[k]);
+    }
+    return y;
+  }
+
+  /// How far row [row] of [system] is drawn below the layout's middle line.
+  /// The same as [staffOffset] unless [hideEmptyStaves] left staves out of
+  /// that system, when only the staves it shows take room.
+  double _rowOffset(int system, int row) => _staffIndices == null
+      ? staffOffset(row)
+      : _offsetAlong(_staffIndices![system], row);
+
+  /// Tablature metrics of row [row] of [system] (null for notation).
+  TabStaffMetrics? _rowTab(int system, int row) =>
+      _tabMetrics[_realStaff(system, row)];
+
+  /// [_lineHalf] of row [row] of [system].
+  double _rowHalf(int system, int row) => _lineHalf(_realStaff(system, row));
+
   /// Canvas position of the middle line of [staff] in [system]: x is where
   /// the layout's x = 0 lands (after the brace gutter), y the middle line.
   ///
@@ -228,9 +262,9 @@ class GrandStaffPainter extends CustomPainter {
   Offset staffOrigin(int system, int staff) => Offset(
     _bracePad,
     contentTopInset +
-        system * systemBlockHeight +
+        _systemTop(system) +
         _baseline0 +
-        staffOffset(staff),
+        _rowOffset(system, staff),
   );
 
   /// Y of a staff's middle line in layout coordinates (the y the layout
@@ -287,7 +321,7 @@ class GrandStaffPainter extends CustomPainter {
   /// multi-verse lyrics; `LayoutEngine.contentTopOverflow` /
   /// `contentBottomOverflow` measure the real reach.
   double get totalHeight =>
-      _systems.length * systemBlockHeight +
+      _systemTop(_systems.length) +
       staffSpace * 2.0 +
       contentTopInset +
       _contentBottomInset;
@@ -306,12 +340,13 @@ class GrandStaffPainter extends CustomPainter {
     double Function(LayoutEngine, List<PositionedElement>) measure,
   ) {
     var worst = 0.0;
-    for (final system in _systems) {
+    for (var s = 0; s < _systems.length; s++) {
+      final system = _systems[s];
       for (var i = 0; i < system.length; i++) {
         // A tablature staff's reach is in its own metrics (see
         // [_extraAbove]); the engine measures it by pitch, which on a tab
         // staff says nothing about where the ink is.
-        if (_hasTab && _tabMetrics[i] != null) continue;
+        if (_hasTab && _rowTab(s, i) != null) continue;
         final layout = system[i];
         final value = measure(layout.engine, layout.elements);
         if (value > worst) worst = value;
@@ -337,6 +372,8 @@ class GrandStaffPainter extends CustomPainter {
     required this.theme,
     required this.availableWidth,
     double? staffGap,
+    this.hideEmptyStaves = false,
+    this.showMeasureNumbers = true,
   }) : assert(
          staffGroup != null || groups != null,
          'Provide either staffGroup or groups',
@@ -349,6 +386,167 @@ class GrandStaffPainter extends CustomPainter {
     // the two would compare equal.
     contentSignature = staffGroupsSignature(this.groups);
     _breakAndLayout();
+    _hideEmptyStaves();
+  }
+
+  // --- Hidden staves ------------------------------------------------------
+
+  /// Score-wide index of each staff of each system, parallel to [_systems].
+  /// Null when every system shows every staff.
+  List<List<int>>? _staffIndices;
+
+  /// Y of the top of each system's block (and, last, the end of the last
+  /// one), when staves are hidden and blocks differ in height.
+  List<double>? _systemTops;
+
+  /// Score-wide indices (into the flattened staves of [groups]) of the
+  /// staves system [index] shows, top to bottom. Every staff, unless
+  /// [hideEmptyStaves] left some out.
+  List<int> systemStaves(int index) => List.unmodifiable(
+    _staffIndices?[index] ?? [for (var i = 0; i < _allStaves.length; i++) i],
+  );
+
+  /// Score-wide index of the [visible]-th staff drawn in [system].
+  int _realStaff(int system, int visible) =>
+      _staffIndices == null ? visible : _staffIndices![system][visible];
+
+  /// Top of system [system]'s block, in painter coordinates before the top
+  /// inset; [_systems.length] gives the bottom of the last block.
+  double _systemTop(int system) =>
+      _systemTops == null ? system * systemBlockHeight : _systemTops![system];
+
+  /// Whether staff [staffIndex] has a note or chord anywhere in measures
+  /// [a]..[b].
+  bool _staffHasNotes(int staffIndex, int a, int b) {
+    final staff = _allStaves[staffIndex];
+    bool sounds(MusicalElement e) =>
+        e is Note || e is Chord || (e is Tuplet && e.elements.any(sounds));
+    for (var i = a; i <= b && i < staff.measures.length; i++) {
+      if (staff.measures[i].allElements.any(sounds)) return true;
+    }
+    return false;
+  }
+
+  void _hideEmptyStaves() {
+    if (!hideEmptyStaves || _systems.length < 2 || _allStaves.length < 2) {
+      return;
+    }
+    final indices = <List<int>>[];
+    var anyHidden = false;
+    for (var s = 0; s < _systems.length; s++) {
+      final keep = <int>[];
+      if (s == 0) {
+        keep.addAll([for (var i = 0; i < _allStaves.length; i++) i]);
+      } else {
+        final range = _ranges[s];
+        var start = 0;
+        for (final group in groups) {
+          final members = [
+            for (var i = start; i < start + group.staves.length; i++) i,
+          ];
+          final sounding = [
+            for (final i in members)
+              if (_staffHasNotes(i, range.start, range.end)) i,
+          ];
+          if (group.bracket == BracketType.brace && sounding.isNotEmpty) {
+            keep.addAll(members); // a grand staff is never split
+          } else {
+            keep.addAll(sounding);
+          }
+          start += group.staves.length;
+        }
+        // A system of rests everywhere still shows its top staff.
+        if (keep.isEmpty) keep.add(0);
+      }
+      if (keep.length != _allStaves.length) anyHidden = true;
+      indices.add(keep);
+    }
+    if (!anyHidden) return;
+    _staffIndices = indices;
+    for (var s = 0; s < _systems.length; s++) {
+      final all = _systems[s];
+      _systems[s] = [for (final i in indices[s]) all[i]];
+    }
+    final tops = <double>[0.0];
+    for (var s = 0; s < _systems.length; s++) {
+      tops.add(tops[s] + _blockHeightOf(indices[s]));
+    }
+    _systemTops = tops;
+  }
+
+  /// Block height of a system showing [staves] (score-wide indices, top to
+  /// bottom); see [systemBlockHeight].
+  double _blockHeightOf(List<int> staves) =>
+      _offsetAlong(staves, staves.length - 1) +
+      _extraBelow(staves.last) +
+      staffSpace * 4.0 +
+      staffSpace * 6.0;
+
+  // --- One system at a time (page layout) --------------------------------
+
+  /// Whether system [index] must start a new page: its first bar carries
+  /// [MeasureBreak.page] on any staff.
+  bool systemStartsPage(int index) {
+    if (index <= 0 || index >= _ranges.length) return false;
+    final bar = _ranges[index].start;
+    for (final staff in _allStaves) {
+      if (bar < staff.measures.length &&
+          staff.measures[bar].breakBefore == MeasureBreak.page) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Vertical extent of system [index], in pixels: how far its ink reaches
+  /// above its top staff line ([above]), from that line to the bottom line of
+  /// its last staff ([staffSpan]), and below that line ([below]).
+  ({double above, double staffSpan, double below}) systemExtent(int index) {
+    final layouts = _systems[index];
+    final last = layouts.length - 1;
+    final firstTab = _rowTab(index, 0);
+    final lastTab = _rowTab(index, last);
+    // A tablature staff's ink is in its own metrics; the engine measures by
+    // pitch, which on a tab staff says nothing about where the ink is.
+    final topAbove = firstTab != null
+        ? firstTab.above
+        : layouts.first.engine.inkExtent(layouts.first.elements).above;
+    final bottomBelow = lastTab != null
+        ? lastTab.below
+        : layouts.last.engine.inkExtent(layouts.last.elements).below;
+    final topHalf = _rowHalf(index, 0);
+    final bottomHalf = _rowHalf(index, last);
+    var above = topAbove - topHalf;
+    // The bar number sits above the top staff.
+    if (showMeasureNumbers && index > 0 && above < staffSpace * 2.5) {
+      above = staffSpace * 2.5;
+    }
+    return (
+      above: math.max(0.0, above),
+      staffSpan:
+          _rowOffset(index, last) - _rowOffset(index, 0) + topHalf + bottomHalf,
+      below: math.max(0.0, bottomBelow - bottomHalf),
+    );
+  }
+
+  /// Y, in this painter's canvas (the coordinates [paint], [noteTapAt] and
+  /// [playheadAt] use), of the top line of system [index]'s first staff.
+  double systemTopLineY(int index) =>
+      contentTopInset + _systemTop(index) + _topLineIn(index);
+
+  /// Y of the top line of system [index]'s first staff inside its block.
+  double _topLineIn(int index) =>
+      _baseline0 + _rowOffset(index, 0) - _rowHalf(index, 0);
+
+  /// Paints system [index] alone, with the top line of its first staff at
+  /// y = 0 and the brace gutter starting at x = 0 (the music starts the
+  /// gutter's width to the right, as in [paint]).
+  void paintSystem(Canvas canvas, Size size, int index) {
+    if (metadata.isNotLoaded || index < 0 || index >= _systems.length) return;
+    canvas.save();
+    canvas.translate(_bracePad, -_topLineIn(index));
+    _paintSystem(canvas, size, _systems[index], _baseline0, system: index);
+    canvas.restore();
   }
 
   /// First and last measure index of each system, parallel to [_systems].
@@ -387,26 +585,24 @@ class GrandStaffPainter extends CustomPainter {
   }) {
     final n = _systems.length;
     if (n == 0) return const [];
-    final block = systemBlockHeight;
-    final last = _allStaves.length - 1;
-    final staffSpan = staffOffset(last);
     // Canvas y between system i - 1 and system i; 0 and totalHeight at the
     // ends.
     double cut(int i) {
       if (i <= 0) return 0.0;
       if (i >= n) return totalHeight;
+      final last = _systems[i - 1].length - 1;
       final previousBottom =
           contentTopInset +
-          (i - 1) * block +
-          staffSpan +
+          _systemTop(i - 1) +
+          _rowOffset(i - 1, last) +
           _baseline0 +
-          (_tabMetrics[last]?.below ?? staffSpace * 2);
+          (_rowTab(i - 1, last)?.below ?? staffSpace * 2);
       final nextTop =
           contentTopInset +
-          i * block +
+          _systemTop(i) +
           _baseline0 +
-          staffOffset(0) -
-          (_tabMetrics[0]?.above ?? staffSpace * 2);
+          _rowOffset(i, 0) -
+          (_rowTab(i, 0)?.above ?? staffSpace * 2);
       return (previousBottom + nextTop) / 2;
     }
 
@@ -475,17 +671,17 @@ class GrandStaffPainter extends CustomPainter {
       if (x == null) return null;
       final top =
           contentTopInset +
-          system * systemBlockHeight +
+          _systemTop(system) +
           _baseline0 +
-          staffOffset(0) -
-          (_hasTab ? _lineHalf(0) + staffSpace : staffSpace * 3);
+          _rowOffset(system, 0) -
+          (_hasTab ? _rowHalf(system, 0) + staffSpace : staffSpace * 3);
       final lastStaff = _systems[system].length - 1;
       final bottom =
           contentTopInset +
-          system * systemBlockHeight +
-          staffOffset(lastStaff) +
+          _systemTop(system) +
+          _rowOffset(system, lastStaff) +
           _baseline0 +
-          (_hasTab ? _lineHalf(lastStaff) + staffSpace : staffSpace * 3);
+          (_hasTab ? _rowHalf(system, lastStaff) + staffSpace : staffSpace * 3);
       return (x: _bracePad + x, top: top, bottom: bottom);
     }
     return null;
@@ -517,11 +713,17 @@ class GrandStaffPainter extends CustomPainter {
     if (_systems.isEmpty) return null;
     final x = point.dx - _bracePad;
     final y = point.dy - contentTopInset;
-    final system = (y / systemBlockHeight).floor().clamp(
-      0,
-      _systems.length - 1,
-    );
-    return (system: system, local: Offset(x, y - system * systemBlockHeight));
+    final tops = _systemTops;
+    int system;
+    if (tops == null) {
+      system = (y / systemBlockHeight).floor().clamp(0, _systems.length - 1);
+    } else {
+      system = 0;
+      while (system < _systems.length - 1 && y >= tops[system + 1]) {
+        system++;
+      }
+    }
+    return (system: system, local: Offset(x, y - _systemTop(system)));
   }
 
   /// The note under [point] (canvas coordinates, as a `GestureDetector`
@@ -540,17 +742,18 @@ class GrandStaffPainter extends CustomPainter {
     ({ScoreHit hit, int staff, Offset local})? best;
     ({Note note, double distance, int staff, int measureIndex})? tabBest;
     for (var i = 0; i < testers.length; i++) {
-      final local = located.local - Offset(0, staffOffset(i));
-      final tab = _tabMetrics[i];
+      final local = located.local - Offset(0, _rowOffset(located.system, i));
+      final tab = _rowTab(located.system, i);
       if (tab != null) {
         // A fret number sits on its STRING, not where the pitch would put a
         // notehead, so the notation hit tester cannot find it.
-        final tabHit = _tabRenderer(i, _baseline0).hitTest(
-          layouts[i].elements,
-          layouts[i].engine,
-          local,
-          tolerance: tolerance ?? staffSpace,
-        );
+        final tabHit = _tabRenderer(_realStaff(located.system, i), _baseline0)
+            .hitTest(
+              layouts[i].elements,
+              layouts[i].engine,
+              local,
+              tolerance: tolerance ?? staffSpace,
+            );
         if (tabHit != null &&
             (tabBest == null || tabHit.distance < tabBest.distance)) {
           tabBest = (
@@ -596,6 +799,7 @@ class GrandStaffPainter extends CustomPainter {
     for (final group in _crossStaffBeamGeometry(
       _systems[located.system],
       _baseline0,
+      located.system,
     )) {
       final beamY = group.beamY;
       if (beamY == null) continue;
@@ -634,6 +838,7 @@ class GrandStaffPainter extends CustomPainter {
       for (final group in _crossStaffBeamGeometry(
         _systems[located.system],
         _baseline0,
+        located.system,
       ))
         if (group.beamY != null)
           for (final head in group.points) head.note,
@@ -652,8 +857,10 @@ class GrandStaffPainter extends CustomPainter {
             ? voice.isOdd
             : StaffPositionCalculator.stemUpFor(position);
         final headY =
-            _baseline0 + staffOffset(target) - position * staffSpace / 2;
-        final middle = _baseline0 + staffOffset(target);
+            _baseline0 +
+            _rowOffset(located.system, target) -
+            position * staffSpace / 2;
+        final middle = _baseline0 + _rowOffset(located.system, target);
         // A stem is 3.5 spaces, and reaches the middle line from a ledger note.
         final stemEnd = stemUp
             ? math.min(headY - staffSpace * 3.5, middle)
@@ -686,7 +893,7 @@ class GrandStaffPainter extends CustomPainter {
     return ScoreNoteTap(
       note: note,
       measureIndex: _ranges[located.system].start + measureIndex,
-      staffIndex: staffIndex,
+      staffIndex: _realStaff(located.system, staffIndex),
       localPosition: point,
       globalPosition: globalPosition ?? point,
     );
@@ -700,7 +907,7 @@ class GrandStaffPainter extends CustomPainter {
     final lists = alignedSystem(located.system);
     if (lists.isEmpty) return null;
     final staff = _hasTab
-        ? _nearestStaff(located.local.dy, lists.length)
+        ? _nearestStaff(located.system, located.local.dy, lists.length)
         : ((located.local.dy - _baseline0) / staffGap).round().clamp(
             0,
             lists.length - 1,
@@ -712,13 +919,14 @@ class GrandStaffPainter extends CustomPainter {
     );
     if (local == null) return null;
     final index = _ranges[located.system].start + local;
-    final staffModel = _allStaves[staff];
+    final realStaff = _realStaff(located.system, staff);
+    final staffModel = _allStaves[realStaff];
     return ScoreMeasureTap(
       measureIndex: index,
       measureNumber:
           _measureNumbers[staffModel]![index] ??
           _numberBefore(staffModel, index + 1),
-      staffIndex: staff,
+      staffIndex: realStaff,
       localPosition: point,
       globalPosition: globalPosition ?? point,
     );
@@ -1343,8 +1551,20 @@ class GrandStaffPainter extends CustomPainter {
           compressedScale: _probeScale,
           systemStart: systemStart[i],
           systemEnd: natural.closing[i],
+          breakBefore: i > 0 && _asksForBreak(i),
         ),
     ];
+  }
+
+  /// Whether bar [index] asks for a system (or page) break on any staff.
+  bool _asksForBreak(int index) {
+    for (final staff in _allStaves) {
+      if (index < staff.measures.length &&
+          staff.measures[index].breakBefore != MeasureBreak.none) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Lays out every staff unbroken at [scale], aligns them, and reads each
@@ -1733,14 +1953,14 @@ class GrandStaffPainter extends CustomPainter {
     for (var sysIdx = 0; sysIdx < _systems.length; sysIdx++) {
       final layouts = _systems[sysIdx];
       if (layouts.isEmpty) continue;
-      final blockTop = sysIdx * systemBlockHeight;
+      final blockTop = _systemTop(sysIdx);
       if (blockTop + 2 * systemBlockHeight < clip.top ||
           blockTop - systemBlockHeight > clip.bottom) {
         continue;
       }
       canvas.save();
-      canvas.translate(0, sysIdx * systemBlockHeight);
-      _paintSystem(canvas, size, layouts, baseline0);
+      canvas.translate(0, _systemTop(sysIdx));
+      _paintSystem(canvas, size, layouts, baseline0, system: sysIdx);
       canvas.restore();
     }
   }
@@ -1749,8 +1969,9 @@ class GrandStaffPainter extends CustomPainter {
     Canvas canvas,
     Size size,
     List<_StaffLayout> layouts,
-    double baseline0,
-  ) {
+    double baseline0, {
+    required int system,
+  }) {
     // Notes drawn by the cross-staff beam pass (skipped by their home staff).
     final skipPerStaff = [
       for (var i = 0; i < layouts.length; i++) _crossStaffNotesOf(layouts, i),
@@ -1758,10 +1979,18 @@ class GrandStaffPainter extends CustomPainter {
 
     for (var i = 0; i < layouts.length; i++) {
       canvas.save();
-      canvas.translate(0, staffOffset(i));
-      final tab = _tabMetrics[i];
+      canvas.translate(0, _rowOffset(system, i));
+      final tab = _rowTab(system, i);
       if (tab != null) {
-        _paintTabStaff(canvas, size, i, layouts[i], tab, baseline0);
+        _paintTabStaff(
+          canvas,
+          size,
+          _realStaff(system, i),
+          layouts[i],
+          tab,
+          baseline0,
+          measureNumbers: i == 0 && showMeasureNumbers,
+        );
         canvas.restore();
         continue;
       }
@@ -1784,21 +2013,20 @@ class GrandStaffPainter extends CustomPainter {
         renderBarlines: false,
         skipNotes: skipPerStaff[i],
         // Bar numbers belong to the SYSTEM, so only the top staff prints them.
-        renderMeasureNumbers: i == 0,
+        renderMeasureNumbers: i == 0 && showMeasureNumbers,
       );
       canvas.restore();
     }
 
     // Cross-staff beam groups, drawn after the staves so the beam sits between.
-    _drawCrossStaffBeams(canvas, baseline0, layouts);
+    _drawCrossStaffBeams(canvas, baseline0, layouts, system);
 
     // Vertical extent of the system: top line of the first staff to the bottom
     // line of the last staff (staff lines span 4 staff spaces around baseline).
-    final topY = staffOffset(0) + baseline0 - _lineHalf(0);
+    final lastRow = layouts.length - 1;
+    final topY = _rowOffset(system, 0) + baseline0 - _rowHalf(system, 0);
     final bottomY =
-        staffOffset(layouts.length - 1) +
-        baseline0 +
-        _lineHalf(layouts.length - 1);
+        _rowOffset(system, lastRow) + baseline0 + _rowHalf(system, lastRow);
 
     // Draw every barline once as a continuous line spanning the whole system,
     // so connected staves share unbroken barlines (and the final barline too).
@@ -1806,11 +2034,15 @@ class GrandStaffPainter extends CustomPainter {
     // tab are read as two staves, and a line through the rhythm below the tab
     // would cross its stems.
     final barlines = _systemBarlines(layouts);
-    for (final span in _barlineSpans(layouts.length)) {
+    for (final span in _barlineSpans(system, layouts.length)) {
       final spanTop =
-          staffOffset(span.first) + baseline0 - _lineHalf(span.first);
+          _rowOffset(system, span.first) +
+          baseline0 -
+          _rowHalf(system, span.first);
       final spanBottom =
-          staffOffset(span.last) + baseline0 + _lineHalf(span.last);
+          _rowOffset(system, span.last) +
+          baseline0 +
+          _rowHalf(system, span.last);
       for (final bl in barlines) {
         _drawSystemBarline(canvas, bl.x, bl.type, spanTop, spanBottom);
       }
@@ -1830,18 +2062,35 @@ class GrandStaffPainter extends CustomPainter {
     // margin (the whole system is already translated right by _bracePad).
     const leftX = 0.0;
     var staffIdx = 0;
+    final shown = _staffIndices?[system];
     for (final g in groups) {
-      final gTop = baseline0 + staffOffset(staffIdx) - _lineHalf(staffIdx);
-      final gLast = staffIdx + g.staves.length - 1;
-      final gBottom = baseline0 + staffOffset(gLast) + _lineHalf(gLast);
-      bracket.render(canvas, g, gTop, gBottom, leftX);
+      // The group's staves this system shows, by their drawn row.
+      final rows = shown == null
+          ? [for (var v = staffIdx; v < staffIdx + g.staves.length; v++) v]
+          : [
+              for (var v = 0; v < shown.length; v++)
+                if (shown[v] >= staffIdx &&
+                    shown[v] < staffIdx + g.staves.length)
+                  v,
+            ];
+      if (rows.isNotEmpty) {
+        final gTop =
+            baseline0 +
+            _rowOffset(system, rows.first) -
+            _rowHalf(system, rows.first);
+        final gBottom =
+            baseline0 +
+            _rowOffset(system, rows.last) +
+            _rowHalf(system, rows.last);
+        bracket.render(canvas, g, gTop, gBottom, leftX);
+      }
       staffIdx += g.staves.length;
     }
 
     // A system-start barline at the left edge joins every staff of the system
     // (the vertical line the brace/bracket caps) — present on any grand staff
     // or multi-staff system, not just multi-group scores.
-    if (_allStaves.length > 1) {
+    if (layouts.length > 1) {
       final paint = Paint()
         ..color = theme.barlineColor
         ..strokeWidth =
@@ -1854,12 +2103,12 @@ class GrandStaffPainter extends CustomPainter {
   /// Runs of staves whose barlines are drawn as one line: all of them when no
   /// staff is tablature, otherwise each tablature staff on its own and each
   /// run of notation staves between them.
-  List<({int first, int last})> _barlineSpans(int count) {
+  List<({int first, int last})> _barlineSpans(int system, int count) {
     if (!_hasTab) return [(first: 0, last: count - 1)];
     final out = <({int first, int last})>[];
     var start = 0;
     for (var i = 0; i < count; i++) {
-      if (_tabMetrics[i] != null) {
+      if (_rowTab(system, i) != null) {
         if (i > start) out.add((first: start, last: i - 1));
         out.add((first: i, last: i));
         start = i + 1;
@@ -1889,13 +2138,14 @@ class GrandStaffPainter extends CustomPainter {
     int i,
     _StaffLayout layout,
     TabStaffMetrics metrics,
-    double baseline0,
-  ) {
+    double baseline0, {
+    required bool measureNumbers,
+  }) {
     _tabRenderer(i, baseline0).render(
       canvas,
       layout.elements,
       layout.engine,
-      measureNumbers: i == 0 ? layout.engine.measureNumbers : null,
+      measureNumbers: measureNumbers ? layout.engine.measureNumbers : null,
     );
     final marks = [
       for (final pe in layout.elements)
@@ -1936,13 +2186,12 @@ class GrandStaffPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Index of the staff whose middle line is nearest [y] (system
-  /// coordinates).
-  int _nearestStaff(double y, int count) {
+  /// Row of [system] whose middle line is nearest [y] (system coordinates).
+  int _nearestStaff(int system, double y, int count) {
     var best = 0;
     var bestDistance = double.infinity;
     for (var i = 0; i < count; i++) {
-      final d = (y - (_baseline0 + staffOffset(i))).abs();
+      final d = (y - (_baseline0 + _rowOffset(system, i))).abs();
       if (d < bestDistance) {
         bestDistance = d;
         best = i;
@@ -2103,6 +2352,7 @@ class GrandStaffPainter extends CustomPainter {
     Canvas canvas,
     double baseline0,
     List<_StaffLayout> layouts,
+    int system,
   ) {
     final ss = staffSpace;
     final noteheadChar = metadata.getCodepoint('noteheadBlack');
@@ -2116,7 +2366,7 @@ class GrandStaffPainter extends CustomPainter {
       ..strokeWidth = stemW;
     final beamPaint = Paint()..color = theme.stemColor;
 
-    for (final group in _crossStaffBeamGeometry(layouts, baseline0)) {
+    for (final group in _crossStaffBeamGeometry(layouts, baseline0, system)) {
       final pts = group.points;
       for (final p in pts) {
         // Notehead glyph (noteheadBlack is ~baseline-centred vertically).
@@ -2179,7 +2429,11 @@ class GrandStaffPainter extends CustomPainter {
       double? beamY,
     })
   >
-  _crossStaffBeamGeometry(List<_StaffLayout> layouts, double baseline0) {
+  _crossStaffBeamGeometry(
+    List<_StaffLayout> layouts,
+    double baseline0,
+    int system,
+  ) {
     final ss = staffSpace;
     final groups =
         <
@@ -2215,7 +2469,7 @@ class GrandStaffPainter extends CustomPainter {
             _clefAtX(layouts[target].elements, x),
             extraOctaveShift: _octaveShiftOf(note),
           );
-          final y = baseline0 + staffOffset(target) - pos * ss * 0.5;
+          final y = baseline0 + _rowOffset(system, target) - pos * ss * 0.5;
           pts.add((
             note: note,
             staff: target,
@@ -2249,6 +2503,8 @@ class GrandStaffPainter extends CustomPainter {
         oldDelegate.staffSpace != staffSpace ||
         oldDelegate.staffGap != staffGap ||
         oldDelegate.availableWidth != availableWidth ||
+        oldDelegate.hideEmptyStaves != hideEmptyStaves ||
+        oldDelegate.showMeasureNumbers != showMeasureNumbers ||
         oldDelegate.theme != theme;
   }
 

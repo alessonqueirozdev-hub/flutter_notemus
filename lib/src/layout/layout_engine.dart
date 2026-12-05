@@ -870,6 +870,11 @@ class LayoutEngine {
   double contentBottomOverflow(List<PositionedElement> elements) =>
       _core.contentBottomOverflow(_twins.allToCore(elements));
 
+  /// See the core `LayoutEngine.inkExtent`: how far the ink reaches above and
+  /// below the middle line of the staff, in pixels.
+  ({double above, double below}) inkExtent(List<PositionedElement> elements) =>
+      _core.inkExtent(_twins.allToCore(elements));
+
   double calculateTotalHeight(List<PositionedElement> elements) =>
       _core.calculateTotalHeight(_twins.allToCore(elements));
 

@@ -51,6 +51,10 @@ class Score {
   /// Arranger name (optional)
   final String? arranger;
 
+  /// Lyricist or poet (optional): MusicXML `<creator type="lyricist">` or
+  /// `"poet"`, MEI `<lyricist>`.
+  final String? lyricist;
+
   /// Copyright notice (optional)
   final String? copyright;
 
@@ -78,6 +82,7 @@ class Score {
     this.arranger,
     this.copyright,
     required this.staffGroups,
+    this.lyricist,
     this.metadata = const {},
     this.pageLayout,
     this.meiHeader,
@@ -118,6 +123,7 @@ class Score {
     PageLayout? pageLayout,
     MeiHeader? meiHeader,
     ScoreDefinition? scoreDefinition,
+    String? lyricist,
   }) {
     return Score(
       title: title ?? this.title,
@@ -130,6 +136,7 @@ class Score {
       pageLayout: pageLayout ?? this.pageLayout,
       meiHeader: meiHeader ?? this.meiHeader,
       scoreDefinition: scoreDefinition ?? this.scoreDefinition,
+      lyricist: lyricist ?? this.lyricist,
     );
   }
 
