@@ -97,11 +97,14 @@ XmlElement _el(
   Map<String, String?> attributes = const {},
   List<XmlNode> children = const [],
 ]) {
-  return XmlElement(XmlName(name), [
-    for (final entry in attributes.entries)
-      if (entry.value != null)
-        XmlAttribute(XmlName(entry.key), entry.value!),
-  ], children);
+  // XmlElement.tag and setAttribute take plain names in package:xml 6 and 7
+  // alike; XmlName's own constructors changed between the two.
+  final element = XmlElement.tag(name, children: children);
+  for (final entry in attributes.entries) {
+    final value = entry.value;
+    if (value != null) element.setAttribute(entry.key, value);
+  }
+  return element;
 }
 
 const String _meiNamespace = 'http://www.music-encoding.org/ns/mei';
