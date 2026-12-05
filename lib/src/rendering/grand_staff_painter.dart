@@ -163,11 +163,9 @@ class GrandStaffPainter extends CustomPainter {
   /// `@visibleForTesting` when only tests read it.
   int get systemCount => _systems.length;
 
-  /// Y of the top staff's middle line inside a system block.
-  ///
-  /// A tablature staff on top is taller than a five-line staff, so it starts
-  /// lower by [_extraAbove] of that staff (zero for notation).
-  double get _baseline0 => staffSpace * 5.0 + _extraAbove(0);
+  /// Y of the staves' middle line in LAYOUT coordinates: every staff is laid
+  /// out with its middle line here and moved down by [staffOffset].
+  double get _baseline0 => staffSpace * 5.0;
 
   // --- Tablature staves -----------------------------------------------------
   //
@@ -211,11 +209,30 @@ class GrandStaffPainter extends CustomPainter {
     return out;
   }();
 
-  /// Y of staff [i]'s middle line relative to the top staff's middle line.
+  /// How far staff [i] is drawn below the layout's middle line, inside a
+  /// system block.
   ///
-  /// Public for the benchmark runner and for hosts that need the staff
-  /// rectangles; equal to `i * staffGap` when no staff is tablature.
-  double staffOffset(int i) => i * staffGap + _extraBefore[i];
+  /// Equal to `i * staffGap` when no staff is tablature. A tablature staff on
+  /// top is taller than a five-line one, so with one there even staff 0 moves
+  /// down, by [_extraAbove] of it.
+  double staffOffset(int i) => i * staffGap + _extraBefore[i] + _extraAbove(0);
+
+  /// Canvas position of the middle line of [staff] in [system]: x is where
+  /// the layout's x = 0 lands (after the brace gutter), y the middle line.
+  ///
+  /// A layout position `(x, y)` from [alignedSystem] is drawn at
+  /// `staffOrigin(system, staff) + Offset(x, y - firstStaffMiddleY)`.
+  Offset staffOrigin(int system, int staff) => Offset(
+    _bracePad,
+    contentTopInset +
+        system * systemBlockHeight +
+        _baseline0 +
+        staffOffset(staff),
+  );
+
+  /// Y of a staff's middle line in layout coordinates (the y the layout
+  /// engine treats as the middle of every staff it lays out).
+  double get firstStaffMiddleY => _baseline0;
 
   /// Half the height of staff [i] (middle line to the outer line).
   double _lineHalf(int i) => _tabMetrics[i]?.halfHeight ?? staffSpace * 2;
@@ -375,7 +392,8 @@ class GrandStaffPainter extends CustomPainter {
       final nextTop =
           contentTopInset +
           i * block +
-          _baseline0 -
+          _baseline0 +
+          staffOffset(0) -
           (_tabMetrics[0]?.above ?? staffSpace * 2);
       return (previousBottom + nextTop) / 2;
     }
@@ -446,7 +464,8 @@ class GrandStaffPainter extends CustomPainter {
       final top =
           contentTopInset +
           system * systemBlockHeight +
-          _baseline0 -
+          _baseline0 +
+          staffOffset(0) -
           (_hasTab ? _lineHalf(0) + staffSpace : staffSpace * 3);
       final lastStaff = _systems[system].length - 1;
       final bottom =
@@ -1321,7 +1340,7 @@ class GrandStaffPainter extends CustomPainter {
 
     // Vertical extent of the system: top line of the first staff to the bottom
     // line of the last staff (staff lines span 4 staff spaces around baseline).
-    final topY = baseline0 - _lineHalf(0);
+    final topY = staffOffset(0) + baseline0 - _lineHalf(0);
     final bottomY =
         staffOffset(layouts.length - 1) +
         baseline0 +

@@ -387,7 +387,8 @@ class TabStaffRenderer {
 
     // Fret labels and their boxes, decided first: the staff lines are drawn
     // around them.
-    final labels = <({TabEvent ev, Note note, int string, TextPainter tp})>[];
+    final labels =
+        <({TabEvent ev, Note note, int string, TextPainter tp, double x})>[];
     final firstEventX = evs.isEmpty
         ? double.infinity
         : evs.map((e) => e.x).reduce(math.min);
@@ -403,7 +404,18 @@ class TabStaffRenderer {
         if (tieEnd && ev.x > firstEventX + 0.01) continue;
         final size = ev.isGrace ? _fretFontSize * 0.7 : _fretFontSize;
         final tp = _text(fretLabel(note, p.fret, parenthesize: tieEnd), size);
-        labels.add((ev: ev, note: note, string: p.string, tp: tp));
+        // Two tones of one chord on the same string (a source can say so)
+        // are set side by side rather than on top of each other.
+        var x = ev.centerX;
+        for (final other in labels) {
+          if (identical(other.ev, ev) && other.string == p.string) {
+            x = math.max(
+              x,
+              other.x + other.tp.width / 2 + tp.width / 2 + staffSpace * 0.3,
+            );
+          }
+        }
+        labels.add((ev: ev, note: note, string: p.string, tp: tp, x: x));
       }
     }
 
@@ -419,12 +431,7 @@ class TabStaffRenderer {
     }
 
     for (final l in labels) {
-      _paintCentered(
-        canvas,
-        l.tp,
-        l.ev.centerX,
-        metrics.lineY(l.string, middleY),
-      );
+      _paintCentered(canvas, l.tp, l.x, metrics.lineY(l.string, middleY));
     }
 
     if (style.showRhythm) _drawRhythm(canvas, evs);
@@ -470,7 +477,8 @@ class TabStaffRenderer {
   void _drawLines(
     Canvas canvas,
     List<PositionedElement> elements,
-    List<({TabEvent ev, Note note, int string, TextPainter tp})> labels,
+    List<({TabEvent ev, Note note, int string, TextPainter tp, double x})>
+    labels,
   ) {
     final thin =
         metadata.getEngravingDefault('thinBarlineThickness', 0.16) * staffSpace;
@@ -504,10 +512,7 @@ class TabStaffRenderer {
     for (final l in labels) {
       final pad = staffSpace * 0.12;
       final half = l.tp.width / 2 + pad;
-      gaps.putIfAbsent(l.string, () => []).add((
-        l.ev.centerX - half,
-        l.ev.centerX + half,
-      ));
+      gaps.putIfAbsent(l.string, () => []).add((l.x - half, l.x + half));
     }
 
     final paint = Paint()

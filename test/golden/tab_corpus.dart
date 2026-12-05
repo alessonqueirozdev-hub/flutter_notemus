@@ -3,6 +3,8 @@
 // Each case builds a widget: a tablature staff through the public
 // `MusicScore`, or notation above a linked tab staff through `GrandStaff`.
 
+import 'dart:io';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_notemus/flutter_notemus.dart' hide Duration;
@@ -371,5 +373,30 @@ final List<TabCase> tabCorpus = [
     title: 'two systems',
     size: const Size(520, 520),
     build: (theme) => _music(riffStaff(), theme),
+  ),
+  TabCase(
+    id: 'tab09_lilypond_71e',
+    title: 'LilyPond 71e-TabStaves.xml: 4, 5 and 6 strings, declared tunings',
+    size: const Size(1000, 1400),
+    build: (theme) => ScoreView(
+      score: MusicXMLParser.scoreFromMusicXML(
+        File(
+          'test/parsers/fixtures/lilypond/71e-TabStaves.xml',
+        ).readAsStringSync(),
+      ),
+      theme: theme,
+    ),
+  ),
+  TabCase(
+    id: 'tab10_tab_above_notation',
+    title: 'tab staff on top of its notation staff',
+    size: const Size(900, 420),
+    build: (theme) {
+      final notation = notationForCombined();
+      return GrandStaff(
+        group: StaffGroup(staves: [notation.toTablature(), notation]),
+        theme: theme,
+      );
+    },
   ),
 ];
