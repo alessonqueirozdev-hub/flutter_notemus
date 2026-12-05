@@ -12,6 +12,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'package:notemus_core/notemus_core.dart'
+    show MeasureSpan, SystemBreaker, SystemBreakerOptions, SystemLine;
+
 import '../../core/core.dart';
 import '../interaction/score_hit_tester.dart';
 import '../interaction/score_taps.dart';
@@ -262,14 +265,23 @@ class GrandStaffPainter extends CustomPainter {
     // AFTER an edit would hash the edited score for the OLD painter too, and
     // the two would compare equal.
     contentSignature = staffGroupsSignature(this.groups);
-    _ranges = _computeSystemRanges();
-    _systems = [
-      for (final range in _ranges) _layoutSystem(range.start, range.end),
-    ];
+    _breakAndLayout();
   }
 
   /// First and last measure index of each system, parallel to [_systems].
   late final List<({int start, int end})> _ranges;
+
+  /// Spacing scale each system was laid out at, parallel to [_systems]: 1 is
+  /// natural spacing, below 1 squeezed, above 1 stretched.
+  late final List<double> _scales;
+
+  /// Spacing scale of every system (see `LayoutEngine.spacingScale`), in
+  /// order. Every system but the last is justified: squeezed or stretched to
+  /// end exactly at the right edge of [availableWidth].
+  List<double> get systemScales => List.unmodifiable(_scales);
+
+  /// First and last measure index (inclusive) of every system, in order.
+  List<({int start, int end})> get systemRanges => List.unmodifiable(_ranges);
 
   // --- Pagination -----------------------------------------------------------
 
@@ -588,8 +600,9 @@ class GrandStaffPainter extends CustomPainter {
     );
   }
 
-  /// Lays out + aligns one system's measures (inclusive [a]..[b]) across staves.
-  List<_StaffLayout> _layoutSystem(int a, int b) {
+  /// Lays out + aligns one system's measures (inclusive [a]..[b]) across
+  /// staves at spacing [scale], before cross-staff relocation.
+  List<_StaffLayout> _layoutAligned(int a, int b, double scale) {
     final layouts = [
       for (final staff in _allStaves)
         _layoutSubStaff(
@@ -599,9 +612,16 @@ class GrandStaffPainter extends CustomPainter {
           measureOffset: _numberBefore(staff, a),
           // Only the last system ends the piece.
           continuesAfter: b < _measureCount - 1,
+          spacingScale: scale,
         ),
     ];
     _alignStaves(layouts);
+    return layouts;
+  }
+
+  /// Moves the unbeamed cross-staff notes of an aligned system onto the
+  /// staff they are printed on (see below).
+  List<_StaffLayout> _finishSystem(List<_StaffLayout> layouts) {
     // An UNBEAMED cross-staff note is moved onto the staff it was sent to, so
     // the ordinary staff renderer draws it there with its stem, flag, ledger
     // lines and accidental. Beamed cross-staff groups keep their home list —
@@ -741,6 +761,7 @@ class GrandStaffPainter extends CustomPainter {
     Staff staff, {
     int measureOffset = 0,
     bool continuesAfter = false,
+    double spacingScale = 1.0,
   }) {
     final engine = LayoutEngine(
       staff,
@@ -752,6 +773,7 @@ class GrandStaffPainter extends CustomPainter {
       // absolute bar number without touching the caller's Measure objects.
       measureNumberOffset: measureOffset,
       continuesAfter: continuesAfter,
+      spacingScale: spacingScale,
     );
     final result = engine.layoutWithSignature();
     return _StaffLayout(result.elements, engine);
@@ -888,57 +910,422 @@ class GrandStaffPainter extends CustomPainter {
     return false;
   }
 
-  /// Per-measure widths laid out unwrapped, used to decide shared breaks.
-  List<double> _measureWidths(Staff staff) {
-    final engine = LayoutEngine(
-      staff,
-      availableWidth: 1000000,
-      staffSpace: staffSpace,
-      metadata: metadata,
-    );
-    final els = engine.layout();
-    final widths = <double>[];
-    var prev = 0.0;
-    for (final pe in els) {
-      if (pe.element is Barline) {
-        widths.add(pe.position.dx - prev);
-        prev = pe.position.dx;
+  // --- Line breaking --------------------------------------------------------
+
+  /// Spacing scale the second measuring pass runs at. Together with the
+  /// natural pass it splits every measure's width into a fixed and an
+  /// elastic part ([MeasureSpan.measured]).
+  static const double _probeScale = 0.5;
+
+  /// The tightest scale a system is squeezed to before a measure is moved to
+  /// the next system. Looser than the breaker's own minimum: it only absorbs
+  /// the difference between the breaker's model and the drawn system.
+  static const double _hardMinimumScale = 0.4;
+
+  /// How the breaker trades squeezing against stretching and system count.
+  ///
+  /// The ideal scale is below 1 because the engine's natural spacing is
+  /// generous: a quaver takes 3.6 staff spaces, where Verovio gives it about
+  /// 2.2. On the engraving benchmark's 570 scores, systems broken at natural
+  /// spacing needed 6,879 systems against Verovio's 4,460; at an ideal of
+  /// 0.85 they need 6,269, for 1% more collisions in all. Tighter ideals cut
+  /// more systems (0.6: about 5,340) at the price of more collisions and less
+  /// even spacing. A score that fits on one system keeps its natural spacing.
+  static const SystemBreakerOptions _breakerOptions = SystemBreakerOptions(
+    idealScale: 0.85,
+    minimumScale: 0.6,
+    stretchTolerance: 1.5,
+  );
+
+  /// Width a system may take: the canvas width minus the brace gutter and
+  /// the half space [contentWidth] adds on the right, so that a full system
+  /// makes [contentWidth] exactly [availableWidth].
+  double get _lineWidth =>
+      math.max(staffSpace * 8.0, availableWidth - _bracePad - staffSpace * 0.5);
+
+  /// Right edge of everything drawn in a system (painted extent, so a flag
+  /// or a text that hangs past its element counts), in system coordinates.
+  double _systemRight(List<_StaffLayout> layouts) {
+    var right = 0.0;
+    for (final layout in layouts) {
+      for (final pe in layout.elements) {
+        final r =
+            pe.position.dx +
+            layout.engine.elementPaintedRightExtent(pe.element);
+        if (r > right) right = r;
       }
     }
-    return widths;
+    return right;
   }
 
-  /// Greedy system breaks shared by all staves: pack measures (by their widest
-  /// per-staff width) into lines no wider than the usable width.
-  List<({int start, int end})> _computeSystemRanges() {
-    final nMeasures = _measureCount;
-    if (nMeasures == 0) return [(start: 0, end: 0)];
-
-    final widths = List<double>.filled(nMeasures, 0);
-    for (final staff in _allStaves) {
-      final w = _measureWidths(staff);
-      for (var i = 0; i < w.length && i < nMeasures; i++) {
-        if (w[i] > widths[i]) widths[i] = w[i];
-      }
+  /// Chooses the systems and lays each one out at the spacing scale that
+  /// makes it as wide as the line.
+  ///
+  /// The breaker used to add up per-staff measure widths taken from each
+  /// staff laid out ALONE, plus a flat 4-space allowance per system for the
+  /// restated clef and key, and packed systems greedily at natural spacing.
+  /// The drawn system is wider than that: the staves are aligned on one
+  /// rhythmic grid (the widest STEP of any staff between two onsets, summed,
+  /// is wider than the widest staff), and a restated key signature alone can
+  /// take 7 spaces. Measured by the engraving benchmark on 570 real scores:
+  /// 355 of them drew music wider than the page, while needing 1.44 times
+  /// the systems Verovio needs, because no system was ever squeezed.
+  ///
+  /// Now the measure widths come from the score laid out as one ALIGNED line,
+  /// at two spacing scales, which gives each measure a fixed and an elastic
+  /// part; [SystemBreaker] picks the breaks that minimise the total squeeze
+  /// and stretch; and every system is laid out at its own scale and
+  /// measured. A system that is still too wide is squeezed further, and if
+  /// that is not enough its last measure moves to the next system.
+  void _breakAndLayout() {
+    final n = _measureCount;
+    if (n == 0) {
+      _ranges = const [(start: 0, end: 0)];
+      _scales = const [1.0];
+      _systems = [_finishSystem(_layoutAligned(0, 0, 1.0))];
+      return;
     }
 
-    final usable = (availableWidth - _bracePad) - staffSpace * 1.0;
-    final lead = staffSpace * 4.0; // restated clef+key allowance per new system
+    final spans = _measureSpans();
+    final width = _lineWidth;
     final ranges = <({int start, int end})>[];
-    var start = 0;
-    var running = 0.0;
-    for (var i = 0; i < nMeasures; i++) {
-      final w = widths[i];
-      if (i > start && running + w > usable) {
-        ranges.add((start: start, end: i - 1));
-        start = i;
-        running = lead + w;
+    final scales = <double>[];
+    final systems = <List<_StaffLayout>>[];
+
+    var lines = SystemBreaker.breakSystems(
+      spans,
+      width,
+      options: _breakerOptions,
+    );
+    var k = 0;
+    while (k < lines.length) {
+      final line = lines[k];
+      final fitted = _fitSystem(
+        line,
+        spans,
+        width,
+        isLast: line.end == n - 1,
+        previousScale: scales.isEmpty ? null : scales.last,
+      );
+      if (fitted == null) {
+        // Too wide even squeezed: break in front of its last measure and
+        // plan the rest of the score again.
+        lines = [
+          ...lines.sublist(0, k),
+          ..._replan(spans, line.start, line.end, width),
+        ];
+        continue;
+      }
+      ranges.add((start: line.start, end: line.end));
+      scales.add(fitted.scale);
+      systems.add(_finishSystem(fitted.layouts));
+      k++;
+    }
+    _ranges = ranges;
+    _scales = scales;
+    _systems = systems;
+  }
+
+  /// Breaks measures [start].. again with a forced break in front of [end],
+  /// returning lines in the score's measure indices.
+  List<SystemLine> _replan(
+    List<MeasureSpan> spans,
+    int start,
+    int end,
+    double width,
+  ) {
+    final sub = [
+      for (var i = start; i < spans.length; i++)
+        MeasureSpan(
+          // The first measure opens a system whatever the breaker decides.
+          fixed:
+              spans[i].fixed +
+              (i == start && start > 0 ? spans[i].systemStart : 0.0),
+          elastic: spans[i].elastic,
+          systemStart: spans[i].systemStart,
+          systemEnd: spans[i].systemEnd,
+          breakBefore: spans[i].breakBefore || i == end,
+        ),
+    ];
+    return [
+      for (final line in SystemBreaker.breakSystems(
+        sub,
+        width,
+        options: _breakerOptions,
+      ))
+        SystemLine(
+          start: line.start + start,
+          end: line.end + start,
+          scale: line.scale,
+          overfull: line.overfull,
+        ),
+    ];
+  }
+
+  /// Lays out [line] at the scale that makes it [width] wide, measuring the
+  /// real system and correcting the scale (secant steps) when the breaker's
+  /// estimate was off. A system narrower than [width] that is not the last is
+  /// stretched to it by moving its events apart ([_justify]), never laid out
+  /// looser than natural spacing. Returns null when a system of two or more
+  /// measures cannot be squeezed into [width].
+  ({List<_StaffLayout> layouts, double scale})? _fitSystem(
+    SystemLine line,
+    List<MeasureSpan> spans,
+    double width, {
+    required bool isLast,
+    double? previousScale,
+  }) {
+    final tolerance = staffSpace * 0.05;
+    var slope = 0.0;
+    for (var i = line.start; i <= line.end; i++) {
+      slope += spans[i].elastic;
+    }
+    var scale = line.scale;
+    // The last system keeps natural spacing, but is not left looser than the
+    // system above it.
+    if (isLast && previousScale != null && previousScale < scale) {
+      scale = previousScale;
+    }
+    scale = scale.clamp(_hardMinimumScale, 1.0);
+
+    var layouts = _layoutAligned(line.start, line.end, scale);
+    var right = _systemRight(layouts);
+    double? lastScale;
+    double? lastRight;
+    for (var attempt = 0; attempt < 4; attempt++) {
+      if (right <= width + tolerance || scale <= _hardMinimumScale + 1e-6) {
+        break;
+      }
+      double next;
+      if (lastScale != null && (lastRight! - right).abs() > 1e-6) {
+        next =
+            scale + (width - right) * (lastScale - scale) / (lastRight - right);
       } else {
-        running += w + (i == start && start > 0 ? lead : 0);
+        next = scale - (right - width) / math.max(slope, 1e-6);
+      }
+      // Aim a little under, and always make progress.
+      next = math.min(next - 0.005, scale - 0.01);
+      if (next < _hardMinimumScale) next = _hardMinimumScale;
+      lastScale = scale;
+      lastRight = right;
+      scale = next;
+      layouts = _layoutAligned(line.start, line.end, scale);
+      right = _systemRight(layouts);
+    }
+
+    if (right > width + tolerance) {
+      if (line.end > line.start) return null;
+      // One measure wider than the line even squeezed: compress its
+      // positions, but only so far. Past 0.7 the noteheads would run into
+      // each other, and music that collides is worse than music the reader
+      // has to scroll to (the host canvas is sized by [contentWidth]).
+      _justify(layouts, width - right, minimumFactor: 0.7);
+    } else if (!isLast && right < width - tolerance) {
+      _justify(layouts, width - right);
+    }
+    return (layouts: layouts, scale: scale);
+  }
+
+  /// Moves every element of an aligned system so that its right edge moves by
+  /// [delta]: the stretch (or squeeze) is spread over the music from the first
+  /// rhythmic event on, in proportion to the distance between events, so the
+  /// opening clef, key and meter keep their place.
+  void _justify(
+    List<_StaffLayout> layouts,
+    double delta, {
+    double minimumFactor = 0.05,
+  }) {
+    var start = double.infinity;
+    var end = double.negativeInfinity;
+    for (final layout in layouts) {
+      for (final pe in layout.elements) {
+        final e = pe.element;
+        if ((e is Note || e is Rest || e is Chord || e is Tuplet) &&
+            pe.position.dx < start) {
+          start = pe.position.dx;
+        }
+        if (pe.position.dx > end) end = pe.position.dx;
       }
     }
-    ranges.add((start: start, end: nMeasures - 1));
-    return ranges;
+    if (!start.isFinite || end <= start) return;
+    final factor = math.max(
+      minimumFactor,
+      (end - start + delta) / (end - start),
+    );
+    double map(double x) => x <= start ? x : start + (x - start) * factor;
+
+    final engines = [for (final l in layouts) l.engine];
+    // How far each note moved, so the beams can follow: a beam group keeps
+    // the x of its first and last note from layout time, and the renderer
+    // reads the beam's height there. Left alone, a stretched group's beam
+    // was extrapolated past its own ends and ran through the noteheads.
+    final shifts = <Note, double>{};
+    for (var s = 0; s < layouts.length; s++) {
+      final moved = <PositionedElement>[];
+      for (final pe in layouts[s].elements) {
+        final x = pe.position.dx;
+        final nx = map(x);
+        moved.add(nx == x ? pe : pe.movedTo(Offset(nx, pe.position.dy)));
+        if (nx == x) continue;
+        final e = pe.element;
+        final shift = nx - x;
+        if (e is Note) {
+          shifts[e] = shift;
+          for (final engine in engines) {
+            final old = engine.noteXPositions[e];
+            if (old != null) engine.overrideNoteX(e, old + shift);
+          }
+        } else if (e is Chord) {
+          for (final note in e.notes) {
+            shifts[note] = shift;
+            for (final engine in engines) {
+              final old = engine.noteXPositions[note];
+              if (old != null) engine.overrideNoteX(note, old + shift);
+            }
+          }
+        } else if (e is Tuplet) {
+          layouts[s].engine.overrideTupletX(e, nx);
+        }
+      }
+      layouts[s] = _StaffLayout(moved, layouts[s].engine);
+    }
+    for (final engine in engines) {
+      for (final group in engine.advancedBeamGroups) {
+        if (group.notes.isEmpty) continue;
+        group.leftX += shifts[group.notes.first] ?? 0.0;
+        group.rightX += shifts[group.notes.last] ?? 0.0;
+      }
+    }
+  }
+
+  /// Every measure's width as the line breaker sees it, measured on the whole
+  /// score laid out as one aligned line at natural spacing and at
+  /// [_probeScale].
+  List<MeasureSpan> _measureSpans() {
+    final n = _measureCount;
+    final natural = _alignedMeasureExtents(1.0, n);
+    final squeezed = _alignedMeasureExtents(_probeScale, n);
+    final systemStart = _systemStartExtras(natural.layouts, n);
+    return [
+      for (var i = 0; i < n; i++)
+        MeasureSpan.measured(
+          natural: natural.widths[i],
+          compressed: math.min(squeezed.widths[i], natural.widths[i]),
+          compressedScale: _probeScale,
+          systemStart: systemStart[i],
+          systemEnd: natural.closing[i],
+        ),
+    ];
+  }
+
+  /// Lays out every staff unbroken at [scale], aligns them, and reads each
+  /// measure's width (from its first element to the next measure's) and the
+  /// extra width it takes when it closes a system (its barline's right edge
+  /// minus the next measure's start: the space after the barline belongs to
+  /// the next measure).
+  ({List<double> widths, List<double> closing, List<_StaffLayout> layouts})
+  _alignedMeasureExtents(double scale, int n) {
+    final layouts = [
+      for (final staff in _allStaves)
+        _layoutSubStaff(staff, continuesAfter: true, spacingScale: scale),
+    ];
+    _alignStaves(layouts);
+
+    final starts = List<double>.filled(n + 1, double.infinity);
+    final barRight = List<double>.filled(n, double.negativeInfinity);
+    var right = 0.0;
+    for (final layout in layouts) {
+      for (final pe in layout.elements) {
+        final i = pe.measureIndex;
+        if (i < 0 || i >= n) continue;
+        final x = pe.position.dx;
+        if (x < starts[i]) starts[i] = x;
+        final r = x + layout.engine.elementPaintedRightExtent(pe.element);
+        if (r > right) right = r;
+        if (pe.element is Barline && r > barRight[i]) barRight[i] = r;
+      }
+    }
+    starts[0] = 0.0;
+    starts[n] = right;
+    // A measure with nothing in it starts where the next one does.
+    for (var i = n - 1; i >= 1; i--) {
+      if (!starts[i].isFinite) starts[i] = starts[i + 1];
+    }
+    final widths = [
+      for (var i = 0; i < n; i++) math.max(0.0, starts[i + 1] - starts[i]),
+    ];
+    final closing = [
+      for (var i = 0; i < n; i++)
+        i == n - 1 || !barRight[i].isFinite
+            ? 0.0
+            : math.min(0.0, barRight[i] - starts[i + 1]),
+    ];
+    return (widths: widths, closing: closing, layouts: layouts);
+  }
+
+  /// Extra width each measure takes when it opens a system: the left margin
+  /// and the clef and key signature restated in front of it, on whichever
+  /// staff needs the most. Mirrors what [_systemStaff] and the layout engine
+  /// add at the head of a system.
+  List<double> _systemStartExtras(List<_StaffLayout> layouts, int n) {
+    final extras = List<double>.filled(n, 0.0);
+    final margin = LayoutEngine.systemMargin * staffSpace;
+    for (var s = 0; s < _allStaves.length; s++) {
+      final staff = _allStaves[s];
+      final engine = layouts[s].engine;
+      final prevailing = _ClefKeyTracker();
+      for (var i = 0; i < n && i < staff.measures.length; i++) {
+        final measure = staff.measures[i];
+        if (i > 0) {
+          var restated = 0.0;
+          final clef = prevailing.clef;
+          if (clef != null && !_statesAtHead(measure, (e) => e is Clef)) {
+            restated += engine.elementWidth(clef);
+          }
+          final key = prevailing.key;
+          if (key != null &&
+              key.count != 0 &&
+              !_statesAtHead(measure, (e) => e is KeySignature)) {
+            restated += engine.elementWidth(key);
+          }
+          if (restated > 0 && !_opensWithAttributes(measure)) {
+            // A new opening block: the air after it, and the first note's
+            // accidental, which in the unbroken line hung into the space
+            // after the barline.
+            restated += staffSpace * 1.2;
+            final first = _firstRhythmic(measure);
+            if (first != null) restated += engine.elementLeftExtent(first);
+          }
+          final extra = margin + restated;
+          if (extra > extras[i]) extras[i] = extra;
+        }
+        prevailing.advance(measure);
+      }
+    }
+    return extras;
+  }
+
+  /// Whether [measure]'s first element is a clef, key or meter (an opening
+  /// block the restated attributes join).
+  static bool _opensWithAttributes(Measure measure) {
+    for (final element in measure.allElements) {
+      return element is Clef ||
+          element is KeySignature ||
+          element is TimeSignature;
+    }
+    return false;
+  }
+
+  static MusicalElement? _firstRhythmic(Measure measure) {
+    for (final element in measure.allElements) {
+      if (element is Note ||
+          element is Rest ||
+          element is Chord ||
+          element is Tuplet) {
+        return element;
+      }
+    }
+    return null;
   }
 
   // --- Horizontal alignment -------------------------------------------------
@@ -991,8 +1378,53 @@ class GrandStaffPainter extends CustomPainter {
     return [for (final k in keys) (onset: k, x: byOnset[k]!)];
   }
 
+  /// [_xAtOnset] for every one of [onsets] (sorted ascending), in one merged
+  /// walk instead of a scan of [anchors] per onset: the whole score laid out
+  /// as one line, which the line breaker measures, has thousands of onsets.
+  /// Same arithmetic as [_xAtOnset], so the results are bit-identical.
+  static List<double> _xAtOnsets(
+    List<({double onset, double x})> anchors,
+    List<double> onsets,
+  ) {
+    final out = List<double>.filled(onsets.length, 0.0);
+    if (anchors.isEmpty) return out;
+    final first = anchors.first;
+    final last = anchors.last;
+    var i = 0;
+    for (var k = 0; k < onsets.length; k++) {
+      final onset = onsets[k];
+      if (onset <= first.onset) {
+        out[k] = first.x;
+        continue;
+      }
+      if (onset >= last.onset) {
+        out[k] = last.x;
+        continue;
+      }
+      // First segment whose upper anchor is at or past the onset, as the
+      // linear scan in [_xAtOnset] finds it.
+      while (i < anchors.length - 2 && onset > anchors[i + 1].onset) {
+        i++;
+      }
+      final lo = anchors[i];
+      final hi = anchors[i + 1];
+      if (onset < lo.onset || onset > hi.onset) {
+        out[k] = _xAtOnset(anchors, onset);
+        continue;
+      }
+      final span = hi.onset - lo.onset;
+      out[k] = span.abs() < 1e-9
+          ? lo.x
+          : lo.x + (hi.x - lo.x) * ((onset - lo.onset) / span);
+    }
+    return out;
+  }
+
   /// X this staff would use for [onset], interpolating between its own anchors.
-  double _xAtOnset(List<({double onset, double x})> anchors, double onset) {
+  static double _xAtOnset(
+    List<({double onset, double x})> anchors,
+    double onset,
+  ) {
     if (anchors.isEmpty) return 0.0;
     if (onset <= anchors.first.onset) return anchors.first.x;
     if (onset >= anchors.last.onset) return anchors.last.x;
@@ -1058,11 +1490,15 @@ class GrandStaffPainter extends CustomPainter {
     // not started or have already ended contributes 0, which is right — it
     // needs no room there. Ordering is still guaranteed, because every step is
     // non-negative on a staff's own monotonic X.
+    final xs = [
+      for (final anchors in perStaff)
+        anchors.isEmpty ? const <double>[] : _xAtOnsets(anchors, onsets),
+    ];
     final shared = <double>[];
     var first = double.negativeInfinity;
     for (var s = 0; s < perStaff.length; s++) {
       if (perStaff[s].isEmpty) continue;
-      final x = _xAtOnset(perStaff[s], onsets.first);
+      final x = xs[s][0];
       if (x > first) first = x;
     }
     shared.add(first.isFinite ? first : 0.0);
@@ -1071,9 +1507,7 @@ class GrandStaffPainter extends CustomPainter {
       var widestStep = 0.0;
       for (var s = 0; s < perStaff.length; s++) {
         if (perStaff[s].isEmpty) continue;
-        final step =
-            _xAtOnset(perStaff[s], onsets[k]) -
-            _xAtOnset(perStaff[s], onsets[k - 1]);
+        final step = xs[s][k] - xs[s][k - 1];
         if (step > widestStep) widestStep = step;
       }
       shared.add(shared[k - 1] + widestStep);
@@ -1086,9 +1520,13 @@ class GrandStaffPainter extends CustomPainter {
       if (anchors.isEmpty) continue;
 
       // This staff's own X at each shared onset -> the shared X there.
-      final from = <double>[];
-      for (final onset in onsets) {
-        from.add(_xAtOnset(anchors, onset));
+      final from = xs[s];
+      var monotonic = true;
+      for (var k = 1; k < from.length; k++) {
+        if (from[k] < from[k - 1]) {
+          monotonic = false;
+          break;
+        }
       }
 
       double remap(double x) {
@@ -1098,7 +1536,23 @@ class GrandStaffPainter extends CustomPainter {
           if (hi - lo < 1e-6) return sLo;
           return sLo + (x - lo) / (hi - lo) * (sHi - sLo);
         }
-        for (var k = 0; k < from.length - 1; k++) {
+        // The first segment whose right end is at or past x. On a monotonic
+        // staff that is a binary search; otherwise the scan from the left.
+        var k0 = 0;
+        if (monotonic) {
+          var lo = 0;
+          var hi = from.length - 1;
+          while (lo < hi) {
+            final mid = (lo + hi) >> 1;
+            if (x <= from[mid + 1]) {
+              hi = mid;
+            } else {
+              lo = mid + 1;
+            }
+          }
+          k0 = lo;
+        }
+        for (var k = k0; k < from.length - 1; k++) {
           if (x <= from[k + 1]) {
             final lo = from[k], hi = from[k + 1];
             final sLo = shared[k], sHi = shared[k + 1];
