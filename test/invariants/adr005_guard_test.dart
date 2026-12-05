@@ -89,6 +89,9 @@ import 'package:flutter_test/flutter_test.dart';
 //   6. a CACHE KEY that hashes the author's hint as one of the layout's
 //      inputs, so editing the hint invalidates a cached layout. It reads the
 //      hint to notice a change, never to decide a beam.
+//   7. the EDITOR copying an element it replaces, carrying the author's hint
+//      onto the copy unchanged (like category 2, a pure function of the
+//      model).
 const List<_Allowed> _allowList = <_Allowed>[
   // --- 1. the model declaring the field -----------------------------------
   _Allowed(
@@ -225,6 +228,24 @@ const List<_Allowed> _allowList = <_Allowed>[
         '"are these two scores the same music?", and the authors beam hint is '
         'part of the music. Hashing the engines own decision instead would '
         'make the hash depend on the layout width.',
+  ),
+
+  // --- 7. the editor copying an element -----------------------------------
+  _Allowed(
+    'packages/notemus_core/lib/src/editing/element_copy.dart',
+    r'^beam: duration == null \|\| duration == note\.duration \? note\.beam : null,$',
+    1,
+    'copyNote builds the edited copy that replaces the authors note (a new '
+        'pitch, a tie, an articulation): the authors hint goes onto the copy '
+        'unchanged, as an exporter would carry it, and is dropped when the '
+        'duration changes because it no longer describes the note. It never '
+        'decides a beam.',
+  ),
+  _Allowed(
+    'packages/notemus_core/lib/src/editing/element_copy.dart',
+    r'^beam: duration == null \|\| duration == chord\.duration \? chord\.beam : null,$',
+    1,
+    'Ditto for copyChord.',
   ),
 
   // --- 6. cache keys ------------------------------------------------------

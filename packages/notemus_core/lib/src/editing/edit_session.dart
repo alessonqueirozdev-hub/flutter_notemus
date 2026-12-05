@@ -138,7 +138,6 @@ class _MeasureState {
   final bool autoBeaming;
   final BeamingMode beamingMode;
   final List<List<int>> manualBeamGroups;
-  final TimeSignature? inheritedTimeSignature;
   final int? number;
   final bool isImplicit;
   final bool isIrregular;
@@ -151,7 +150,6 @@ class _MeasureState {
       autoBeaming = m.autoBeaming,
       beamingMode = m.beamingMode,
       manualBeamGroups = m.manualBeamGroups,
-      inheritedTimeSignature = m.inheritedTimeSignature,
       number = m.number,
       isImplicit = m.isImplicit,
       isIrregular = m.isIrregular {
@@ -175,7 +173,6 @@ class _MeasureState {
       ..autoBeaming = autoBeaming
       ..beamingMode = beamingMode
       ..manualBeamGroups = manualBeamGroups
-      ..inheritedTimeSignature = inheritedTimeSignature
       ..number = number
       ..isImplicit = isImplicit
       ..isIrregular = isIrregular;

@@ -623,8 +623,7 @@ class EditContext {
         a.isImplicit == b.isImplicit &&
         a.isIrregular == b.isIrregular &&
         a.autoBeaming == b.autoBeaming &&
-        a.beamingMode == b.beamingMode &&
-        identical(a.inheritedTimeSignature, b.inheritedTimeSignature);
+        a.beamingMode == b.beamingMode;
   }
 
   void _abort() {
