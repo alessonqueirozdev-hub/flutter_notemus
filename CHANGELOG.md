@@ -88,6 +88,55 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   most 30% more and otherwise left to scroll: notes running into each other
   are worse than music the reader has to scroll to.
 
+### Added — editor input: keyboard, drag, marquee, demo (#17)
+
+- **`ScoreEditorShortcuts`**: the keyboard of a notation editor on desktop
+  and web, handled by a focused `EditableScore`. `N` enters insertion mode
+  and `Esc` leaves it; in insertion mode `A`–`G` write pitches (Shift adds to
+  the chord, Ctrl+Shift inserts and re-bars), in selection mode the same
+  letters are commands (`F` fermata, `G` grace note, `B` breath mark). `1`–`8`
+  set the duration (`7` = whole), `.` a dot, `0` a rest, `T` tie, `S` slur,
+  `J` respell, `Q` triplet, Alt+digit an interval, ↑/↓ semitone, Ctrl+↑/↓
+  octave, Alt+Shift+↑/↓ diatonic step, Alt+↑/↓ chord tones, ←/→ navigation
+  (Shift extends, Ctrl jumps bars), Delete, `+`/`-`, Ctrl+Z/Y/C/X/V/A,
+  Ctrl+Alt+`1`–`4` voices.
+- **Drag a note** up or down to another line or space, with a preview while
+  dragging; **drag on empty space** to draw a marquee that selects the range
+  it covers.
+- **Example app**: a "Score Editor" page with a palette (modes, durations,
+  dot, rest, accidentals, tie, triplet, articulations, dynamics, slur,
+  voices, bars, meter, undo/redo, colour) and export to MusicXML.
+- `notemus_core`: `addBreathMark`.
+
+### Added — the editable score widget (#17, #23)
+
+- **`ScoreEditorController`** (a `ChangeNotifier` over an `EditSession`) and
+  **`EditableScore`**, an editable view of one staff: a tap selects the
+  element under it (Ctrl/Cmd+tap adds or removes, Shift+tap extends a range,
+  a tap on an empty part of a bar selects the bar); in insertion mode a caret
+  marks where the next note goes, a ghost note follows the pointer snapped to
+  the nearest line or space and rhythmic position, and a tap writes it.
+- **Per-element colour** (#23): `controller.setColor(note, color)` /
+  `highlight(elements, color)`, e.g. to show playback progress. Also a loop
+  band (`setLoop`) and `scrollTo(element)` / `scrollToMeasure`.
+- `EditorLayout` maps rhythmic positions to x, y to pitch and model elements
+  to boxes, from the layout's own `PositionedElement`s and `ScoreHitTester`.
+- The score is drawn by the same painter as `MusicScore`; the overlays exist
+  only in `EditableScore`, so every existing golden is unchanged. New goldens:
+  `editor_selection`, `editor_range`, `editor_caret`, `editor_colors`.
+
+### Added — re-barring (#46)
+
+- `rebar(staff)` (from `notemus_core`, re-exported) re-bars a staff so no bar
+  holds more than its meter, tying notes across the barline; the editor gains
+  insert mode and meter changes that re-bar the music. See `doc/EDITING.md`.
+
+### Added — score editing (#17)
+
+- `notemus_core` has an editing layer, re-exported here: `EditSession` (the
+  commands of a notation editor over a `Score`, undo/redo, change
+  notifications per measure), `EditSelection`, `NoteInputState` and
+  `ScoreTime`. See `doc/EDITING.md`.
 ### Added — MEI export (#31)
 
 - **`MeiExporter.scoreToMei` / `staffToMei`** (also `MEIParser.scoreToMei` /
