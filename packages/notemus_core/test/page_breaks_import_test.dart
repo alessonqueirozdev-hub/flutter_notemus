@@ -100,6 +100,19 @@ void main() {
     });
   });
 
+  test('MEI export writes <sb/>, <pb/> and the lyricist back', () {
+    final score = MusicXMLParser.scoreFromMusicXML(_musicXml);
+    final mei = MeiExporter.scoreToMei(score);
+    expect(mei, contains('<sb/>'));
+    expect(mei, contains('<pb/>'));
+    final again = MEIParser.scoreFromMei(mei);
+    expect(again.lyricist, 'Wilhelm Müller');
+    expect(
+      [for (final m in again.allStaves.single.measures) m.breakBefore],
+      [MeasureBreak.none, MeasureBreak.system, MeasureBreak.page],
+    );
+  });
+
   test('MEI <sb/> and <pb/> become breaks', () {
     final staff = MEIParser.parseMEI(_mei);
     expect(

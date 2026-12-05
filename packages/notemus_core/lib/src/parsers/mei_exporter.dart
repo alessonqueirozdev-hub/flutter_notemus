@@ -410,6 +410,15 @@ class _MeiWriter {
         Contributor(name: score.composer!, role: ResponsibilityRole.composer),
       if (fileDesc == null && score.arranger != null)
         Contributor(name: score.arranger!, role: ResponsibilityRole.arranger),
+      if (score.lyricist != null &&
+          !(fileDesc?.contributors.any(
+                (c) =>
+                    (c.role == ResponsibilityRole.lyricist ||
+                        c.role == ResponsibilityRole.librettist) &&
+                    c.name == score.lyricist,
+              ) ??
+              false))
+        Contributor(name: score.lyricist!, role: ResponsibilityRole.lyricist),
     ];
     if (fileDesc != null &&
         score.composer != null &&
@@ -642,6 +651,25 @@ class _MeiWriter {
     XmlElement? openEnding;
     var openEndingNumber = -1;
     for (var m = 0; m < measureCount; m++) {
+      // An explicit system or page break before the bar (Measure.breakBefore)
+      // is an <sb/> or <pb/> in front of it.
+      if (m > 0) {
+        var breakBefore = MeasureBreak.none;
+        for (final staff in _staves) {
+          if (m < staff.measures.length &&
+              staff.measures[m].breakBefore.index > breakBefore.index) {
+            breakBefore = staff.measures[m].breakBefore;
+          }
+        }
+        if (breakBefore != MeasureBreak.none) {
+          final mark = _el(breakBefore == MeasureBreak.page ? 'pb' : 'sb');
+          if (openEnding != null) {
+            openEnding.children.add(mark);
+          } else {
+            section.children.add(mark);
+          }
+        }
+      }
       // A clef/key/meter that opens a later bar is a <scoreDef> before it.
       if (m > 0) {
         final change = _changeScoreDef(voices, m);

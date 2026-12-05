@@ -6,6 +6,48 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — a page model
+
+- **`PageFormat`** (in `notemus_core`): paper size (`PaperSize.a3`, `a4`,
+  `a5`, `b4`, `letter`, `legal`, `tabloid`, or `PaperSize.custom` in
+  millimetres, inches or points), `PageOrientation`, `PageMargins`, and the
+  staff size as `StaffSize.mm(…)` or `StaffSize.rastral(0…8)`. It also says
+  what is printed around the music: the title block, a running header and a
+  footer (`{page}`, `{pages}`, `{title}`, `{composer}` placeholders), page
+  numbers (`PageNumbering.none`, `skipFirst`, `all`), bar numbers per system,
+  and whether empty staves are hidden.
+- **`PagePlanner`** (in `notemus_core`) puts systems on pages and justifies
+  them vertically: the gaps grow until the last system reaches the bottom
+  margin, up to `maxSystemGapFactor` times the least gap; the last page is
+  justified only when it is already `justifyLastPageFill` full.
+- **`ScorePages`** engraves a `Score` on those pages: the systems are broken
+  for the printable width, the first page opens with the title, subtitle,
+  lyricist and composer, and every page gets its header, footer and number.
+  `paintPage`, `toImage` and **`toPng` (PNG export per page)**.
+- **`PagedScoreView(pageFormat: …)`** shows the engraved pages, with taps and
+  the playback cursor mapped onto them. Without `pageFormat` the view is
+  unchanged.
+- **`PdfExporter.exportPages(format: …)`**: one PDF page per engraved page, at
+  the paper size, with margins and page numbers. `export()` is unchanged.
+- **Explicit breaks.** `Measure.breakBefore` (`MeasureBreak.none`, `system`,
+  `page`) is read from MusicXML `<print new-system="yes">` /
+  `<print new-page="yes">` and MEI `<sb/>` / `<pb/>`, written back to
+  MusicXML and MEI, and honoured by the line breaker and the page planner.
+- **Hide empty staves.** `GrandStaffPainter(hideEmptyStaves: true)` (and
+  `PageFormat.hideEmptyStaves`) leaves a staff that only rests out of a system
+  after the first; the staves of a braced group are hidden only together.
+  `GrandStaffPainter.systemStaves` reports which staves a system shows; taps
+  report score-wide staff indices.
+- **Score credits.** `Score.lyricist`. The MusicXML import reads the title
+  from `<work-title>`, then `<movement-title>`, then the `<credit>` of type
+  `title`; the subtitle from a movement title under a work title or a
+  `subtitle` credit; the lyricist from `<creator type="lyricist|poet|librettist">`
+  or a `lyricist` credit; the arranger; and `<rights>`. The MEI import reads
+  the lyricist or librettist from the header. `scoreToMusicXML` writes all of
+  them back, and the MEI export writes the lyricist.
+- `GrandStaffPainter`: `paintSystem`, `systemExtent`, `systemTopLineY`,
+  `systemStartsPage`, `showMeasureNumbers`; `LayoutEngine.inkExtent`.
+
 ### Fixed — systems fit the page; optimal line breaking
 
 - **Multi-staff systems no longer run past the line.** `GrandStaffPainter`
