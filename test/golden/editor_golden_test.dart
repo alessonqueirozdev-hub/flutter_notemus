@@ -1,6 +1,7 @@
 @Tags(['golden'])
 library;
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_notemus/flutter_notemus.dart' hide Duration;
 import 'package:flutter_test/flutter_test.dart';
