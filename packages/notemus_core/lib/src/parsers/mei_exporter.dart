@@ -97,10 +97,10 @@ XmlElement _el(
   Map<String, String?> attributes = const {},
   List<XmlNode> children = const [],
 ]) {
-  return XmlElement(XmlName.fromString(name), [
+  return XmlElement(XmlName(name), [
     for (final entry in attributes.entries)
       if (entry.value != null)
-        XmlAttribute(XmlName.fromString(entry.key), entry.value!),
+        XmlAttribute(XmlName(entry.key), entry.value!),
   ], children);
 }
 
