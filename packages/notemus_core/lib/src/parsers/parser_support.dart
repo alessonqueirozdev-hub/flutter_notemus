@@ -202,6 +202,119 @@ Staff parseMeiStaff(
   return staff;
 }
 
+/// Title, subtitle, composer, lyricist, arranger and rights of a MusicXML
+/// score, from `<work>`, `<movement-title>`, `<identification>` and, where
+/// those are silent, the `<credit>` texts a notation program printed on the
+/// first page (`<credit-type>` names what each one is).
+///
+/// Only `<work-title>` and the composer `<creator>` were read before, so a
+/// score exported with its title in `<movement-title>` (Finale and MuseScore
+/// both do this for single movements) came back untitled, and the lyricist
+/// was never read at all.
+({
+  String? title,
+  String? subtitle,
+  String? composer,
+  String? lyricist,
+  String? arranger,
+  String? rights,
+})
+_musicXmlCredits(XmlElement root) {
+  String? text(XmlElement? e) {
+    final t = e?.innerText.trim();
+    return (t == null || t.isEmpty) ? null : t;
+  }
+
+  String? creator(List<String> types) {
+    for (final type in types) {
+      for (final e in root.findAllElements('creator')) {
+        if (e.getAttribute('type')?.toLowerCase() == type) {
+          final t = text(e);
+          if (t != null) return t;
+        }
+      }
+    }
+    return null;
+  }
+
+  String? credit(String type) {
+    for (final c in root.findElements('credit')) {
+      final types = c
+          .findElements('credit-type')
+          .map((e) => e.innerText.trim().toLowerCase());
+      if (!types.contains(type)) continue;
+      final words = c
+          .findElements('credit-words')
+          .map((e) => e.innerText.trim())
+          .where((t) => t.isNotEmpty)
+          .join(' ');
+      if (words.isNotEmpty) return words;
+    }
+    return null;
+  }
+
+  final workTitle = text(
+    root
+        .findElements('work')
+        .firstOrNull
+        ?.findElements('work-title')
+        .firstOrNull,
+  );
+  final movementTitle = text(root.findElements('movement-title').firstOrNull);
+  final title = workTitle ?? movementTitle ?? credit('title');
+  // With both a work title and a movement title, the movement is the
+  // subtitle ("Winterreise" / "1. Gute Nacht").
+  final subtitle =
+      credit('subtitle') ??
+      (workTitle != null && movementTitle != null && movementTitle != workTitle
+          ? movementTitle
+          : null);
+  return (
+    title: title,
+    subtitle: subtitle,
+    composer: creator(const ['composer']) ?? credit('composer'),
+    lyricist:
+        creator(const ['lyricist', 'poet', 'librettist']) ?? credit('lyricist'),
+    arranger: creator(const ['arranger']) ?? credit('arranger'),
+    rights:
+        text(root.findAllElements('rights').firstOrNull) ?? credit('rights'),
+  );
+}
+
+/// Sets [Measure.breakBefore] from an MEI `<sb/>` or `<pb/>` standing between
+/// [element] (a `<measure>`) and the measure before it.
+Measure _withMeiBreak(Measure measure, XmlElement element) {
+  var sibling = element.previousElementSibling;
+  while (sibling != null && sibling.name.local != 'measure') {
+    switch (sibling.name.local) {
+      case 'pb':
+        measure.breakBefore = MeasureBreak.page;
+        return measure;
+      case 'sb':
+        measure.breakBefore = MeasureBreak.system;
+    }
+    sibling = sibling.previousElementSibling;
+  }
+  return measure;
+}
+
+/// Sets [Measure.breakBefore] from the `<print new-system="yes">` or
+/// `<print new-page="yes">` of [element] (a `<measure>`, or a timewise
+/// `<part>`). The breaks used to be read by nothing, so a score's own system
+/// and page layout was lost on import.
+Measure _withMusicXmlBreak(Measure measure, XmlElement element) {
+  for (final print in element.findElements('print')) {
+    if (print.getAttribute('new-page') == 'yes') {
+      measure.breakBefore = MeasureBreak.page;
+      return measure;
+    }
+    if (print.getAttribute('new-system') == 'yes') {
+      measure.breakBefore = MeasureBreak.system;
+    }
+  }
+  return measure;
+}
+
 /// Imports every staff of an MEI document into a [Score], together with the
 /// `<meiHead>` bibliographic metadata.
 ///
@@ -1837,7 +1950,9 @@ class _MusicXmlImportParser {
           _divisions = 1; // <divisions> is per-part state; restart each pass.
           _divisionsDeclared = false;
           for (final m in part.findElements('measure')) {
-            staff.add(_parseMeasure(m, staffFilter: filter));
+            staff.add(
+              _withMusicXmlBreak(_parseMeasure(m, staffFilter: filter), m),
+            );
           }
           if (transposition != null) {
             transpositions.add(
@@ -1937,7 +2052,7 @@ class _MusicXmlImportParser {
         _divisions = 1;
         _divisionsDeclared = false;
         for (final m in partElements) {
-          staff.add(_parseMeasure(m));
+          staff.add(_withMusicXmlBreak(_parseMeasure(m), m));
         }
         for (final element in partElements) {
           final transposition = _musicXmlTranspose(element);
@@ -1969,13 +2084,14 @@ class _MusicXmlImportParser {
     }
 
     if (groups.isEmpty) groups.add(StaffGroup(staves: [Staff()]));
+    final credits = _musicXmlCredits(root);
     return Score(
-      title: root.findAllElements('work-title').firstOrNull?.innerText,
-      composer: root
-          .findAllElements('creator')
-          .where((e) => e.getAttribute('type') == 'composer')
-          .firstOrNull
-          ?.innerText,
+      title: credits.title,
+      subtitle: credits.subtitle,
+      composer: credits.composer,
+      lyricist: credits.lyricist,
+      arranger: credits.arranger,
+      copyright: credits.rights,
       staffGroups: groups,
       // Transposing instruments: the notated pitch stays written, the
       // declaration travels as metadata so playback can reach concert pitch
@@ -2209,7 +2325,9 @@ class _MusicXmlImportParser {
     _divisions = 1;
     _divisionsDeclared = false;
     for (final measureElement in part.findElements('measure')) {
-      staff.add(_parseMeasure(measureElement));
+      staff.add(
+        _withMusicXmlBreak(_parseMeasure(measureElement), measureElement),
+      );
     }
     return staff;
   }
@@ -2228,7 +2346,9 @@ class _MusicXmlImportParser {
         );
       }
       selectedParts.add(parts[partIndex]);
-      measures.add(_parseMeasure(parts[partIndex]));
+      measures.add(
+        _withMusicXmlBreak(_parseMeasure(parts[partIndex]), parts[partIndex]),
+      );
     }
     // `<part-list>` exists in score-timewise too; the part id lives on each
     // `<part>` inside a `<measure>`.
@@ -3917,10 +4037,13 @@ class _MeiImportParser {
         ];
         openEnding = ending;
         staff.add(
-          _parseMeasure(
+          _withMeiBreak(
+            _parseMeasure(
+              measure,
+              leadingDefaults: lead,
+              isFirst: staff.measures.isEmpty,
+            ),
             measure,
-            leadingDefaults: lead,
-            isFirst: staff.measures.isEmpty,
           ),
         );
         first = false;
