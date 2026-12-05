@@ -9,9 +9,12 @@
 // Ported from @zamvar's fork (`codex/note-tap`, `NotemusDocument.fromBytes`).
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
+
+import 'import_guard.dart';
 
 /// Decodes the bytes of a MusicXML file — compressed `.mxl` or plain
 /// `.musicxml` / `.xml` — into the MusicXML text the importers read.
@@ -23,11 +26,17 @@ import 'package:xml/xml.dart';
 /// mark; a leading UTF-8 BOM is dropped.
 ///
 /// Throws a [FormatException] for a corrupt archive, a container that names no
-/// rootfile or one the archive does not hold, or an archive with no score.
-String decodeMusicXmlBytes(List<int> bytes) {
-  if (isCompressedMusicXml(bytes)) return _extractScore(bytes);
+/// rootfile or one the archive does not hold, an archive with no score, or
+/// text that is not valid UTF-8/UTF-16; an [ImportLimitException] for input
+/// beyond [limits] (a zip bomb among them).
+String decodeMusicXmlBytes(
+  List<int> bytes, {
+  ImportLimits limits = ImportLimits.defaults,
+}) => guardImport('MusicXML bytes', () {
+  checkInputLength(bytes.length, 'MusicXML file', limits);
+  if (isCompressedMusicXml(bytes)) return _extractScore(bytes, limits);
   return _decodeText(bytes);
-}
+});
 
 /// Whether [bytes] start with a ZIP signature, i.e. are a `.mxl` container
 /// rather than plain MusicXML text.
@@ -39,12 +48,22 @@ bool isCompressedMusicXml(List<int> bytes) =>
         (bytes[2] == 0x05 && bytes[3] == 0x06) ||
         (bytes[2] == 0x07 && bytes[3] == 0x08));
 
-String _extractScore(List<int> bytes) {
+String _extractScore(List<int> bytes, ImportLimits limits) {
   final Archive archive;
   try {
-    archive = ZipDecoder().decodeBytes(bytes, verify: true);
+    // Reads the central directory only; no entry is inflated here. (The
+    // `verify: true` this used to pass is ignored by archive 4.x.)
+    archive = ZipDecoder().decodeBytes(bytes);
   } on Object catch (error) {
     throw FormatException('Invalid compressed MusicXML archive: $error');
+  }
+  if (archive.length > limits.maxArchiveEntries) {
+    throw ImportLimitException(
+      'maxArchiveEntries',
+      archive.length,
+      limits.maxArchiveEntries,
+      'MXL archive entry count',
+    );
   }
 
   final files = <String, ArchiveFile>{
@@ -59,11 +78,15 @@ String _extractScore(List<int> bytes) {
       ?.value;
   if (container != null) {
     try {
-      rootPath = XmlDocument.parse(
-        _decodeText(container.content),
+      rootPath = parseXmlForImport(
+        _decodeText(_readEntry(container, limits)),
+        'MXL container.xml',
+        limits,
       ).findAllElements('rootfile').firstOrNull?.getAttribute('full-path');
-    } on Object catch (error) {
-      throw FormatException('Invalid MXL container.xml: $error');
+    } on ImportLimitException {
+      rethrow;
+    } on FormatException catch (error) {
+      throw FormatException('Invalid MXL container.xml: ${error.message}');
     }
   }
 
@@ -98,7 +121,126 @@ String _extractScore(List<int> bytes) {
       'MXL archive does not contain a MusicXML score.',
     );
   }
-  return _decodeText(score.content);
+  return _decodeText(_readEntry(score, limits));
+}
+
+/// Entries above this size must also respect
+/// [ImportLimits.maxCompressionRatio].
+const int _ratioCheckThreshold = 1024 * 1024;
+
+/// Inflates one archive entry under [limits].
+///
+/// `ArchiveFile.content` inflates the whole entry at once, and on the Dart VM
+/// it does so with `dart:io`'s zlib, which collects every chunk before handing
+/// any over: a 40 KB entry that inflates to 4 GiB was allocated in full before
+/// a single check could run. Here the declared sizes are checked first, then
+/// the entry is inflated by archive's pure-Dart [Inflate] into a sink that
+/// stops at [ImportLimits.maxEntryBytes], so an entry whose header lies about
+/// its size is cut off at the limit too.
+Uint8List _readEntry(ArchiveFile file, ImportLimits limits) {
+  final raw = file.rawContent;
+  if (raw is! ZipFile) return file.content;
+  if (raw.flags & 0x1 != 0) {
+    throw FormatException('MXL entry "${file.name}" is encrypted.');
+  }
+  final compressed = raw.compressedSize;
+  _checkEntrySize(file.name, raw.uncompressedSize, compressed, limits);
+
+  final input = raw.getRawContent();
+  switch (raw.compressionMethod) {
+    case CompressionType.none:
+      _checkEntrySize(file.name, input.length, compressed, limits);
+      return input;
+    case CompressionType.deflate:
+      final output = _CappedOutput(
+        (size) => _checkEntrySize(file.name, size, compressed, limits),
+      );
+      try {
+        Inflate(input, output: output);
+      } on FormatException {
+        rethrow;
+      } on Object catch (error) {
+        throw FormatException(
+          'MXL entry "${file.name}" is not valid deflate data: $error',
+        );
+      }
+      final bytes = output.getBytes();
+      _checkEntrySize(file.name, bytes.length, compressed, limits);
+      if (getCrc32(bytes) != raw.crc32) {
+        throw FormatException(
+          'MXL entry "${file.name}" is corrupt (CRC-32 mismatch).',
+        );
+      }
+      return bytes;
+    default:
+      throw FormatException(
+        'MXL entry "${file.name}" uses compression method '
+        '${raw.compressionMethod}; only stored and deflate are read.',
+      );
+  }
+}
+
+void _checkEntrySize(
+  String name,
+  int uncompressed,
+  int compressed,
+  ImportLimits limits,
+) {
+  if (uncompressed > limits.maxEntryBytes) {
+    throw ImportLimitException(
+      'maxEntryBytes',
+      uncompressed,
+      limits.maxEntryBytes,
+      'MXL entry "$name" uncompressed size',
+    );
+  }
+  if (uncompressed > _ratioCheckThreshold) {
+    final ratio = uncompressed ~/ (compressed < 1 ? 1 : compressed);
+    if (ratio > limits.maxCompressionRatio) {
+      throw ImportLimitException(
+        'maxCompressionRatio',
+        ratio,
+        limits.maxCompressionRatio,
+        'MXL entry "$name" compression ratio',
+      );
+    }
+  }
+}
+
+/// The inflate sink: an [OutputMemoryStream] (whose `subset` [Inflate] reads
+/// back for LZ77 matches) that reports its size to [_onGrow] at least every
+/// 64 KiB, so a limit stops the inflater within 64 KiB of being crossed.
+class _CappedOutput extends OutputMemoryStream {
+  _CappedOutput(this._onGrow) : super(size: 64 * 1024);
+
+  static const int _stride = 64 * 1024;
+
+  final void Function(int size) _onGrow;
+  int _nextCheck = _stride;
+
+  void _grow(int size) {
+    if (size < _nextCheck) return;
+    _onGrow(size);
+    _nextCheck = size + _stride;
+  }
+
+  @override
+  void writeByte(int value) {
+    _grow(length + 1);
+    super.writeByte(value);
+  }
+
+  @override
+  void writeBytes(List<int> bytes, {int? length}) {
+    _grow(this.length + (length ?? bytes.length));
+    super.writeBytes(bytes, length: length);
+  }
+
+  @override
+  void writeStream(InputStream stream) {
+    _grow(length + stream.length);
+    super.writeStream(stream);
+  }
 }
 
 /// Normalises an archive entry name so `container.xml`'s `full-path` matches
@@ -135,5 +277,5 @@ String _decodeText(List<int> bytes) {
     return String.fromCharCodes(codeUnits);
   }
   final text = utf8.decode(bytes);
-  return text.startsWith('﻿') ? text.substring(1) : text;
+  return text.startsWith('\uFEFF') ? text.substring(1) : text;
 }

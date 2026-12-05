@@ -3,6 +3,17 @@ import 'dart:typed_data';
 
 import 'midi_models.dart';
 
+/// Writes a [MidiSequence] as a Standard MIDI File (format 0 for one track,
+/// format 1 otherwise).
+///
+/// Any sequence is written, however extreme: negative ticks count as tick 0,
+/// a gap longer than a delta time can hold (0x0FFFFFFF ticks) is bridged with
+/// empty text events, and an empty track is a valid track. It throws an
+/// [ArgumentError] only for what the file format cannot represent at all:
+/// a `ticksPerQuarter` outside 1..32767, more than 65535 tracks, a gap
+/// between two events of more than 4096 × 0x0FFFFFFF ticks (over 30 years at
+/// 480 ticks per quarter and 120 BPM), a marker text over 256 MiB, or a
+/// track over 4 GiB.
 class MidiFileWriter {
   static Uint8List write(MidiSequence sequence) {
     // SMF stores the metrical division as an unsigned 15-bit value; reject
@@ -18,6 +29,13 @@ class MidiFileWriter {
     final buffer = BytesBuilder();
 
     final trackCount = sequence.tracks.length;
+    if (trackCount > 0xFFFF) {
+      throw ArgumentError.value(
+        trackCount,
+        'tracks',
+        'a Standard MIDI File holds at most 65535 tracks',
+      );
+    }
     final format = trackCount <= 1 ? 0 : 1;
 
     buffer.add(_ascii('MThd'));
@@ -28,6 +46,13 @@ class MidiFileWriter {
 
     for (final track in sequence.tracks) {
       final trackData = _buildTrackData(track);
+      if (trackData.length > 0xFFFFFFFF) {
+        throw ArgumentError.value(
+          trackData.length,
+          'track',
+          'a Standard MIDI File track holds at most 4 GiB',
+        );
+      }
       buffer.add(_ascii('MTrk'));
       buffer.add(_u32be(trackData.length));
       buffer.add(trackData);
@@ -48,10 +73,32 @@ class MidiFileWriter {
     int lastTick = 0;
 
     for (final event in events) {
-      final delta = event.tick - lastTick;
-      bytes.add(_vlq(delta < 0 ? 0 : delta));
+      final tick = event.tick < 0 ? 0 : event.tick;
+      var delta = tick - lastTick;
+      if (delta < 0) delta = 0;
+      // A delta time is a variable-length quantity of at most four bytes
+      // (0x0FFFFFFF). A longer gap is bridged with empty text meta events,
+      // which every reader skips. Before, `_vlq` was handed the raw value:
+      // past 2^56 its shift register overflowed to a negative number and
+      // the encoding loop never ended.
+      if (delta > _maxBridges * _maxVlq) {
+        // Bridging would cost one event per 0x0FFFFFFF ticks: a tick of 2^62
+        // meant 2^34 events and gigabytes of output.
+        throw ArgumentError.value(
+          event.tick,
+          'tick',
+          'is more than ${_maxBridges * _maxVlq} ticks after the previous '
+              'event of its track',
+        );
+      }
+      while (delta > _maxVlq) {
+        bytes.add(_vlq(_maxVlq));
+        bytes.add(const <int>[0xFF, 0x01, 0x00]);
+        delta -= _maxVlq;
+      }
+      bytes.add(_vlq(delta));
       bytes.add(_encodeEvent(event));
-      lastTick = event.tick;
+      lastTick = tick;
     }
 
     bytes.add(const <int>[0x00, 0xFF, 0x2F, 0x00]);
@@ -108,6 +155,13 @@ class MidiFileWriter {
       case MidiEventType.marker:
         final text = event.markerText ?? '';
         final payload = utf8.encode(text);
+        if (payload.length > _maxVlq) {
+          throw ArgumentError.value(
+            payload.length,
+            'markerText',
+            'a meta event holds at most 0x0FFFFFFF bytes',
+          );
+        }
         return <int>[0xFF, 0x06, ..._vlq(payload.length), ...payload];
     }
   }
@@ -140,7 +194,15 @@ List<int> _u32be(int value) {
   ];
 }
 
+/// Largest value a MIDI variable-length quantity can encode (four bytes).
+const int _maxVlq = 0x0FFFFFFF;
+
+/// Most empty events written to bridge one gap longer than [_maxVlq].
+const int _maxBridges = 4096;
+
+/// Encodes [value] (0..[_maxVlq]) as a MIDI variable-length quantity.
 List<int> _vlq(int value) {
+  assert(value >= 0 && value <= _maxVlq);
   int buffer = value & 0x7F;
   final output = <int>[];
 

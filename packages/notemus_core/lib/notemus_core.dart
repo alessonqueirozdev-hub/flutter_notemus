@@ -40,9 +40,16 @@ export 'src/midi/native_audio_contract.dart';
 export 'src/playback/playback_plan.dart';
 
 // Importers and exporters.
+//
+// Every importer either returns a result or throws a FormatException (see
+// `ImportLimits`, `ImportLimitException` and `NotationImportError`).
+export 'src/parsers/import_guard.dart'
+    show ImportGuard, ImportLimitException, ImportLimits, NotationImportError;
 export 'src/parsers/json_parser.dart';
+export 'src/parsers/mei_exporter.dart' show MeiExporter;
 export 'src/parsers/mei_parser.dart';
 export 'src/parsers/musicxml_parser.dart';
+export 'src/parsers/notation_converter.dart';
 export 'src/parsers/notation_format.dart';
 export 'src/parsers/notation_parser.dart';
 export 'src/rendering/gregorian/gabc_parser.dart' show GabcParser, GabcResult;

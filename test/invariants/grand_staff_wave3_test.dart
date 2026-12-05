@@ -133,11 +133,9 @@ void main() {
         system < painter.systemCount;
         system++
       ) {
-        expect(
-          clefsOf(painter, system, 0),
-          ['bass@30'],
-          reason: 'system $system restated the wrong clef',
-        );
+        expect(clefsOf(painter, system, 0), [
+          'bass@30',
+        ], reason: 'system $system restated the wrong clef');
       }
     });
   });

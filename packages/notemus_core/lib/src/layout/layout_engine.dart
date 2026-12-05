@@ -994,21 +994,24 @@ class LayoutEngine {
   /// piece ended on every line.
   final bool continuesAfter;
 
-  /// Factor on the rhythmic (duration-dependent) spacing of every measure.
+  /// Factor on the rhythmic spacing of every measure.
   ///
-  /// 1.0 is natural spacing. A line breaker that justifies systems lays each
-  /// one out at the scale that makes it exactly as wide as the line: below 1
-  /// to squeeze a system, above 1 to stretch it. Glyph advances never scale,
-  /// and two noteheads never come closer than the engine's minimum gap. When
-  /// the scale is below 1, the space before and after each barline shrinks
-  /// with it, down to half of its natural size.
+  /// 1.0 is natural spacing (and the layout is then unchanged to the bit).
+  /// A line breaker lays a system out at the scale that makes it as wide as
+  /// the line. Below 1 the whole distance from one event to the next is
+  /// scaled, the previous event's own width included, so equal durations
+  /// keep equal distances; two noteheads never come closer than the
+  /// engine's minimum gap, two syllables never closer than 0.15 of a space,
+  /// and the space before and after each barline shrinks with the scale
+  /// down to three quarters of its natural size. Above 1 the gaps between
+  /// events grow.
   final double spacingScale;
 
   /// Factor on the barline paddings for [spacingScale]: the scale itself
-  /// when squeezing, never below 0.5, and 1 when stretching (a stretched
+  /// when squeezing, never below 0.75, and 1 when stretching (a stretched
   /// system puts its extra room between the notes, not around the barlines).
   double get _paddingScale =>
-      spacingScale >= 1.0 ? 1.0 : (spacingScale < 0.5 ? 0.5 : spacingScale);
+      spacingScale >= 1.0 ? 1.0 : (spacingScale < 0.75 ? 0.75 : spacingScale);
 
   // Fix: SMuFL: Larguras agora consultadas dinamicamente of the metadata
   // Valores de fallback mantidos for compatibilidade
@@ -3245,19 +3248,25 @@ class LayoutEngine {
     final leadIn =
         _syllableOverhang(currentElement) + _syllableOverhang(previousElement);
 
+    spacing += _leftExtent(currentElement);
+    if (leadIn > 0) spacing += leadIn;
+
     if (spacingScale < 1.0) {
-      // Squeezing takes room from the rhythm only. The accidental's width
-      // and a syllable's overhang are ink that has to fit whatever the
-      // spacing; scaling them too ran accidentals into the previous note and
-      // lyrics into each other on every squeezed system. (The single-staff
-      // emergency compression of an over-wide bar keeps its old arithmetic,
-      // so layouts at the default scale are unchanged to the bit.)
-      spacing *= _spacingScale;
-      spacing += _leftExtent(currentElement);
-      if (leadIn > 0) spacing += leadIn;
+      // A squeezed system scales the whole DISTANCE from the previous event,
+      // its own width included, not just the gap after it. Scaling the gap
+      // alone left the glyph widths (a flag, a dot, a displaced head) at full
+      // size while the gaps shrank, so equal durations drew unequally:
+      // measured on the benchmark's fast subset, the spread of equal
+      // durations (median CV) rose from 0.125 to 0.162 at a scale of about
+      // 0.75. The floors below keep the ink apart.
+      final previousWidth = _rightExtent(previousElement!);
+      spacing = (previousWidth + spacing) * _spacingScale - previousWidth;
+      // Two syllables never come closer than 0.15 of a space.
+      if (leadIn > 0) {
+        final lyricFloor = leadIn + staffSpace * 0.15;
+        if (spacing < lyricFloor) spacing = lyricFloor;
+      }
     } else {
-      spacing += _leftExtent(currentElement);
-      if (leadIn > 0) spacing += leadIn;
       spacing *= _spacingScale;
     }
 
@@ -3319,12 +3328,19 @@ class LayoutEngine {
   ///
   /// The measurement is cached: a syllable is re-measured on every relayout
   /// otherwise, and a `TextPainter.layout()` is not free.
-  static final Map<TextMeasurer, LruCache<String, double>> _textWidthCaches =
-      {};
+  /// One width cache per measurer, so widths from two measurers never mix,
+  /// for the few measurers most recently used. Bounded: a host that builds a
+  /// new measurer for every layout must not grow this registry with each one.
+  static final LruCache<TextMeasurer, LruCache<String, double>>
+  _textWidthCaches = LruCache(8);
 
-  /// One cache per measurer, so widths from two measurers never mix.
-  LruCache<String, double> get _textWidthCache =>
-      _textWidthCaches.putIfAbsent(textMeasurer, () => LruCache(512));
+  LruCache<String, double> get _textWidthCache {
+    final existing = _textWidthCaches.get(textMeasurer);
+    if (existing != null) return existing;
+    final cache = LruCache<String, double>(512);
+    _textWidthCaches.put(textMeasurer, cache);
+    return cache;
+  }
 
   /// How the layout measures lyrics and tempo text: whatever the host
   /// passes (package:flutter_notemus passes a `TextPainter`-backed measurer),
@@ -3377,13 +3393,7 @@ class LayoutEngine {
     // when this gap is applied, so the floor only has to cover what the CURRENT
     // element hangs to its left, plus air. Adding the previous extent here
     // would double-count it.
-    // A system the line breaker squeezes ([spacingScale] below 1) may bring
-    // the heads closer, down to 0.54 of a head of air at a scale of 0.6 or
-    // less; at natural spacing the floor is unchanged.
-    final air = spacingScale >= 1.0
-        ? 0.9
-        : 0.9 * (spacingScale < 0.6 ? 0.6 : spacingScale);
-    return _leftExtent(currentElement) + head * air;
+    return _leftExtent(currentElement) + head * 0.9;
   }
 
   /// Meter assumed for a bar under no meter at all — one that comes before any

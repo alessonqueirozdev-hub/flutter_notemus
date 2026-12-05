@@ -21,12 +21,12 @@
 > seções 4.1–4.30 permanecem como estão e continuam descrevendo a **cobertura do
 > modelo**.
 >
-> **Um fato precisa aparecer antes de qualquer tabela:** **não existe
-> serializador MEI.** `lib/src/parsers/` contém `mei_parser.dart` e nenhum
-> escritor. MEI é **import-only**. Portanto a coluna "EXPORTED" abaixo se refere
-> a **MusicXML**, e a coluna "ROUND-TRIP" a **MusicXML → modelo → MusicXML**.
-> Nenhum caminho MEI→MEI existe, e nenhum item deste documento pode ser lido
-> como round-trip MEI.
+> **Atualização (#31):** existe serializador MEI desde então.
+> `MeiExporter.scoreToMei` (em `packages/notemus_core`) escreve MEI 5.1 CMN, e
+> MEI → modelo → MEI → modelo é idêntico em todas as fixtures MEI dos testes;
+> a lista do que não é exportado está em `MeiExporter.notExported` e no README.
+> As colunas "EXPORTED" e "ROUND-TRIP" da §4.31 abaixo foram medidas antes do
+> exportador e continuam se referindo a **MusicXML**.
 
 **Legenda das tabelas 4.1–4.30 (cobertura do modelo):** ✅ modelado **e**
 importado/renderizado · ⚠️ parcial · ○ só modelo · ➕ extensão fora do escopo MEI.
@@ -642,8 +642,8 @@ harmonia, baixo cifrado, mensural, tablatura) nunca chegam a ser lidas.
 | **CMN (Notação Musical Comum) — import MEI** | **alta** (núcleo completo; agora incluindo múltiplas `<section>` e letras) |
 | **Itens MEI v5 catalogados totalmente conformes** | **~58%** (79/137) — inalterado por 2.7.0 |
 | **Cobertura do modelo de dados (representável em Dart)** | ampla (todos os repertórios) |
-| **Export MEI** | **0%** — import-only |
-| **Round-trip MEI→MEI** | **impossível hoje** (sem serializador) |
+| **Export MEI** | MEI 5.1 CMN via `MeiExporter` (#31); ver `MeiExporter.notExported` |
+| **Round-trip MEI→MEI** | idêntico nas fixtures MEI dos testes (`mei_round_trip_test.dart`) |
 
 ---
 

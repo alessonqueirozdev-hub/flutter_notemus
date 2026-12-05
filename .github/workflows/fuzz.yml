@@ -1,0 +1,70 @@
+name: Fuzz
+
+# Open-ended fuzzing of every notemus_core importer, with a random seed. The
+# fixed-seed slice runs on every PR in ci.yml (`dart test --tags fuzz`); this
+# one runs long enough to find what that slice cannot, and uploads every
+# crashing input, minimized, as an artifact. To turn a finding into a
+# regression, copy it to packages/notemus_core/test/fuzz/regressions/ and see
+# the README there.
+on:
+  schedule:
+    - cron: '17 4 * * 1' # Mondays, 04:17 UTC
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'Fuzzing time, in minutes'
+        default: '20'
+      seed:
+        description: 'Seed (empty = random)'
+        default: ''
+      coverage:
+        description: 'Coverage-guided (slower per case, reaches deeper paths)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    name: Fuzz the importers
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # One resolution for the whole workspace (needs the Flutter SDK).
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Fuzz
+        working-directory: packages/notemus_core
+        env:
+          MINUTES: ${{ inputs.minutes || '20' }}
+          SEED: ${{ inputs.seed }}
+          COVERAGE: ${{ inputs.coverage && 'true' || 'false' }}
+        run: |
+          args=(--minutes "$MINUTES" --out "$RUNNER_TEMP/fuzz-out")
+          if [ -n "$SEED" ]; then args+=(--seed "$SEED"); fi
+          if [ "$COVERAGE" = "true" ]; then
+            dart run --enable-vm-service=0 --disable-service-auth-codes \
+              tool/fuzz.dart --coverage "${args[@]}"
+          else
+            dart run tool/fuzz.dart "${args[@]}"
+          fi
+
+      - name: Upload crashing inputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-findings-${{ github.run_id }}
+          path: ${{ runner.temp }}/fuzz-out/
+          if-no-files-found: ignore
+          retention-days: 30

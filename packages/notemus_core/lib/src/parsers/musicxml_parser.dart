@@ -3,6 +3,7 @@ import 'package:xml/xml.dart';
 import 'dart:typed_data';
 
 import '../../core/core.dart';
+import 'import_guard.dart';
 import 'musicxml_container.dart';
 import 'parser_support.dart';
 
@@ -114,9 +115,14 @@ class MusicXMLParser {
   /// ```
   ///
   /// Throws a [FormatException] for a corrupt or empty `.mxl`; see
-  /// [decodeBytes]. See [scoreFromMusicXML] for what [warnings] collects.
-  static Score scoreFromBytes(Uint8List bytes, {List<String>? warnings}) =>
-      scoreFromMusicXML(decodeBytes(bytes), warnings: warnings);
+  /// [decodeBytes], which also describes [limits]. See [scoreFromMusicXML]
+  /// for what [warnings] collects.
+  static Score scoreFromBytes(
+    Uint8List bytes, {
+    List<String>? warnings,
+    ImportLimits limits = ImportLimits.defaults,
+  }) =>
+      scoreFromMusicXML(decodeBytes(bytes, limits: limits), warnings: warnings);
 
   /// Imports one part of a MusicXML file given as bytes — `.mxl` or plain.
   /// The bytes counterpart of [parseMusicXML]; see [scoreFromBytes].
@@ -124,8 +130,9 @@ class MusicXMLParser {
     Uint8List bytes, {
     int partIndex = 0,
     List<String>? warnings,
+    ImportLimits limits = ImportLimits.defaults,
   }) => parseMusicXML(
-    decodeBytes(bytes),
+    decodeBytes(bytes, limits: limits),
     partIndex: partIndex,
     warnings: warnings,
   );
@@ -135,8 +142,19 @@ class MusicXMLParser {
   /// (UTF-16 when it opens with that byte-order mark).
   ///
   /// Throws a [FormatException] for a corrupt archive, a container naming a
-  /// file the archive does not hold, or an archive with no score in it.
-  static String decodeBytes(Uint8List bytes) => decodeMusicXmlBytes(bytes);
+  /// file the archive does not hold, an archive with no score in it, or text
+  /// that is not valid UTF-8/UTF-16.
+  ///
+  /// A `.mxl` is a ZIP archive, so it is read under [limits]: at most
+  /// [ImportLimits.maxArchiveEntries] entries, and the entries that are read
+  /// at most [ImportLimits.maxEntryBytes] inflated and, above 1 MiB, at most
+  /// [ImportLimits.maxCompressionRatio] times their compressed size. The
+  /// sizes are enforced while inflating, not taken from the ZIP headers, so
+  /// a zip bomb is stopped at the limit and throws an [ImportLimitException].
+  static String decodeBytes(
+    Uint8List bytes, {
+    ImportLimits limits = ImportLimits.defaults,
+  }) => decodeMusicXmlBytes(bytes, limits: limits);
 
   /// Converts a [Staff] for MusicXML partwise.
   static String staffToMusicXML(Staff staff) {
@@ -425,10 +443,11 @@ class MusicXMLParser {
     return metadata;
   }
 
-  static String convertPartwiseToTimewise(String partwiseXml) {
-    final staff = parseMusicXML(partwiseXml);
-    return staffToMusicXML(staff);
-  }
+  static String convertPartwiseToTimewise(String partwiseXml) =>
+      guardImport('MusicXML', () {
+        final staff = parseMusicXML(partwiseXml);
+        return staffToMusicXML(staff);
+      });
 
   static String optimizeXML(String xmlContent) {
     try {

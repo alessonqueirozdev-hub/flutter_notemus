@@ -6,6 +6,110 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Fixed — systems fit the page; optimal line breaking
+
+- **Multi-staff systems no longer run past the line.** `GrandStaffPainter`
+  broke systems from each staff laid out on its own, plus a flat 4-space
+  allowance for the restated clef and key, and never squeezed a system,
+  while the drawn system is the staves ALIGNED on one rhythmic grid (wider)
+  with the real restatement (a key signature alone can take 7 spaces). The
+  engraving benchmark measured 355 of its 570 scores drawing music wider
+  than the page. The breaker now measures every bar on the whole score laid
+  out as one aligned line, at natural spacing and squeezed, and every system
+  is laid out at the spacing that makes it as wide as the line, then
+  measured and corrected; a bar moves to the next system when squeezing is
+  not enough. On the benchmark: 0 scores wider than the page (was 355).
+- **Optimal-fit line breaking.** New `SystemBreaker` in `notemus_core`
+  (`MeasureSpan`, `SystemBreakerOptions`, `SystemLine`): Knuth–Plass style,
+  it minimises the total badness of squeezing or stretching every system,
+  honours forced breaks, keeps the last system ragged, and falls back to a
+  greedy breaker past `optimalLimit` measures. Systems other than the last
+  are now justified to the right edge. The painter aims at 0.85 of the
+  engine's (generous) natural spacing: 6,269 systems on the benchmark
+  against 6,879 before and Verovio's 4,460. A score that fits on one system
+  keeps its natural spacing.
+- `LayoutEngine.spacingScale` (both packages): a factor on the rhythmic
+  spacing, 1.0 by default, which leaves the layout unchanged to the bit.
+  Below 1 it scales the whole distance between consecutive events (the
+  previous event's width included, so equal durations keep equal distances),
+  keeps the minimum gap between noteheads and two syllables at least 0.15 of
+  a space apart, and shrinks the space around barlines to three quarters at
+  most.
+- `GrandStaffPainter.systemRanges` and `systemScales` report each system's
+  bars and spacing scale.
+- A stretched system's beams follow their notes: a beam group kept the x of
+  its ends from layout time, and the renderer extrapolated its height to the
+  moved notes.
+- Aligning the staves walks the onset anchors once instead of once per
+  onset, so aligning a system (or a whole score) is linear in its onsets.
+- A single bar wider than the line even when squeezed is compressed by at
+  most 30% more and otherwise left to scroll: notes running into each other
+  are worse than music the reader has to scroll to.
+
+### Added — MEI export (#31)
+
+- **`MeiExporter.scoreToMei` / `staffToMei`** (also `MEIParser.scoreToMei` /
+  `staffToMei`) write MEI 5.1 common music notation: the `<meiHead>` (from
+  `Score.meiHeader`, or from the title, subtitle, composer, arranger and
+  copyright), `<staffGrp>` groups with brackets and labels, staff labels,
+  clefs, keys, meters and transposition, every note, rest, chord, space,
+  tuplet and beam, written and sounding accidentals, grace notes, ties,
+  slurs (across barlines and staves), articulations, ornaments, fermatas,
+  dynamics, hairpins, tempo, directions, rehearsal marks, lyrics, repeat
+  marks, endings, barlines, octave lines, breath marks, caesuras, clef, key
+  and meter changes, cross-staff notes, tremolos, tablature
+  (`@tab.fret`/`@tab.string`), figured bass and harmony labels, and the
+  mensural, neume and tablature-only elements. `MeiExporter.notExported`
+  lists what is not written.
+- **`NotationConverter.convert(bytes, from, to)`**, with
+  `NotationFileFormat`: one call between MusicXML, `.mxl`, MEI and JSON in
+  both directions, and to MIDI. Pure Dart and byte based, for the coming CLI.
+- **Measured round trips.** MEI → model → MEI → model is identical for all
+  24 MEI fixtures, and the second export is byte-identical to the first.
+  MusicXML → MEI → model keeps 99.87 % of the model items of the 570-file
+  engraving-bench corpus (451 models identical, no failure). Exported MEI validates against the pinned MEI 5.1
+  `mei-all.rng` in CI (xmllint) and renders without error in Verovio 6.4.1
+  (`tool/verovio_check.py`).
+
+### Changed — the MEI importer reads what the exporter writes
+
+What Verovio and other MEI 5 tools write too, and what was dropped before:
+
+- Control events of a `<measure>` (`<dynam>`, `<hairpin>`, `<dir>`, `<reh>`,
+  `<tempo>` with `@mm`/`@mm.unit`, `<repeatMark>`, `<breath>`, `<caesura>`,
+  `<octave>`, `<harm>` with `<fb>`) are placed in front of the event their
+  `@startid` names, or at their `@tstamp`. Ornaments (`<trill>`,
+  `<mordent>`, `<turn>`, `<fermata>`, `<ornam>`, `<arpeg>`, `<gliss>`)
+  attach to their note, chord or rest. A `<dynam startid>` used to be
+  inserted *after* its note; it now stands in front of it, where the dynamic
+  begins.
+- `<slur>` and `<tie>` are resolved over the whole document, so a slur that
+  crosses a barline keeps its end. `<slur @n>` fills `Note.slurs`.
+- `<scoreDef>`/`<staffDef>` between bars change the clef, key and meter;
+  `<clef>`, `<keySig>`, `<meterSig>`, `<space>`, `<mRest>`, `<mSpace>`,
+  `<bTrem>` and `<fTrem>` inside a layer are read.
+- `<accid>` and `<artic>` children, MEI articulation tokens (`stacc`, `acc`,
+  `ten`, `marc`, ...), `@grace`, `@staff` (cross-staff), `@stem.mod`
+  (tremolo strokes), `@beam`, and beams around tuplets. Grace notes inside a
+  beam of ordinary notes are no longer counted in it.
+- `@accid.ges` alone now sets only the sounding pitch: it used to set
+  `Pitch.accidentalType` too, which printed an accidental the source did not
+  show.
+- Nested `<staffGrp>`s become separate `StaffGroup`s, with `@bar.thru`; the
+  header's arranger and `<availability>` fill `Score.arranger` and
+  `Score.copyright`; an empty `<title>` is no title.
+- `@right="dblheavy"` is `BarlineType.heavyHeavy` (it was `heavy`).
+
+### Fixed — importers never crash, hang or exhaust memory on hostile input
+
+The MusicXML (text and `.mxl`), MEI, JSON, simple JSON and GABC importers in
+`notemus_core` now either return a result or throw a `FormatException` (or its
+subclasses `ImportLimitException` and `NotationImportError`), within bounded
+time and memory. Fuzzing found 60 distinct crashes, hangs and runaway
+allocations before the fix and none after; details in
+`packages/notemus_core/CHANGELOG.md`. New public names, re-exported here:
+`ImportLimits`, `ImportLimitException`, `NotationImportError`, `ImportGuard`.
+
 ### Changed — the Flutter-free core is its own package
 
 - **New package `notemus_core`** (in `packages/notemus_core`, a pub
