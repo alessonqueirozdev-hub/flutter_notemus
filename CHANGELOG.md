@@ -48,6 +48,46 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - A TAB clef was exported to MusicXML as a C clef on line 3; it is written as
   `<sign>TAB</sign>` now.
 
+### Fixed — systems fit the page; optimal line breaking
+
+- **Multi-staff systems no longer run past the line.** `GrandStaffPainter`
+  broke systems from each staff laid out on its own, plus a flat 4-space
+  allowance for the restated clef and key, and never squeezed a system,
+  while the drawn system is the staves ALIGNED on one rhythmic grid (wider)
+  with the real restatement (a key signature alone can take 7 spaces). The
+  engraving benchmark measured 355 of its 570 scores drawing music wider
+  than the page. The breaker now measures every bar on the whole score laid
+  out as one aligned line, at natural spacing and squeezed, and every system
+  is laid out at the spacing that makes it as wide as the line, then
+  measured and corrected; a bar moves to the next system when squeezing is
+  not enough. On the benchmark: 0 scores wider than the page (was 355).
+- **Optimal-fit line breaking.** New `SystemBreaker` in `notemus_core`
+  (`MeasureSpan`, `SystemBreakerOptions`, `SystemLine`): Knuth–Plass style,
+  it minimises the total badness of squeezing or stretching every system,
+  honours forced breaks, keeps the last system ragged, and falls back to a
+  greedy breaker past `optimalLimit` measures. Systems other than the last
+  are now justified to the right edge. The painter aims at 0.85 of the
+  engine's (generous) natural spacing: 6,269 systems on the benchmark
+  against 6,879 before and Verovio's 4,460. A score that fits on one system
+  keeps its natural spacing.
+- `LayoutEngine.spacingScale` (both packages): a factor on the rhythmic
+  spacing, 1.0 by default, which leaves the layout unchanged to the bit.
+  Below 1 it scales the whole distance between consecutive events (the
+  previous event's width included, so equal durations keep equal distances),
+  keeps the minimum gap between noteheads and two syllables at least 0.15 of
+  a space apart, and shrinks the space around barlines to three quarters at
+  most.
+- `GrandStaffPainter.systemRanges` and `systemScales` report each system's
+  bars and spacing scale.
+- A stretched system's beams follow their notes: a beam group kept the x of
+  its ends from layout time, and the renderer extrapolated its height to the
+  moved notes.
+- Aligning the staves walks the onset anchors once instead of once per
+  onset, so aligning a system (or a whole score) is linear in its onsets.
+- A single bar wider than the line even when squeezed is compressed by at
+  most 30% more and otherwise left to scroll: notes running into each other
+  are worse than music the reader has to scroll to.
+
 ### Added — editor input: keyboard, drag, marquee, demo (#17)
 
 - **`ScoreEditorShortcuts`**: the keyboard of a notation editor on desktop

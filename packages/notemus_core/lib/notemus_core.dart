@@ -84,6 +84,10 @@ export 'src/smufl/glyph_categories.dart';
 export 'src/geometry/geometry.dart' show Offset2D, Rect2D, Size2D;
 export 'src/layout/layout_engine.dart'
     show LayoutEngine, PositionedElement, LayoutResult, LayoutCursor;
+// Line breaking: an optimal-fit (Knuth–Plass style) system breaker over
+// measure widths, used by the score painters and the page model.
+export 'src/layout/system_breaker.dart'
+    show MeasureSpan, SystemBreaker, SystemBreakerOptions, SystemLine;
 export 'src/layout/text_measurer.dart'
     show TextMeasurer, ApproximateTextMeasurer;
 export 'src/smufl/glyph_metrics.dart'
