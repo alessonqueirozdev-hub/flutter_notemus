@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every construct MeiExporter writes and the importer reads back. Written by
+     hand for the round-trip tests; valid against MEI 5.1 mei-all.rng. -->
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.1">
+  <meiHead>
+    <fileDesc>
+      <titleStmt>
+        <title>Kitchen Sink</title>
+        <title type="subtitle">Every construct, once</title>
+        <composer>A. Composer</composer>
+        <arranger>B. Arranger</arranger>
+        <lyricist>C. Poet</lyricist>
+        <respStmt><persName role="editor">D. Editor</persName></respStmt>
+      </titleStmt>
+      <pubStmt>
+        <publisher>Notemus</publisher>
+        <date>2026</date>
+        <availability><useRestrict>CC0</useRestrict></availability>
+      </pubStmt>
+      <sourceDesc><source><bibl><title>Manuscript</title></bibl></source></sourceDesc>
+    </fileDesc>
+    <encodingDesc><appInfo><application><name>Hand</name></application></appInfo></encodingDesc>
+    <workList><work><title>Kitchen Sink</title><key>D major</key></work></workList>
+    <revisionDesc><change isodate="2026-12-05"><changeDesc><p>Created.</p></changeDesc></change></revisionDesc>
+  </meiHead>
+  <music><body><mdiv><score>
+    <scoreDef>
+      <staffGrp>
+        <staffGrp symbol="bracket" bar.thru="false">
+          <label>Voices</label>
+          <staffDef n="1" lines="5" clef.shape="G" clef.line="2" keysig="2s" key.mode="major" meter.count="4" meter.unit="4" meter.sym="common">
+            <label>Soprano</label><labelAbbr>S.</labelAbbr>
+          </staffDef>
+          <staffDef n="2" lines="5" clef.shape="G" clef.line="2" clef.dis="8" clef.dis.place="below" keysig="2s" meter.count="4" meter.unit="4" trans.semi="-2" trans.diat="-1">
+            <label>Clarinet in B♭</label>
+          </staffDef>
+        </staffGrp>
+        <staffGrp symbol="brace" bar.thru="true">
+          <label>Piano</label><labelAbbr>Pno.</labelAbbr>
+          <staffDef n="3" lines="5" clef.shape="G" clef.line="2" keysig="2s" meter.count="4" meter.unit="4"/>
+          <staffDef n="4" lines="5" clef.shape="F" clef.line="4" keysig="2s" meter.count="4" meter.unit="4"/>
+        </staffGrp>
+        <staffDef n="5" lines="6" clef.shape="TAB" meter.count="4" meter.unit="4"><label>Guitar</label></staffDef>
+      </staffGrp>
+    </scoreDef>
+    <section>
+      <measure n="0" metcon="false" left="rptstart">
+        <staff n="1"><layer n="1"><note xml:id="s0" pname="a" oct="4" dur="4"><verse n="1"><syl>Up</syl></verse></note></layer></staff>
+        <staff n="2"><layer n="1"><rest dur="4"/></layer></staff>
+        <staff n="3"><layer n="1"><rest dur="4"/></layer></staff>
+        <staff n="4"><layer n="1"><rest dur="4"/></layer></staff>
+        <staff n="5"><layer n="1"><rest dur="4"/></layer></staff>
+        <tempo staff="1" startid="#s0" mm="96" mm.unit="4" midi.bpm="96">Andante</tempo>
+        <dynam staff="1" startid="#s0">mp</dynam>
+      </measure>
+      <measure n="1">
+        <staff n="1">
+          <layer n="1">
+            <beam>
+              <note xml:id="s1" pname="d" oct="5" dur="8" dots="1" artic="stacc acc" tie="i"><verse n="1"><syl wordpos="i" con="d">Sing</syl></verse><verse n="2"><syl><rend fontstyle="italic">la</rend></syl></verse></note>
+              <note xml:id="s2" pname="d" oct="5" dur="16" tie="t"><verse n="1"><syl wordpos="t">ing</syl></verse></note>
+            </beam>
+            <tuplet num="3" numbase="2">
+              <beam>
+                <note xml:id="s3" pname="e" oct="5" dur="8"/>
+                <note xml:id="s4" pname="f" oct="5" dur="8" accid.ges="s"/>
+                <note xml:id="s5" pname="g" oct="5" dur="8" grace="unacc"/>
+                <note xml:id="s6" pname="g" oct="5" dur="8"><artic artic="ten stacc" type="portato"/></note>
+              </beam>
+            </tuplet>
+            <note xml:id="s7" pname="a" oct="5" dur="4" accid="n"><accid accid="n" enclose="paren"/></note>
+            <note xml:id="s8" pname="b" oct="5" dur="4" accid="f" accid.ges="f"/>
+          </layer>
+        </staff>
+        <staff n="2">
+          <layer n="1">
+            <note xml:id="c1" pname="e" oct="4" dur="2" artic="marc"/>
+            <keySig sig="3f" mode="minor"/>
+            <note xml:id="c2" pname="e" oct="4" dur="4" accid="f"/>
+            <clef shape="C" line="3"/>
+            <note xml:id="c3" pname="c" oct="4" dur="4"/>
+          </layer>
+        </staff>
+        <staff n="3">
+          <layer n="1">
+            <chord xml:id="p1" dur="2" artic="acc" tie="i">
+              <note pname="f" oct="4" accid.ges="s"/>
+              <note pname="a" oct="4"/>
+              <note pname="d" oct="5" artic="ten"/>
+            </chord>
+            <bTrem><note xml:id="p2" pname="d" oct="5" dur="2" stem.mod="3slash"/></bTrem>
+          </layer>
+          <layer n="2">
+            <space dur="2"/>
+            <note xml:id="p3" pname="a" oct="3" dur="2" staff="4"/>
+          </layer>
+        </staff>
+        <staff n="4">
+          <layer n="1">
+            <note xml:id="b1" pname="d" oct="3" dur="1"/>
+          </layer>
+        </staff>
+        <staff n="5">
+          <layer n="1">
+            <note xml:id="g1" pname="e" oct="3" dur="2" tab.fret="2" tab.string="4"/>
+            <chord xml:id="g2" dur="2">
+              <note pname="e" oct="2" tab.fret="0" tab.string="6"/>
+              <note pname="b" oct="2" tab.fret="2" tab.string="5"/>
+            </chord>
+          </layer>
+        </staff>
+        <dir staff="1" startid="#s1" place="below">dolce</dir>
+        <dir staff="1" startid="#s1" type="instruction"><rend fontstyle="italic">a tempo</rend></dir>
+        <reh staff="1" startid="#s1">A</reh>
+        <hairpin staff="1" startid="#s3" form="cres" endid="#s6"/>
+        <dynam staff="1" startid="#s7">f</dynam>
+        <dynam staff="1" startid="#s8">sfz</dynam>
+        <trill staff="1" startid="#s7" accidupper="s"/>
+        <mordent staff="1" startid="#s3" form="lower"/>
+        <mordent staff="1" startid="#s4" form="upper" type="shortTrill"/>
+        <turn staff="1" startid="#s6" form="upper" place="below"/>
+        <fermata staff="1" startid="#s8" form="norm"/>
+        <breath staff="1" layer="1" tstamp="5"/>
+        <slur staff="1" n="1" startid="#s3" endid="#s8"/>
+        <caesura staff="2" startid="#c3"/>
+        <octave staff="3" startid="#p1" dis="8" dis.place="above" endid="#p2"/>
+        <arpeg staff="3" startid="#p1" plist="#p1"/>
+        <fermata staff="3" startid="#p2" form="inv" place="below"/>
+        <harm staff="4" startid="#b1" place="above"><fb><f>6</f><f>♯4</f><f extender="true">2</f></fb></harm>
+        <harm staff="4" startid="#b1" type="analysis">I</harm>
+        <harm staff="3" startid="#p1">D</harm>
+        <repeatMark staff="1" startid="#s1" func="segno"/>
+        <slur staff="5" n="1" startid="#g1" endid="#g2"/>
+      </measure>
+      <scoreDef meter.count="3" meter.unit="8">
+        <staffGrp>
+          <staffDef n="1" meter.count="3" meter.unit="8"/>
+          <staffDef n="2" meter.count="3" meter.unit="8"/>
+          <staffDef n="3" meter.count="3" meter.unit="8"/>
+          <staffDef n="4" clef.shape="G" clef.line="2" meter.count="3" meter.unit="8"/>
+          <staffDef n="5" meter.count="3" meter.unit="8"/>
+        </staffGrp>
+      </scoreDef>
+      <ending n="1">
+        <measure n="2" right="rptend">
+          <staff n="1"><layer n="1"><note xml:id="e1" pname="d" oct="5" dur="4" dots="1"/></layer></staff>
+          <staff n="2"><layer n="1"><rest dur="4" dots="1"/></layer></staff>
+          <staff n="3"><layer n="1"><rest dur="4" dots="1"/></layer></staff>
+          <staff n="4"><layer n="1"><rest dur="4" dots="1"/></layer></staff>
+          <staff n="5"><layer n="1"><rest dur="4" dots="1"/></layer></staff>
+          <repeatMark staff="1" startid="#e1" func="fine">Fine</repeatMark>
+        </measure>
+      </ending>
+      <ending n="2" label="2.">
+        <measure n="3" right="end">
+          <staff n="1"><layer n="1"><note pname="d" oct="5" dur="4" dots="1"/></layer></staff>
+          <staff n="2"><layer n="1"><rest dur="4" dots="1"/></layer></staff>
+          <staff n="3"><layer n="1"><rest dur="4" dots="1"/></layer></staff>
+          <staff n="4"><layer n="1"><rest dur="4" dots="1"/></layer></staff>
+          <staff n="5"><layer n="1"><rest dur="4" dots="1"/></layer></staff>
+          <dir staff="1" layer="1" tstamp="2.5">D.S. al Coda</dir>
+        </measure>
+      </ending>
+    </section>
+  </score></mdiv></body></music>
+</mei>

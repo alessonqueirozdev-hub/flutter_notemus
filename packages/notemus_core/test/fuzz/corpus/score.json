@@ -1,0 +1,12 @@
+{"score":{"title":"Seed","staffGroups":[{"bracket":"brace","staves":[
+ {"measures":[
+  {"elements":[{"type":"clef","clefType":"treble"},{"type":"keySignature","count":-2},{"type":"timeSignature","numerator":3,"denominator":4},
+   {"type":"note","pitch":{"step":"B","alter":-1,"octave":4},"duration":{"type":"quarter","dots":1},"tie":"start","slur":"start","articulations":["staccato","accent"],"lyrics":[{"text":"la","type":"begin"}]},
+   {"type":"note","pitch":{"step":"B","alter":-1,"octave":4},"duration":{"type":"eighth"},"tie":"end","beam":"begin"},
+   {"type":"tuplet","actualNotes":3,"normalNotes":2,"elements":[{"type":"note","pitch":{"step":"C","octave":5},"duration":{"type":"16th"}},{"type":"note","pitch":{"step":"D","octave":5},"duration":{"type":"16th"}},{"type":"note","pitch":{"step":"E","octave":5},"duration":{"type":"16th"}}]},
+   {"type":"chord","notes":[{"pitch":{"step":"C","octave":4}},{"pitch":{"step":"E","octave":4}}],"duration":{"type":"quarter"},"dynamic":{"type":"mf"}}]},
+  {"elements":[{"type":"rest","duration":{"type":"half","dots":1}},{"type":"barline","barlineType":"final"},{"type":"dynamic","dynamicType":"ff","isHairpin":false},{"type":"tempo","bpm":90,"beatUnit":"quarter","text":"Allegro"},
+   {"type":"text","text":"dolce","textType":"expression","placement":"above"},{"type":"repeatMark","repeatType":"segno"},{"type":"octave","octaveType":"va8","length":2}]}
+ ]},
+ {"measures":[{"elements":[{"type":"clef","clefType":"bass"},{"type":"note","pitch":{"step":"C","octave":3},"duration":{"type":"whole"},"voice":2,"tabFret":3,"tabString":5,"isGraceNote":true}]}]}
+]}]}}

@@ -638,7 +638,10 @@ class _TrackEventBuilder {
         // A MIDI tempo is always per quarter note; scale a non-quarter beat
         // unit (e.g. half-note = 80  ->  quarter = 160).
         final beatQuarters = music.Duration(element.beatUnit).realValue * 4.0;
-        final quarterBpm = (element.bpm! * beatQuarters).round();
+        final scaled = element.bpm! * beatQuarters;
+        final quarterBpm = scaled.isFinite && scaled < 1e6
+            ? scaled.round()
+            : element.bpm!;
         metaEvents.add(
           MidiEvent.tempo(
             tick: tick,
@@ -1335,13 +1338,31 @@ int _measureLengthTicks({
   if (timeSignature != null && !measure.lastsAsLongAsContent) {
     final beatsInQuarter =
         timeSignature.numerator * (4.0 / timeSignature.denominator);
-    final ticks = (beatsInQuarter * ticksPerQuarter).round();
+    final ticks = _roundTicks(beatsInQuarter * ticksPerQuarter, 0);
     return ticks <= 0 ? ticksPerQuarter : ticks;
   }
 
   final quarters = _measureLengthInQuarterNotes(measure);
-  final ticks = (quarters * ticksPerQuarter).round();
+  final ticks = _roundTicks(quarters * ticksPerQuarter, 0);
   return ticks <= 0 ? ticksPerQuarter * 4 : ticks;
+}
+
+/// Longest span, in ticks, one measure or one event may last: the largest
+/// delta time a Standard MIDI File can encode.
+const int _maxTicks = 0x0FFFFFFF;
+
+/// [value] rounded to a tick count in `-`[_maxTicks]`..`[_maxTicks], or
+/// [fallback] when it is NaN or infinite.
+///
+/// Every tick computed from a model value goes through here. A `0`
+/// denominator or a `0:n` tuplet in a model makes these values infinite, and
+/// `double.infinity.round()` throws an UnsupportedError; a JSON document with
+/// `"denominator": 0` reached exactly that through `MidiMapper.fromStaff`.
+int _roundTicks(double value, int fallback) {
+  if (!value.isFinite) return fallback;
+  if (value >= _maxTicks) return _maxTicks;
+  if (value <= -_maxTicks) return -_maxTicks;
+  return value.round();
 }
 
 double _measureLengthInQuarterNotes(Measure measure) {
@@ -1403,7 +1424,7 @@ int _durationToTicks({
   if (isGraceNote) {
     quarterNotes *= options.graceDurationScale;
   }
-  final ticks = (quarterNotes * options.ticksPerQuarter).round();
+  final ticks = _roundTicks(quarterNotes * options.ticksPerQuarter, 1);
   return ticks <= 0 ? 1 : ticks;
 }
 

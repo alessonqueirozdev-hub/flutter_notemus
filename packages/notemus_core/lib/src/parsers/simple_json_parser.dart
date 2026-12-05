@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 import '../../core/core.dart';
+import 'import_guard.dart';
 
 /// Parser for formato JSON simplificado with suporte a lyrics (lyrics)
 ///
@@ -29,6 +30,10 @@ class SimpleJsonParser {
   ///
   /// final staff = SimpleJsonParser.parseSimpleNotes(jsonString);
   /// ```
+  ///
+  /// Throws a [FormatException] when [jsonString] is not a JSON array of
+  /// objects, or a note in it is malformed; see `ImportLimits` for the bounds
+  /// on its size. Entries without a `"note"` are skipped.
   static Staff parseSimpleNotes(
     String jsonString, {
     ClefType clefType = ClefType.treble,
@@ -36,8 +41,15 @@ class SimpleJsonParser {
     int timeSignatureNumerator = 4,
     int timeSignatureDenominator = 4,
     bool autoBarlines = true,
-  }) {
-    final List<dynamic> notesJson = jsonDecode(jsonString);
+  }) => guardImport('simple JSON', () {
+    final notesJson = _decode(jsonString);
+    // Every unchecked cast here used to escape as a TypeError: an object at
+    // the root, a number in the array, `"note": 5`, `"duration": []`.
+    if (notesJson is! List<dynamic>) {
+      throw const FormatException(
+        'Simple notes JSON must be an array of note objects.',
+      );
+    }
     final staff = Staff();
 
     // criar first measure with atributos
@@ -54,7 +66,13 @@ class SimpleJsonParser {
     double currentDuration = 0.0;
     final measureCapacity = timeSignatureNumerator / timeSignatureDenominator;
 
-    for (final noteJson in notesJson) {
+    for (var index = 0; index < notesJson.length; index++) {
+      final noteJson = notesJson[index];
+      if (noteJson is! Map<String, dynamic>) {
+        throw FormatException(
+          'Simple notes JSON entry $index is not an object: $noteJson',
+        );
+      }
       final note = _parseSimpleNote(noteJson);
       if (note == null) continue;
 
@@ -95,18 +113,52 @@ class SimpleJsonParser {
     }
 
     return staff;
+  });
+
+  /// Decodes [source], bounded by `ImportLimits.maxInputLength` and
+  /// `ImportLimits.maxNestingDepth`.
+  static Object? _decode(String source) {
+    checkInputLength(source.length, 'Simple JSON');
+    checkJsonNesting(source, 'Simple JSON');
+    return jsonDecode(source);
+  }
+
+  /// The string under [key], [fallback] when it is absent or null.
+  ///
+  /// Throws a [FormatException] when it holds anything but a string.
+  static String _string(
+    Map<String, dynamic> json,
+    String key,
+    String fallback,
+  ) {
+    final value = json[key];
+    if (value == null) return fallback;
+    if (value is String) return value;
+    throw FormatException('Simple JSON "$key" must be a string, not: $value');
+  }
+
+  /// The integer under [key], [fallback] when it is absent or null.
+  ///
+  /// Throws a [FormatException] when it holds anything but an integer.
+  static int _int(Map<String, dynamic> json, String key, int fallback) {
+    final value = json[key];
+    if (value == null) return fallback;
+    if (value is int && value.abs() <= 0x7FFFFFFF) return value;
+    throw FormatException('Simple JSON "$key" must be an integer, not: $value');
   }
 
   /// Parse de a note no formato simplificado
   static Note? _parseSimpleNote(Map<String, dynamic> json) {
-    final String? noteString = json['note'];
-    if (noteString == null) return null;
+    final noteValue = json['note'];
+    if (noteValue == null) return null;
+    if (noteValue is! String) {
+      throw FormatException('Simple JSON "note" must be a string: $noteValue');
+    }
 
-    final pitch = _parsePitchFromString(noteString);
+    final pitch = _parsePitchFromString(noteValue);
     if (pitch == null) return null;
 
-    final String durationString = json['duration'] ?? 'quarter';
-    final duration = _parseDuration(durationString);
+    final duration = _parseDuration(_string(json, 'duration', 'quarter'));
 
     return Note(pitch: pitch, duration: duration);
   }
@@ -148,6 +200,14 @@ class SimpleJsonParser {
     // Parse de oitava (resto of the string)
     if (index < noteString.length) {
       octave = int.tryParse(noteString.substring(index)) ?? 4;
+    }
+    // Same range the other importers enforce: C-1 is MIDI 0, G9 MIDI 127,
+    // and anything past octave 10 is not a pitch ("C99999999" used to reach
+    // the model and the MIDI mapper unchanged).
+    if (octave < -1 || octave > 10) {
+      throw FormatException(
+        'Simple JSON note "$noteString" has octave $octave; expected -1..10.',
+      );
     }
 
     return Pitch(step: step, octave: octave, alter: alter);
@@ -200,9 +260,18 @@ class SimpleJsonParser {
   /// final clefJson = '{"type": "clef", "clefType": "treble"}';
   /// final element = SimpleJsonParser.parseSingleElement(clefJson);
   /// ```
-  static MusicalElement? parseSingleElement(String jsonString) {
-    final Map<String, dynamic> json = jsonDecode(jsonString);
-    final String type = json['type'] ?? '';
+  ///
+  /// Throws a [FormatException] when [jsonString] is not a JSON object or a
+  /// field has the wrong type.
+  static MusicalElement? parseSingleElement(String jsonString) =>
+      guardImport('simple JSON', () => _parseSingleElement(jsonString));
+
+  static MusicalElement? _parseSingleElement(String jsonString) {
+    final json = _decode(jsonString);
+    if (json is! Map<String, dynamic>) {
+      throw const FormatException('A simple JSON element must be an object.');
+    }
+    final String type = _string(json, 'type', '');
 
     switch (type) {
       case 'clef':
@@ -229,7 +298,7 @@ class SimpleJsonParser {
   }
 
   static Clef? _parseClef(Map<String, dynamic> json) {
-    final String clefTypeString = json['clefType'] ?? 'treble';
+    final String clefTypeString = _string(json, 'clefType', 'treble');
 
     ClefType type;
     switch (clefTypeString.toLowerCase()) {
@@ -269,24 +338,37 @@ class SimpleJsonParser {
   }
 
   static KeySignature? _parseKeySignature(Map<String, dynamic> json) {
-    final int fifths = json['fifths'] ?? 0;
+    final int fifths = _int(json, 'fifths', 0);
+    if (fifths < -7 || fifths > 7) {
+      throw FormatException(
+        'Simple JSON key signature has $fifths fifths; expected -7..7.',
+      );
+    }
     return KeySignature(fifths);
   }
 
   static TimeSignature? _parseTimeSignature(Map<String, dynamic> json) {
-    final int numerator = json['numerator'] ?? 4;
-    final int denominator = json['denominator'] ?? 4;
+    final int numerator = _int(json, 'numerator', 4);
+    final int denominator = _int(json, 'denominator', 4);
+    if (numerator < 1 ||
+        numerator > 1024 ||
+        denominator < 1 ||
+        denominator > 1024) {
+      throw FormatException(
+        'Simple JSON time signature $numerator/$denominator: both terms must '
+        'be in 1..1024.',
+      );
+    }
     return TimeSignature(numerator: numerator, denominator: denominator);
   }
 
   static Rest? _parseRest(Map<String, dynamic> json) {
-    final String durationString = json['duration'] ?? 'quarter';
-    final duration = _parseDuration(durationString);
+    final duration = _parseDuration(_string(json, 'duration', 'quarter'));
     return Rest(duration: duration);
   }
 
   static Barline? _parseBarline(Map<String, dynamic> json) {
-    final String typeString = json['barlineType'] ?? 'single';
+    final String typeString = _string(json, 'barlineType', 'single');
 
     BarlineType type;
     switch (typeString.toLowerCase()) {

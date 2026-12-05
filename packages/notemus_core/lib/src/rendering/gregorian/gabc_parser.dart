@@ -42,6 +42,7 @@
 
 import 'package:notemus_core/core/musical_element.dart';
 import 'package:notemus_core/core/neume.dart';
+import 'package:notemus_core/src/parsers/import_guard.dart';
 
 // Only the clef model is needed here, and it lives in a Flutter-free library,
 // so GABC import stays usable outside a UI (CLI tools, tests, MIDI export).
@@ -71,7 +72,17 @@ class GabcResult {
 }
 
 class GabcParser {
-  static GabcResult parse(String gabc) {
+  /// Parses a GABC document.
+  ///
+  /// GABC is parsed leniently: what is not understood is skipped or reported
+  /// in [GabcResult.unsupported]. The only failures are a [FormatException]
+  /// (an `ImportLimitException` for a document longer than
+  /// `ImportLimits.maxInputLength`); see `ImportLimits`.
+  static GabcResult parse(String gabc) =>
+      guardImport('GABC', () => _parse(gabc));
+
+  static GabcResult _parse(String gabc) {
+    checkInputLength(gabc.length, 'GABC');
     final headers = <String, String>{};
 
     // 1. Split header block from the score on a line that is exactly "%%".
@@ -109,12 +120,11 @@ class GabcParser {
     var sawClef = false;
     final elements = <MusicalElement>[];
     final unsupported = <String>[];
-    final token = RegExp(r'([^()\s]*)\(([^)]*)\)');
-    final matches = token.allMatches(body).toList();
+    final matches = _tokens(body);
     for (var mi = 0; mi < matches.length; mi++) {
       final m = matches[mi];
-      final text = _cleanText(m.group(1) ?? '');
-      var notes = (m.group(2) ?? '').trim();
+      final text = _cleanText(m.text);
+      var notes = m.notes.trim();
 
       // `nabc`: adiastematic notation written after a `|` inside the token
       // (enabled by the `nabc-lines` header). It uses its own alphabet, several
@@ -162,7 +172,7 @@ class GabcParser {
         final next = matches[mi + 1];
         final between = body.substring(m.end, next.start);
         if (!between.contains(RegExp(r'\s')) &&
-            _cleanText(next.group(1) ?? '').isNotEmpty) {
+            _cleanText(next.text).isNotEmpty) {
           hyphenAfter = true;
         }
       }
@@ -217,11 +227,114 @@ class GabcParser {
     return (step: 'CDEFGAB'[stepIndex], octave: octave);
   }
 
+  /// Splits the score body into `text(notes)` tokens.
+  ///
+  /// Same tokens as the regular expression `([^()\s]*)\(([^)]*)\)` this
+  /// replaces, found in one linear pass. The expression backtracked: on a run
+  /// of characters with no `(` (or a `(` with no `)` after it) every starting
+  /// position rescanned the rest of the run, so a 100 KB syllable took
+  /// minutes.
+  static List<_GabcToken> _tokens(String body) {
+    final tokens = <_GabcToken>[];
+    var from = 0;
+    while (from < body.length) {
+      final open = body.indexOf('(', from);
+      if (open < 0) break;
+      final close = body.indexOf(')', open + 1);
+      if (close < 0) break;
+      var start = open;
+      while (start > from && !_endsText(body.codeUnitAt(start - 1))) {
+        start--;
+      }
+      tokens.add(
+        _GabcToken(
+          start,
+          close + 1,
+          body.substring(start, open),
+          body.substring(open + 1, close),
+        ),
+      );
+      from = close + 1;
+    }
+    return tokens;
+  }
+
+  /// Whether [unit] ends the text before a `(`: a parenthesis or whitespace
+  /// (the `\s` class of Dart regular expressions).
+  static bool _endsText(int unit) =>
+      unit == 0x28 || unit == 0x29 || _isWhitespace(unit);
+
+  static bool _isWhitespace(int unit) =>
+      (unit >= 0x09 && unit <= 0x0D) ||
+      unit == 0x20 ||
+      unit == 0xA0 ||
+      unit == 0x1680 ||
+      (unit >= 0x2000 && unit <= 0x200A) ||
+      unit == 0x2028 ||
+      unit == 0x2029 ||
+      unit == 0x202F ||
+      unit == 0x205F ||
+      unit == 0x3000 ||
+      unit == 0xFEFF;
+
   /// Strips GABC text-layer markup (`<i>..</i>`, `<sp>..</sp>`, `*`, etc.).
-  static String _cleanText(String t) => t
-      .replaceAll(RegExp(r'<[^>]*>'), '')
-      .replaceAll(RegExp(r'[*{}]'), '')
-      .trim();
+  ///
+  /// The tags go in one linear pass: `<[^>]*>` backtracked quadratically on
+  /// a run of `<` with no `>`.
+  static String _cleanText(String t) {
+    final out = StringBuffer();
+    var tagsLeft = true; // false once a `<` has no `>` after it
+    var i = 0;
+    while (i < t.length) {
+      final unit = t.codeUnitAt(i);
+      if (unit == 0x3C && tagsLeft) {
+        final close = t.indexOf('>', i + 1);
+        if (close >= 0) {
+          i = close + 1;
+          continue;
+        }
+        tagsLeft = false;
+      }
+      if (unit != 0x2A && unit != 0x7B && unit != 0x7D) {
+        out.writeCharCode(unit);
+      }
+      i++;
+    }
+    return out.toString().trim();
+  }
+
+  /// [notes] with every fusion `@` and the chant spaces (`/`, `!`,
+  /// whitespace) around it collapsed to a bare `@`.
+  ///
+  /// The same result as `replaceAll(RegExp(r'[\s/!]*@[\s/!]*'), '@')`, in one
+  /// pass: the expression backtracked quadratically on a long run of `/`.
+  static String _collapseFusions(String notes) {
+    final out = StringBuffer();
+    var from = 0;
+    while (from < notes.length) {
+      final at = notes.indexOf('@', from);
+      if (at < 0) {
+        out.write(notes.substring(from));
+        break;
+      }
+      var start = at;
+      while (start > from && _isFusionSpace(notes.codeUnitAt(start - 1))) {
+        start--;
+      }
+      out
+        ..write(notes.substring(from, start))
+        ..write('@');
+      var end = at + 1;
+      while (end < notes.length && _isFusionSpace(notes.codeUnitAt(end))) {
+        end++;
+      }
+      from = end;
+    }
+    return out.toString();
+  }
+
+  static bool _isFusionSpace(int unit) =>
+      unit == 0x2F || unit == 0x21 || _isWhitespace(unit);
 
   /// Parses the note string of one syllable group into neumes/divisiones.
   static void _parseSyllable(
@@ -239,7 +352,7 @@ class GabcParser {
     // fused group always ends up inside ONE segment below and therefore in ONE
     // [Neume]. The joint itself is flagged on the left-hand component
     // (`NeumeComponent.connected`) by [_buildNeume].
-    final notes = rawNotes.replaceAll(_fusionRe, '@');
+    final notes = _collapseFusions(rawNotes);
     if (notes.isEmpty) return;
 
     // Split into segments on chant spaces (/, //, !) — each becomes a neume.
@@ -442,9 +555,6 @@ class GabcParser {
     return result;
   }
 
-  /// Chant space(s) adjacent to a fusion operator — absorbed by the fusion.
-  static final RegExp _fusionRe = RegExp(r'[\s/!]*@[\s/!]*');
-
   /// Classifies a neume from its melodic contour (and shapes).
   static NeumeType _classify(
     List<int> steps,
@@ -500,4 +610,14 @@ class GabcParser {
     }
     return NeumeType.custom;
   }
+}
+
+/// One `text(notes)` token of a GABC body, with its source range.
+class _GabcToken {
+  const _GabcToken(this.start, this.end, this.text, this.notes);
+
+  final int start;
+  final int end;
+  final String text;
+  final String notes;
 }
