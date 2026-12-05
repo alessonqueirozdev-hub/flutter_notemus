@@ -366,7 +366,15 @@ class _MeiWriter {
       XmlProcessing('xml', 'version="1.0" encoding="UTF-8"'),
       root,
     ]);
-    return document.toXmlString(pretty: true, indent: '  ');
+    // Text keeps its own spacing: pretty printing would collapse the line
+    // breaks and double spaces of labels, lyrics and directions.
+    return document.toXmlString(
+      pretty: true,
+      indent: '  ',
+      preserveWhitespace: (node) => node.children.any(
+        (child) => child is XmlText && child.value.trim().isNotEmpty,
+      ),
+    );
   }
 
   // ---------------------------------------------------------------- header
@@ -637,7 +645,7 @@ class _MeiWriter {
               _endingCanContinue(m))) {
         openEnding = _el('ending', {
           'n': '${volta.number}',
-          'label': volta.label ?? '${volta.number}.',
+          'label': volta.label,
         });
         openEndingNumber = volta.number;
         section.children.add(openEnding);
@@ -940,9 +948,11 @@ class _MeiWriter {
     var leftAgreed = true;
     var rightAgreed = true;
 
+    final writers = <_MeasureWriter>[];
     for (var s = 0; s < _staves.length; s++) {
       final lines = m < voices[s].length ? voices[s][m] : <_VoiceLine>[];
       final writer = _MeasureWriter(this, s + 1, m, lines);
+      writers.add(writer);
       staffElements.add(writer.staff());
       controls.addAll(writer.controls);
       if (s == 0) {
@@ -953,11 +963,24 @@ class _MeiWriter {
         rightAgreed = rightAgreed && writer.rightBarline == right;
       }
     }
-    if (!leftAgreed || !rightAgreed) {
-      _warn(
-        'Measure ${m + 1}: the staves disagree on their barline; the first'
-        ' staff\'s was written for all of them.',
-      );
+    // A barline only some staves carry is a <barLine> in those staves.
+    if (!leftAgreed) {
+      left = null;
+      for (final writer in writers) {
+        final form = writer.leftBarline;
+        if (form != null) {
+          writer.firstLayer!.children.insert(0, _el('barLine', {'form': form}));
+        }
+      }
+    }
+    if (!rightAgreed) {
+      right = null;
+      for (final writer in writers) {
+        final form = writer.rightBarline;
+        if (form != null) {
+          writer.firstLayer!.children.add(_el('barLine', {'form': form}));
+        }
+      }
     }
 
     final number = reference?.number;
@@ -987,6 +1010,11 @@ class _MeasureWriter {
   final List<XmlElement> controls = <XmlElement>[];
   String? leftBarline;
   String? rightBarline;
+  XmlElement? firstLayer;
+
+  /// Onset of every element of the bar, in whole notes from its start.
+  final Map<MusicalElement, double> _onsets =
+      Map<MusicalElement, double>.identity();
 
   /// The meter unit in force, for `@tstamp`.
   int get _unit {
@@ -1011,6 +1039,7 @@ class _MeasureWriter {
     if (layers.isEmpty) {
       layers.add(_el('layer', {'n': '1'}));
     }
+    firstLayer = layers.first;
     return _el('staff', {'n': '$staffN'}, layers);
   }
 
@@ -1064,6 +1093,19 @@ class _MeasureWriter {
     }
 
     flatten(elements);
+    var cursor = 0.0;
+    void time(List<MusicalElement> list, double scale) {
+      for (final e in list) {
+        _onsets[e] = cursor;
+        if (e is Tuplet) {
+          time(e.elements, scale * e.normalNotes / e.actualNotes);
+        } else {
+          cursor += _length(e, scale);
+        }
+      }
+    }
+
+    time(elements, 1.0);
     final anchors = Map<MusicalElement, MusicalElement?>.identity();
     MusicalElement? next;
     for (var i = flat.length - 1; i >= 0; i--) {
@@ -1209,35 +1251,39 @@ class _MeasureWriter {
     return const [];
   }
 
-  Map<String, String?> _anchor(MusicalElement? anchor, _VoiceLine line) {
+  /// `@startid` of the event [e] precedes, or, when no event follows it in
+  /// its layer, `@layer` and the `@tstamp` of its position.
+  Map<String, String?> _anchor(
+    MusicalElement e,
+    MusicalElement? anchor,
+    _VoiceLine line,
+  ) {
     if (anchor != null) {
       return {'staff': '$staffN', 'startid': '#${w._id(anchor)}'};
     }
     return {
       'staff': '$staffN',
       'layer': '${line.number}',
-      'tstamp': _fmt(1 + line.length * _unit),
+      'tstamp': _fmt(1 + (_onsets[e] ?? line.length) * _unit),
     };
   }
 
+  /// `@endid` of [end], or a `@tstamp2` at the end of the bar.
+  Map<String, String?> _end(MusicalElement? end, _VoiceLine line) => end == null
+      ? {'tstamp2': '0m+${_fmt(1 + line.length * _unit)}'}
+      : {'endid': '#${w._id(end)}'};
+
   /// Writes a control event for a model element that stands between events.
   void _control(MusicalElement e, MusicalElement? anchor, _VoiceLine line) {
-    final at = _anchor(anchor, line);
+    final at = _anchor(e, anchor, line);
     if (e is Dynamic) {
       if (e.isHairpin) {
         final end = _hairpinEnd(e, line, anchor);
-        if (anchor == null || end == null) {
-          w._warn(
-            'Staff $staffN, measure ${measureIndex + 1}: a hairpin with no'
-            ' note to start or end on was not written.',
-          );
-          return;
-        }
         controls.add(
           _el('hairpin', {
             ...at,
             'form': e.type == DynamicType.diminuendo ? 'dim' : 'cres',
-            'endid': '#${w._id(end)}',
+            ..._end(end, line),
           }),
         );
         return;
@@ -1257,10 +1303,6 @@ class _MeasureWriter {
       }
       if (e.type == TextType.chord) {
         controls.add(_el('harm', {...at, 'place': place}, [XmlText(e.text)]));
-        return;
-      }
-      if (e.type == TextType.tempo) {
-        controls.add(_el('tempo', {...at, 'place': place}, [XmlText(e.text)]));
         return;
       }
       controls.add(
@@ -1340,20 +1382,13 @@ class _MeasureWriter {
     }
     if (e is OctaveMark) {
       final dis = _octaveDis(e.type);
-      final end = _lastEventOf(line);
-      if (anchor == null || end == null) {
-        w._warn(
-          'Staff $staffN, measure ${measureIndex + 1}: octave line'
-          ' ${e.type.name} was not written.',
-        );
-        return;
-      }
+      final end = anchor == null ? null : _lastEventOf(line);
       controls.add(
         _el('octave', {
           ...at,
           'dis': '${dis.dis}',
           'dis.place': dis.place,
-          'endid': '#${w._id(end)}',
+          ..._end(end, line),
         }),
       );
       return;
