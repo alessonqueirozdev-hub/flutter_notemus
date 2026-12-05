@@ -181,3 +181,42 @@ model stores durations as doubles, which is exact for plain and dotted values
 but not for tuplets: three triplet eighths added as doubles do not come back to
 exactly a quarter. `DurationMath` converts between the two and decomposes a
 length into the values that write it on the beat.
+
+## In Flutter: `EditableScore`
+
+```dart
+final controller = ScoreEditorController.forStaff(staff);
+
+EditableScore(controller: controller, staffSpace: 12);
+
+controller.session.enterInsertMode();   // the caret appears
+controller.setColor(note, Colors.red);  // colour one note (#23)
+controller.setLoop(const ScorePoint(0, 2), const ScorePoint(0, 4));
+await controller.scrollTo(note);
+```
+
+`ScoreEditorController` wraps the session and notifies its listeners after
+every change; `revision` moves when the score's content changes, and the
+widget lays the staff out again only then.
+
+`EditableScore` shows one staff (`staffIndex`) drawn by the same painter as
+`MusicScore`, with these overlays on top:
+
+- **selection**: a box around each selected element (around the single note
+  for a chord tone), a band for a range;
+- **caret** (insertion mode): a line at the cursor's rhythmic position;
+- **ghost note** (insertion mode, mouse): the note a click would write,
+  snapped to the nearest line or space and to the nearest rhythmic position,
+  with ledger lines;
+- **colours**: each coloured element is drawn again in its colour, clipped to
+  its box, over the score painter's output (which stays unchanged);
+- **loop band**.
+
+Pointer: a tap selects (Ctrl/Cmd+tap toggles, Shift+tap extends a range, a tap
+on an empty part of a bar selects the bar, a tap off the staff clears); in
+insertion mode a tap writes the ghost note. `EditorLayout`
+(`controller.layout`) is the geometry behind it: `xFor(ScorePoint)`,
+`pointAt(Offset)`, `staffPositionAt`, `pitchFor`, `boundsOf(element)`,
+`bandsFor(start, end)`. It is built from the layout's `PositionedElement`s,
+which carry the model element each glyph belongs to, and from
+`ScoreHitTester`.
