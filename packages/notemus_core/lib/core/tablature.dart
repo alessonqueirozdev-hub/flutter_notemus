@@ -722,3 +722,142 @@ extension StaffTablature on Staff {
     return out;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Chord diagrams
+// ---------------------------------------------------------------------------
+
+/// A barre in a [ChordShape]: one finger across [firstString]..[lastString] at
+/// [fret]. Strings are indexed as in [ChordShape.frets] (0 = lowest string).
+class ChordBarre {
+  final int fret;
+  final int firstString;
+  final int lastString;
+  final int? finger;
+
+  const ChordBarre({
+    required this.fret,
+    required this.firstString,
+    required this.lastString,
+    this.finger,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChordBarre &&
+      other.fret == fret &&
+      other.firstString == firstString &&
+      other.lastString == lastString &&
+      other.finger == finger;
+
+  @override
+  int get hashCode => Object.hash(fret, firstString, lastString, finger);
+}
+
+/// A fretted chord shape, as a chord diagram shows it.
+///
+/// [frets] lists one entry per string from the LOWEST string to the highest,
+/// the order a chord chart reads left to right: null is a muted string (x),
+/// 0 an open string (o), n a fretted string. MusicXML `<frame>`.
+///
+/// ```dart
+/// ChordShape.parse('x32010', name: 'C', fingers: 'x32010');
+/// ChordShape.parse('133211', name: 'F', barres: [ChordBarre(fret: 1, firstString: 0, lastString: 5, finger: 1)]);
+/// ```
+class ChordShape {
+  final String? name;
+  final List<int?> frets;
+
+  /// Finger per string (1-4, 0 or null for none), same order as [frets].
+  final List<int?> fingers;
+  final List<ChordBarre> barres;
+
+  /// Fret shown at the top of the diagram; null picks it from [frets]
+  /// (1 when every fretted note fits in the first frets).
+  final int? baseFret;
+
+  const ChordShape({
+    this.name,
+    required this.frets,
+    this.fingers = const [],
+    this.barres = const [],
+    this.baseFret,
+  });
+
+  /// Parses a compact shape such as `x32010` (one character per string,
+  /// lowest first) or, for frets above 9, a list separated by spaces or
+  /// dashes: `x-10-12-12-12-10`. [fingers] uses the same format.
+  factory ChordShape.parse(
+    String frets, {
+    String? name,
+    String? fingers,
+    List<ChordBarre> barres = const [],
+    int? baseFret,
+  }) {
+    List<int?> read(String s) {
+      final trimmed = s.trim();
+      final parts = trimmed.contains(RegExp(r'[\s,\-]'))
+          ? trimmed.split(RegExp(r'[\s,\-]+'))
+          : trimmed.split('');
+      return [
+        for (final p in parts)
+          if (p.isNotEmpty) int.tryParse(p),
+      ];
+    }
+
+    return ChordShape(
+      name: name,
+      frets: read(frets),
+      fingers: fingers == null ? const [] : read(fingers),
+      barres: barres,
+      baseFret: baseFret,
+    );
+  }
+
+  int get stringCount => frets.length;
+
+  /// The fret drawn on the top row of a diagram [fretCount] frets tall.
+  int resolvedBaseFret({int fretCount = 4}) {
+    if (baseFret != null) return baseFret!;
+    final fretted = [
+      for (final f in frets)
+        if (f != null && f > 0) f,
+      for (final b in barres) b.fret,
+    ];
+    if (fretted.isEmpty) return 1;
+    final high = fretted.reduce((a, b) => a > b ? a : b);
+    if (high <= fretCount) return 1;
+    return fretted.reduce((a, b) => a < b ? a : b);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (other is! ChordShape ||
+        other.name != name ||
+        other.baseFret != baseFret ||
+        other.frets.length != frets.length ||
+        other.fingers.length != fingers.length ||
+        other.barres.length != barres.length) {
+      return false;
+    }
+    for (var i = 0; i < frets.length; i++) {
+      if (other.frets[i] != frets[i]) return false;
+    }
+    for (var i = 0; i < fingers.length; i++) {
+      if (other.fingers[i] != fingers[i]) return false;
+    }
+    for (var i = 0; i < barres.length; i++) {
+      if (other.barres[i] != barres[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    name,
+    baseFret,
+    Object.hashAll(frets),
+    Object.hashAll(fingers),
+    Object.hashAll(barres),
+  );
+}

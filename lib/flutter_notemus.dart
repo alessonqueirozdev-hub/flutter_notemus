@@ -125,6 +125,7 @@ export 'src/interaction/score_taps.dart' show ScoreNoteTap, ScoreMeasureTap;
 export 'src/widgets/grand_staff.dart'
     show GrandStaff, GrandStaffPlayheadPainter, ScoreView;
 export 'src/widgets/playhead_layer.dart' show MusicScorePlayheadPainter;
+export 'src/widgets/chord_diagram.dart' show ChordDiagram, ChordDiagramPainter;
 export 'src/widgets/paged_score.dart'
     show PagedScoreController, PagedScoreView, pageOfSystem;
 

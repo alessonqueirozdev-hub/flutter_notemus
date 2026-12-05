@@ -290,4 +290,16 @@ void main() {
       expect(xml, isNot(contains('<notehead>')));
     });
   });
+
+  group('ChordShape', () {
+    test('parses compact and separated shapes, lowest string first', () {
+      final c = ChordShape.parse('x32010', name: 'C', fingers: 'x32010');
+      expect(c.frets, [null, 3, 2, 0, 1, 0]);
+      expect(c.fingers, [null, 3, 2, 0, 1, 0]);
+      expect(c.resolvedBaseFret(), 1);
+      final high = ChordShape.parse('x-10-12-12-12-10');
+      expect(high.frets, [null, 10, 12, 12, 12, 10]);
+      expect(high.resolvedBaseFret(), 10);
+    });
+  });
 }

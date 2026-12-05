@@ -399,4 +399,43 @@ final List<TabCase> tabCorpus = [
       );
     },
   ),
+  TabCase(
+    id: 'tab11_chord_diagrams',
+    title: 'chord diagrams: open, muted, barre, fingering, 5fr',
+    size: const Size(620, 180),
+    build: (theme) => Wrap(
+      spacing: 16,
+      children: [
+        ChordDiagram(
+          shape: ChordShape.parse('x32010', name: 'C', fingers: 'x32010'),
+        ),
+        ChordDiagram(
+          shape: ChordShape.parse('320003', name: 'G', fingers: '210004'),
+        ),
+        ChordDiagram(
+          shape: ChordShape.parse('xx0232', name: 'D', fingers: 'xx0132'),
+        ),
+        ChordDiagram(
+          shape: ChordShape.parse(
+            '133211',
+            name: 'F',
+            fingers: '134211',
+            barres: const [
+              ChordBarre(fret: 1, firstString: 0, lastString: 5, finger: 1),
+            ],
+          ),
+        ),
+        ChordDiagram(
+          shape: ChordShape.parse(
+            'x57765',
+            name: 'D',
+            fingers: 'x13421',
+            barres: const [
+              ChordBarre(fret: 5, firstString: 1, lastString: 5, finger: 1),
+            ],
+          ),
+        ),
+      ],
+    ),
+  ),
 ];
