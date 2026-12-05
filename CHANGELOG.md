@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — score editing (#17)
+
+- `notemus_core` has an editing layer, re-exported here: `EditSession` (the
+  commands of a notation editor over a `Score`, undo/redo, change
+  notifications per measure), `EditSelection`, `NoteInputState` and
+  `ScoreTime`. See `doc/EDITING.md`.
 ### Added — MEI export (#31)
 
 - **`MeiExporter.scoreToMei` / `staffToMei`** (also `MEIParser.scoreToMei` /
