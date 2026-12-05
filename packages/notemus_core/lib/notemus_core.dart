@@ -39,6 +39,10 @@ export 'src/midi/midi_native_sequence_bridge.dart';
 export 'src/midi/native_audio_contract.dart';
 export 'src/playback/playback_plan.dart';
 
+// The editing layer: EditSession (commands, undo/redo, selection, note
+// input), exact ScoreTime, pitch arithmetic.
+export 'src/editing/editing.dart';
+
 // Importers and exporters.
 export 'src/parsers/json_parser.dart';
 export 'src/parsers/mei_parser.dart';
