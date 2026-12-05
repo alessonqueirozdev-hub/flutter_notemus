@@ -2,6 +2,7 @@
 // model, and MusicXML tablature in and out, on the plain Dart VM.
 
 import 'package:notemus_core/notemus_core.dart';
+import 'package:notemus_core/src/editing/element_copy.dart';
 import 'package:test/test.dart';
 
 Note _fretted(int string, int fret, {TabTechniques? tech}) => Note(
@@ -326,6 +327,18 @@ void main() {
       expect(xml, isNot(contains('<technical>')));
       expect(xml, isNot(contains('<notehead>')));
     });
+  });
+
+  test('an editor copy of a note keeps its string, fret and techniques', () {
+    final note = _fretted(
+      3,
+      7,
+      tech: const TabTechniques(bend: TabBend(semitones: 1), vibrato: true),
+    );
+    final copy = copyNote(note, duration: const Duration(DurationType.half));
+    expect(copy.tabString, 3);
+    expect(copy.tabFret, 7);
+    expect(copy.tabTechniques, note.tabTechniques);
   });
 
   group('ChordShape', () {
