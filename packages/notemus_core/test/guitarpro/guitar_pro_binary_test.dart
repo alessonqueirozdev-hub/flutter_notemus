@@ -319,7 +319,7 @@ void main() {
       ]);
       // The second grace note slides into its note.
       expect(notes[0].tabTechniques?.slide, isNull);
-      expect(notes[2].tabTechniques?.slide, TabSlide.shift);
+      expect(notes[2].tabTechniques?.slide, TabSlide.legato);
       // GP3 and GP4 store the same grace notes.
       for (final other in ['gp3/grace.gp3', 'gp4/grace.gp4']) {
         expect(SigDiff(_read(other), _read('gp4/grace.gp4')).isEqual, isTrue);

@@ -101,6 +101,11 @@ const Map<String, int> _stepSemitone = {
 
 /// [midi] spelled with sharps or flats, without a forced accidental.
 Pitch gpSpell(int midi, {bool flats = false, GpSpelling? spelling}) {
+  // GP6 only hints sharp or flat, without a step.
+  if (spelling != null && spelling.step.isEmpty) {
+    flats = spelling.alter < 0;
+    spelling = null;
+  }
   if (spelling != null) {
     final base = _stepSemitone[spelling.step];
     if (base != null) {
@@ -249,7 +254,7 @@ class _GpScoreBuilder {
     for (var t = 0; t < song.tracks.length; t++) {
       final track = song.tracks[t];
       _resolveTiesAndLegato(track);
-      _dispatchLyrics(t, track);
+      _dispatchLyrics(track);
       final staff = _buildStaff(t, track);
       if (withNotation && !track.percussion) {
         final tab = staff.toTablature(
@@ -321,7 +326,19 @@ class _GpScoreBuilder {
       for (final bar in track.bars) {
         if (v >= bar.voices.length) continue;
         for (final beat in bar.voices[v].beats) {
-          if (beat.grace) continue;
+          if (beat.grace) {
+            // A grace note hammers or pulls to the note it ornaments.
+            for (final note in beat.notes) {
+              final origin = pendingHammer.remove(note.string);
+              if (origin != null) {
+                _legato[origin] = note.fret >= origin.fret
+                    ? TabLegato.hammerOn
+                    : TabLegato.pullOff;
+              }
+              if (note.hammer) pendingHammer[note.string] = note;
+            }
+            continue;
+          }
           for (final note in beat.notes) {
             final prev = previous[note.string];
             if (note.tieDestination && prev != null) {
@@ -348,8 +365,10 @@ class _GpScoreBuilder {
     }
   }
 
-  void _dispatchLyrics(int index, GpTrack track) {
-    // GPIF beat lyrics.
+  void _dispatchLyrics(GpTrack track) {
+    // GPIF beat lyrics. When a track has them, they are what Guitar Pro
+    // shows, and its track lyrics are only their source text.
+    var beatLyrics = false;
     for (final bar in track.bars) {
       for (final voice in bar.voices) {
         var hyphen = <int, bool>{};
@@ -375,18 +394,21 @@ class _GpScoreBuilder {
               ),
             );
           }
-          if (row.any((s) => s != null)) _lyrics[beat] = row;
+          if (row.any((s) => s != null)) {
+            _lyrics[beat] = row;
+            beatLyrics = true;
+          }
         }
       }
     }
     // Track lyrics (binary files, GPIF `<Lyrics>`), dispatched over the beats
     // that carry notes, from each line's start bar on.
-    if (index != song.lyricsTrack) return;
-    for (var line = 0; line < song.lyrics.length; line++) {
-      final syllables = gpSyllables(song.lyrics[line].text);
+    if (beatLyrics) return;
+    for (var line = 0; line < track.lyrics.length; line++) {
+      final syllables = gpSyllables(track.lyrics[line].text);
       var next = 0;
       for (
-        var b = song.lyrics[line].startBar;
+        var b = track.lyrics[line].startBar;
         b < track.bars.length && next < syllables.length;
         b++
       ) {
@@ -525,8 +547,10 @@ class _GpScoreBuilder {
     final tempos = trackIndex == 0
         ? master.tempoChanges
         : const <GpTempoChange>[];
+    final pickup = song.masterBars.first.anacrusis;
+    final number = pickup ? b : b + 1;
     if (contentVoices.length <= 1) {
-      final measure = Measure(number: b + 1);
+      final measure = Measure(number: number, isImplicit: pickup && b == 0);
       measure.elements
         ..addAll(first)
         ..addAll(opening);
@@ -542,7 +566,9 @@ class _GpScoreBuilder {
       measure.elements.addAll(closing);
       return measure;
     }
-    final measure = MultiVoiceMeasure()..number = b + 1;
+    final measure = MultiVoiceMeasure()
+      ..number = number
+      ..isImplicit = pickup && b == 0;
     measure.elements.addAll(first);
     for (var i = 0; i < contentVoices.length; i++) {
       final v = contentVoices[i];
@@ -624,7 +650,7 @@ class _GpScoreBuilder {
         if (!beat.grace) closeTuplet();
       }
       while (nextTempo < tempos.length &&
-          tempos[nextTempo].offset <= offset + 1e-9) {
+          tempos[nextTempo].offset <= offset + 1e-6) {
         emit(_tempo(tempos[nextTempo++]));
       }
       if (isTuplet && open == null) {
@@ -690,9 +716,25 @@ class _GpScoreBuilder {
     }
     if (beat.chord != null) emit(_chordText(beat.chord!, track));
     if (beat.notes.isEmpty) {
-      emit(Rest(duration: duration));
+      if (!beat.grace) emit(Rest(duration: duration));
       return;
     }
+    if (beat.grace) {
+      // A GPIF grace beat: its notes are grace notes of the next beat.
+      for (final n in _ordered(beat.notes)) {
+        final note = _note(n, beat, duration, voiceNumber, flats, track);
+        emit(_copyNote(note, grace: true));
+      }
+      return;
+    }
+    // Grace notes of binary files hang on the notes; they come first, as
+    // the grace beats of GPIF do.
+    for (final note in _ordered(beat.notes)) {
+      final grace = note.grace;
+      if (grace == null) continue;
+      emit(_graceNote(note, grace, voiceNumber, flats, track));
+    }
+
     // Dynamics: shown where they change, f being the starting level.
     final dynamic =
         beat.dynamic ?? beat.notes.map((n) => n.dynamic).reduce(math.max);
@@ -701,13 +743,6 @@ class _GpScoreBuilder {
       emit(Dynamic(type: gpDynamicType(dynamic)));
     }
     _dynamicByVoice[key] = dynamic;
-
-    // Grace notes of binary files hang on the notes.
-    for (final note in _ordered(beat.notes)) {
-      final grace = note.grace;
-      if (grace == null) continue;
-      emit(_graceNote(note, grace, voiceNumber, flats, track));
-    }
 
     final syllables = _syllablesOf(beat);
     final notes = <Note>[
@@ -787,7 +822,8 @@ class _GpScoreBuilder {
       legato: grace.transition == 3
           ? (main.fret >= grace.fret ? TabLegato.hammerOn : TabLegato.pullOff)
           : null,
-      slide: grace.transition == 1 ? TabSlide.shift : null,
+      // Guitar Pro 6+ saves this transition as a legato slide.
+      slide: grace.transition == 1 ? TabSlide.legato : null,
     );
     return Note(
       pitch: gpSpell(midi, flats: flats),
@@ -908,6 +944,7 @@ class _GpScoreBuilder {
     Note n, {
     List<ArticulationType>? articulations,
     List<Syllable>? syllables,
+    bool? grace,
   }) => Note(
     pitch: n.pitch,
     duration: n.duration,
@@ -916,7 +953,7 @@ class _GpScoreBuilder {
     ornaments: n.ornaments,
     voice: n.voice,
     tremoloStrokes: n.tremoloStrokes,
-    isGraceNote: n.isGraceNote,
+    isGraceNote: grace ?? n.isGraceNote,
     tabFret: n.tabFret,
     tabString: n.tabString,
     tabTechniques: n.tabTechniques,

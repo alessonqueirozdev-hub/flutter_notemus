@@ -279,3 +279,43 @@ String _decodeText(List<int> bytes) {
   final text = utf8.decode(bytes);
   return text.startsWith('\uFEFF') ? text.substring(1) : text;
 }
+
+/// The entry at [path] of the ZIP archive [bytes], inflated under the same
+/// [limits] and zip-bomb guards as a `.mxl` score, or null when the archive
+/// has no such file. [format] names the archive in errors.
+///
+/// The Guitar Pro 7/8 importer reads `Content/score.gpif` through it.
+Uint8List? readZipEntry(
+  List<int> bytes,
+  String path, {
+  ImportLimits limits = ImportLimits.defaults,
+  String format = 'ZIP',
+}) {
+  checkInputLength(bytes.length, format, limits);
+  final Archive archive;
+  try {
+    archive = ZipDecoder().decodeBytes(bytes);
+  } on Object catch (error) {
+    throw FormatException('Invalid $format archive: $error');
+  }
+  if (archive.length > limits.maxArchiveEntries) {
+    throw ImportLimitException(
+      'maxArchiveEntries',
+      archive.length,
+      limits.maxArchiveEntries,
+      '$format archive entry count',
+    );
+  }
+  final wanted = _normalizePath(path).toLowerCase();
+  for (final file in archive) {
+    if (!file.isFile) continue;
+    final String name;
+    try {
+      name = _normalizePath(file.name);
+    } on FormatException {
+      continue; // an entry escaping the archive root is never the one asked
+    }
+    if (name.toLowerCase() == wanted) return _readEntry(file, limits);
+  }
+  return null;
+}

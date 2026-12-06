@@ -217,6 +217,9 @@ class GpBinaryReader {
     for (var i = 0; i < trackCount; i++) {
       _song.tracks.add(_readTrack(i));
     }
+    if (_lyricsTrack >= 0 && _lyricsTrack < trackCount) {
+      _song.tracks[_lyricsTrack].lyrics.addAll(_lyrics);
+    }
     if (_major >= 5) _r.skip(_minor == 0 ? 2 : 1);
     for (var m = 0; m < measureCount; m++) {
       for (var t = 0; t < trackCount; t++) {
@@ -283,15 +286,17 @@ class GpBinaryReader {
     }
   }
 
+  /// Index of the track the lyrics belong to, and the lines.
+  int _lyricsTrack = -1;
+  final List<GpLyricLine> _lyrics = [];
+
   void _readLyrics() {
-    final track = _r.i32();
-    _song.lyricsTrack = track - 1;
+    _lyricsTrack = _r.i32() - 1;
     for (var i = 0; i < 5; i++) {
       final start = _r.i32();
       final text = _r.intSizeString();
-      if (text.trim().isNotEmpty) {
-        _song.lyrics.add(GpLyricLine(start < 1 ? 0 : start - 1, text));
-      }
+      // Empty lines stay, so line n is verse n.
+      _lyrics.add(GpLyricLine(start < 1 ? 0 : start - 1, text));
     }
   }
 

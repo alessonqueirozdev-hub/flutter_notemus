@@ -42,12 +42,6 @@ class GpSong {
   /// Initial tempo text (GP5 "Moderate"), when the file shows one.
   String? tempoName;
 
-  /// Index (0-based) of the track the [lyrics] belong to, or -1.
-  int lyricsTrack = -1;
-
-  /// Up to five lyric lines, each starting at a bar.
-  final List<GpLyricLine> lyrics = [];
-
   final List<GpMasterBar> masterBars = [];
   final List<GpTrack> tracks = [];
 }
@@ -134,6 +128,10 @@ class GpTrack {
   int? color;
 
   bool percussion = false;
+
+  /// Lyric lines of the track, each starting at a bar (GP4/GP5 hold one
+  /// track's; GPIF, each track's).
+  final List<GpLyricLine> lyrics = [];
 
   /// One bar per master bar.
   final List<GpBar> bars = [];
