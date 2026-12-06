@@ -425,13 +425,25 @@ String _mutateJsonTree(
       pending.addAll([for (final v in node) (v, depth + 1)].reversed);
     }
   }
+  // A number like 1e999 decodes to Infinity, which jsonEncode refuses: keep
+  // the input as it was rather than fail the campaign on its own mutator.
+  String encode(Object? value) {
+    try {
+      return jsonEncode(value);
+    } on JsonUnsupportedObjectError {
+      return s;
+    } on StackOverflowError {
+      return s; // the encoder recurses; a very deep tree stays as it was
+    }
+  }
+
   if (containers.isEmpty) {
     final result = mutate(tree, r);
     if (identical(result, _delete)) return '';
     if (result is _Duplicate) {
-      return jsonEncode(List<dynamic>.filled(result.times, result.item));
+      return encode(List<dynamic>.filled(result.times, result.item));
     }
-    return jsonEncode(result);
+    return encode(result);
   }
   final container = pick(r, containers);
   if (container is Map<String, dynamic> && container.isNotEmpty) {
@@ -458,7 +470,7 @@ String _mutateJsonTree(
       container[index] = result;
     }
   }
-  return jsonEncode(tree);
+  return encode(tree);
 }
 
 const Object _delete = Object();
@@ -797,6 +809,8 @@ String mutateText(
     if (kind == InputKind.gabc) ...gabcMutators(),
     if (kind == InputKind.abc) ...abcMutators(),
     if (kind == InputKind.abc) ...abcMutators(),
+    if (kind == InputKind.kern) ...kernMutators(),
+    if (kind == InputKind.kern) ...kernMutators(),
   ];
   var out = doc;
   final stack = 1 + r.nextInt(maxStack);
@@ -809,3 +823,66 @@ String mutateText(
   }
   return out;
 }
+
+/// Humdrum mutators: whole records of manipulators, fields added or dropped,
+/// tabs turned into spaces, durations pushed to the edge.
+List<TextMutator> kernMutators() => <TextMutator>[
+  (s, r) {
+    // Insert a record of spine manipulators of a random width.
+    final lines = s.split('\n');
+    final at = r.nextInt(lines.length + 1);
+    final width = 1 + r.nextInt(6);
+    final record = [
+      for (var i = 0; i < width; i++)
+        pick(r, <String>['*^', '*v', '*x', '*+', '*-', '*', '**kern']),
+    ].join('\t');
+    lines.insert(at, record);
+    return lines.join('\n');
+  },
+  (s, r) {
+    // Drop or duplicate one field of one record.
+    final lines = s.split('\n');
+    if (lines.isEmpty) return s;
+    final i = r.nextInt(lines.length);
+    final fields = lines[i].split('\t');
+    final f = r.nextInt(fields.length);
+    if (r.nextBool() && fields.length > 1) {
+      fields.removeAt(f);
+    } else {
+      fields.insert(f, fields[f]);
+    }
+    lines[i] = fields.join('\t');
+    return lines.join('\n');
+  },
+  (s, r) {
+    // A run of splits (spine explosion) or joins.
+    final op = r.nextBool() ? '*^' : '*v';
+    final lines = s.split('\n');
+    final at = r.nextInt(lines.length + 1);
+    final width = lines.isEmpty ? 1 : lines.last.split('\t').length;
+    for (var k = 0, n = 1 + r.nextInt(8); k < n; k++) {
+      lines.insert(at, List.filled(width, op).join('\t'));
+    }
+    return lines.join('\n');
+  },
+  (s, r) {
+    // Push a duration or a pitch to the edge.
+    final m = RegExp(r'\d+').allMatches(s).toList();
+    if (m.isEmpty) return s;
+    final hit = pick(r, m);
+    return _replaceRange(
+      s,
+      hit.start,
+      hit.end,
+      pick(r, <String>[
+        '0',
+        '000',
+        '99999999999999999999',
+        '65536',
+        '3%0',
+        '1%9',
+      ]),
+    );
+  },
+  (s, r) => s.replaceAll('\t', r.nextBool() ? ' ' : '\t\t'),
+];

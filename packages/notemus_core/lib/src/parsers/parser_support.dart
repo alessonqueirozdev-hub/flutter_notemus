@@ -7,6 +7,7 @@ import 'abc_parser.dart';
 import 'abc_reader.dart' show looksLikeAbc;
 import 'guitarpro/guitar_pro_parser.dart';
 import 'import_guard.dart';
+import 'kern_parser.dart';
 import 'musescore_format.dart';
 import 'musicxml_tablature.dart';
 import 'notation_format.dart';
@@ -31,6 +32,15 @@ NotationFormat _detectNotationFormat(String source) {
   if (_guitarProBytes(source, head: 64) case final head?
       when GuitarProParser.detectFormat(head) != null) {
     return NotationFormat.guitarPro;
+  }
+
+  if (trimmed.startsWith('**') || trimmed.startsWith('!!')) {
+    // Humdrum: reference records and comments, then `**kern`.
+    for (final line in trimmed.split('\n')) {
+      if (line.startsWith('!!')) continue;
+      if (line.startsWith('**')) return NotationFormat.humdrum;
+      break;
+    }
   }
 
   if (trimmed.startsWith('<')) {
@@ -61,7 +71,7 @@ NotationFormat _detectNotationFormat(String source) {
 
   throw const FormatException(
     'Unable to detect notation format. Expected JSON, MusicXML, MEI, ABC, '
-    'Guitar Pro or MuseScore.',
+    'Humdrum, Guitar Pro or MuseScore.',
   );
 }
 
@@ -132,6 +142,11 @@ Staff parseNotationStaff(
       warnings: warnings,
     ),
     NotationFormat.abc => AbcParser.parseStaff(
+      source,
+      staffIndex: staffIndex,
+      warnings: warnings,
+    ),
+    NotationFormat.humdrum => KernParser.parseKern(
       source,
       staffIndex: staffIndex,
       warnings: warnings,
@@ -1143,6 +1158,11 @@ DynamicType? _parseDynamicType(dynamic raw) {
     },
   );
 }
+
+/// The [RepeatType] a direction text names (`Fine`, `D.C. al Fine`), as the
+/// MusicXML importer reads `<words>`; null for any other text. Shared with
+/// the Humdrum importer so both read a text the same way.
+RepeatType? repeatTypeFromText(String text) => _parseRepeatType(text);
 
 RepeatType? _parseRepeatType(dynamic raw) {
   return _parseEnumByName<RepeatType>(

@@ -24,7 +24,8 @@ enum InputKind {
   gp('gp'),
   abc('abc'),
   museScore('mscx'),
-  mscz('mscz');
+  mscz('mscz'),
+  kern('krn');
 
   const InputKind(this.extension);
 
@@ -336,6 +337,29 @@ final List<FuzzTarget> allTargets = <FuzzTarget>[
     return _score(
       GuitarProParser.scoreFromBytes(GuitarProExporter.scoreToGp(score)),
     );
+  }),
+  // Humdrum **kern.
+  FuzzTarget(
+    'kern.scoreFromKern',
+    InputKind.kern,
+    (i) => _score(KernParser.scoreFromKern(_text(i))),
+  ),
+  FuzzTarget(
+    'kern.parseKern[staff=1]',
+    InputKind.kern,
+    (i) => _staff(KernParser.parseKern(_text(i), staffIndex: 1)),
+  ),
+  FuzzTarget(
+    'notation.parseStaff(kern)',
+    InputKind.kern,
+    (i) => _staff(NotationParser.parseStaff(_text(i))),
+  ),
+  // Export what was imported and read it back: the exporter must accept
+  // every model the importer builds.
+  FuzzTarget('kern.roundTrip', InputKind.kern, (i) {
+    final score = KernParser.scoreFromKern(_text(i));
+    final again = KernParser.scoreFromKern(KernExporter.scoreToKern(score));
+    return TargetOutput(scoreSize(score) + scoreSize(again));
   }),
 
   // GABC.

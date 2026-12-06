@@ -106,8 +106,8 @@ alternate pitches, voice and beaming hints, page layout, and the mensural,
 neume and tablature-only elements (written, not read back). Barlines
 `heavyLight`, `tick` and `short_` have no MEI 5.1 form.
 `NotationConverter.convert(bytes, from, to)` converts between MusicXML,
-`.mxl`, MEI, MuseScore (`.mscx`, `.mscz`), ABC and JSON in both directions,
-and to MIDI. Full analysis:
+`.mxl`, MEI, MuseScore (`.mscx`, `.mscz`), ABC, Humdrum `**kern` and JSON in
+both directions, and to MIDI. Full analysis:
 [`doc/MEI_V5_AUDIT.md`](doc/MEI_V5_AUDIT.md), which separates *model only* /
 *parsed* / *rendered* / *exported* / *round-trippable* per module.
 
@@ -129,6 +129,7 @@ final abc = AbcExporter.scoreToAbc(score);            // and back
 | MEI 5 (`.mei`) | ✅ | ✅ | ✅ |
 | ABC 2.1 (`.abc`) | ✅ | ✅ | ✅ (first tune) |
 | MuseScore 2–4 (`.mscx`, `.mscz`) | ✅ (2.x best effort) | ✅ (4.x) | ✅ |
+| Humdrum `**kern` (`.krn`) | ✅ | ✅ | ✅ |
 | Notemus JSON (`.json`) | ✅ | ✅ | ✅ |
 | Guitar Pro 3–8 (`.gp3`–`.gp5`, `.gpx`, `.gp`) | ✅ | ✅ (`.gp`) | ✅ |
 | GABC (Gregorian chant) | ✅ | — | — |
@@ -154,6 +155,31 @@ cross-staff notes) is written as `%%notemus-…` directives,
 `[I:notemus-bar …]` instructions and a few decorations outside the standard
 list; ABC programs ignore what they do not know, as the standard asks. The
 full list is `AbcExporter.notExported`.
+
+### Humdrum `**kern`
+
+Humdrum `**kern` is imported and exported by `notemus_core`, written from
+the Humdrum reference alone. `KernParser.scoreFromKern`
+reads spines and their manipulators (split spines become voices), `*staff`,
+`*part` and `!!!system-decoration` (staves and groups), the reference
+records, and `**dynam`, `**text`/`**silbe` and `**mxhm`/`**harm` spines;
+`KernExporter.scoreToKern` writes it back:
+
+- **MusicXML → model → `**kern` → model** on the same 570-file corpus:
+  **99.65 %** of the model items survive, 331 of the 570 models come back
+  identical, no file fails. What is lost: tied notes in the middle of a chain
+  (MusicXML's `start` comes back as `**kern`'s continuation `_`, which the
+  model calls `inner`), beams that cross staves, lyrics sung by a second
+  voice of the same staff at the same moment, endings that stop without
+  starting, and keys beyond seven sharps or flats.
+- Verovio 6.4.1 loads and renders all 570 exported files without
+  an error (`packages/notemus_core/tool/verovio_check.py`).
+
+What `**kern` cannot say and the round trip needs (model voice numbers,
+tuplet grouping the durations do not imply, a bracket group's label, tempo
+words) is written as interpretations and layout parameters other Humdrum
+readers ignore: `*voiceN`, `!LO:NM:tup=…`, `*IG"…`, `!LO:TX:…:mm:…`, and
+padding rests declared by an `!!!RDF**kern` signifier.
 
 ### Coverage by MEI v5 module
 
@@ -1271,6 +1297,7 @@ Breath(type: BreathType.shortCaesura);
 final jsonStaff = JsonMusicParser.parseStaff(jsonString);
 final musicXmlStaff = MusicXMLParser.parseMusicXML(musicXmlString);
 final meiStaff = MEIParser.parseMEI(meiString);
+final kernScore = KernParser.scoreFromKern(kernString); // Humdrum **kern
 
 final autoDetected = NotationParser.parseStaff(sourceString);
 

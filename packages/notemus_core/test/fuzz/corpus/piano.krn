@@ -1,0 +1,33 @@
+!!!COM: The flutter_notemus authors
+!!!OTL: Piano study
+!!!system-decoration: {(s1,s2)}
+**kern	**dynam	**kern	**dynam
+*part1	*part1	*part1	*part1
+*staff2	*staff2	*staff1	*staff1
+*I"Piano	*	*I"Piano	*
+*clefF4	*	*clefG2	*
+*k[b-]	*	*k[b-]	*
+*M3/4	*	*M3/4	*
+=1-	=1-	=1-	=1-
+!	!	!LO:TX:a:t=dolce	!
+2D	p	(8dL	.
+.	.	8f	.
+.	.	8a	.
+.	.	8ddJ)	.
+4A	<	12ccL	.
+.	.	12bb-	.
+.	.	12aaJ	.
+=2	=2	=2	=2
+*	*	*^	*
+4D 4A	.	4dd[	8ffL	.
+.	.	.	8eeJ	.
+4F	[	4dd]	4ff	.
+4E	.	4cc#X	4ee'	.
+=3	=3	=3	=3	=3
+*	*	*v	*v	*
+*	*	*8va	*
+.	.	8eeqq	.
+2.D	f	2.dd;	.
+*	*	*X8va	*
+==	==	==	==
+*-	*-	*-	*-

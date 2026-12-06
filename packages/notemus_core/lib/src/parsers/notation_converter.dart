@@ -14,6 +14,8 @@ import 'abc_parser.dart';
 import 'guitarpro/guitar_pro_exporter.dart';
 import 'guitarpro/guitar_pro_parser.dart';
 import 'json_parser.dart';
+import 'kern_exporter.dart';
+import 'kern_parser.dart';
 import 'mei_exporter.dart';
 import 'mei_parser.dart';
 import 'musescore_exporter.dart';
@@ -44,6 +46,9 @@ enum NotationFileFormat {
 
   /// ABC 2.1 (`.abc`). Read (the first tune) and written.
   abc(canRead: true, canWrite: true, extensions: ['abc']),
+
+  /// Humdrum `**kern` (`.krn`). Read and written.
+  humdrum(canRead: true, canWrite: true, extensions: ['krn', 'kern']),
 
   /// Standard MIDI file (`.mid`, `.midi`). Written only.
   midi(canRead: false, canWrite: true, extensions: ['mid', 'midi']),
@@ -86,8 +91,8 @@ enum NotationFileFormat {
 }
 
 /// Converts scores between the formats the core reads and writes: MusicXML,
-/// `.mxl`, MEI, MuseScore (`.mscx`, `.mscz`), ABC, JSON and Guitar Pro in both
-/// directions, and MIDI out.
+/// `.mxl`, MEI, MuseScore (`.mscx`, `.mscz`), ABC, Humdrum `**kern`, JSON
+/// and Guitar Pro in both directions, and MIDI out.
 ///
 /// Pure Dart and byte based, with no file system access, so the same call
 /// backs a command-line tool, a server or a web worker:
@@ -139,6 +144,8 @@ class NotationConverter {
         return _scoreFromJson(_text(bytes), warnings);
       case NotationFileFormat.abc:
         return AbcParser.scoreFromAbc(_text(bytes), warnings: warnings);
+      case NotationFileFormat.humdrum:
+        return KernParser.scoreFromKern(_text(bytes), warnings: warnings);
       case NotationFileFormat.midi:
         throw UnsupportedError('MIDI files cannot be read, only written.');
       case NotationFileFormat.guitarPro:
@@ -167,6 +174,8 @@ class NotationConverter {
         return _utf8(JsonMusicParser.scoreToJson(score));
       case NotationFileFormat.abc:
         return _utf8(AbcExporter.scoreToAbc(score, warnings: warnings));
+      case NotationFileFormat.humdrum:
+        return _utf8(KernExporter.scoreToKern(score, warnings: warnings));
       case NotationFileFormat.midi:
         final sequence = MidiMapper.fromScore(score);
         warnings?.addAll(sequence.warnings);

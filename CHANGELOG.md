@@ -6,6 +6,15 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — Humdrum **kern import and export
+
+- `KernParser` reads Humdrum `**kern` (spines and manipulators, voices,
+  staves and groups, reference records, tuplets, grace notes, ties, slurs,
+  beams, articulations, ornaments, barlines and endings, `**dynam`,
+  `**text`, `**mxhm`/`**harm`), and `KernExporter` writes it back. MusicXML →
+  model → `**kern` → model keeps 99.65 % of the items of the 570-file
+  engraving-bench corpus; Verovio 6.4.1 renders all 570 of the exported
+  files without an error. See the `notemus_core` changelog for details.
 ### Added — MuseScore files (`.mscx`, `.mscz`)
 
 - `MuseScoreParser` (from `notemus_core`) imports MuseScore 3 and 4 files,

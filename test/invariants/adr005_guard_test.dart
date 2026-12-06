@@ -160,6 +160,23 @@ const List<_Allowed> _allowList = <_Allowed>[
         'copied when a chord tone is rebuilt with the chord duration.',
   ),
 
+  _Allowed(
+    'packages/notemus_core/lib/src/parsers/kern_parser.dart',
+    r'(beam: (target|n|head|c)\.beam,|notes\.first\.beam = beam;)',
+    5,
+    'The **kern importer SETS the hint from the L/J marks of the file, and '
+        'carries it onto the copies it makes of a note or chord (a lyric '
+        'attached, a tuplet value respelled, a chord built from its first '
+        'tone).',
+  ),
+  _Allowed(
+    'packages/notemus_core/lib/src/parsers/kern_exporter.dart',
+    r'(beam: i == 0 \? e\.beam : null,|\(beam \?\? n\.beam\))',
+    2,
+    'Writes the AUTHORS hint as **kern L/J marks, same contract as the JSON, '
+        'MusicXML and MEI exporters.',
+  ),
+
   // --- 3. beamOf, and the per-renderer local fallback ----------------------
   _Allowed(
     'packages/notemus_core/lib/src/layout/layout_engine.dart',

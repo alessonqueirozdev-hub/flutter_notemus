@@ -58,6 +58,7 @@ class Corpus {
     if (lower.endsWith('.gp')) return InputKind.gp;
     if (lower.endsWith('.mscx')) return InputKind.museScore;
     if (lower.endsWith('.mscz')) return InputKind.mscz;
+    if (lower.endsWith('.krn')) return InputKind.kern;
     return null;
   }
 
@@ -293,6 +294,14 @@ Object nextInput(InputKind kind, Corpus corpus, math.Random r) {
       return mutateText(base, kind, r, dict, seeds);
     case InputKind.mscz:
       return _nextMscz(corpus, r);
+    case InputKind.kern:
+      final seeds = corpus.textSeeds(kind);
+      final roll = r.nextInt(100);
+      final base = roll < 50 || seeds.isEmpty
+          ? generateKern(r)
+          : pick(r, seeds);
+      if (roll < 25) return base;
+      return mutateText(base, kind, r, dict, seeds);
   }
 }
 
