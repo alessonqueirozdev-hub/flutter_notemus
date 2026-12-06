@@ -57,20 +57,20 @@ class KernNoteToken {
   bool breath = false;
   bool sforzando = false;
 
-  /// The duration the token spells, in whole notes, or null.
-  HumRational? get duration {
+  /// The undotted value the token spells (`6` is 1/6), or null.
+  HumRational? get undotted {
     final r = reciprocal;
     if (r == null) return null;
-    final HumRational base;
-    if (r == 0) {
-      base = HumRational(2 * ratio);
-    } else if (r == -1) {
-      base = HumRational(4 * ratio);
-    } else if (r == -2) {
-      base = HumRational(8 * ratio);
-    } else {
-      base = HumRational(ratio, r);
-    }
+    if (r == 0) return HumRational(2 * ratio);
+    if (r == -1) return HumRational(4 * ratio);
+    if (r == -2) return HumRational(8 * ratio);
+    return HumRational(ratio, r);
+  }
+
+  /// The duration the token spells, in whole notes, or null.
+  HumRational? get duration {
+    final base = undotted;
+    if (base == null) return null;
     if (dots == 0) return base;
     // 1 + 1/2 + ... + 1/2^dots = 2 - 1/2^dots
     final factor = HumRational((1 << (dots + 1)) - 1, 1 << dots);
@@ -184,16 +184,20 @@ KernNoteToken parseKernSubtoken(String token) {
         continue;
       case '(':
         note.slurs.add(SlurEvent(number: 1 + slurDepth, type: SlurType.start));
+        slurDepth = 0;
       case ')':
         note.slurs.add(SlurEvent(number: 1 + slurDepth, type: SlurType.end));
+        slurDepth = 0;
       case '{':
         note.slurs.add(
           SlurEvent(number: kernPhraseSlurBase + slurDepth, type: SlurType.start),
         );
+        slurDepth = 0;
       case '}':
         note.slurs.add(
           SlurEvent(number: kernPhraseSlurBase + slurDepth, type: SlurType.end),
         );
+        slurDepth = 0;
       case 'L':
         note.beamStarts++;
       case 'J':
@@ -303,10 +307,12 @@ class KernEventToken {
   bool get isGrace => notes.any((n) => n.grace);
 
   /// The duration of the event: the first subtoken that spells one.
-  HumRational? get duration {
+  HumRational? get duration => timed?.duration;
+
+  /// The first subtoken that spells a duration.
+  KernNoteToken? get timed {
     for (final n in notes) {
-      final d = n.duration;
-      if (d != null) return d;
+      if (n.reciprocal != null) return n;
     }
     return null;
   }
@@ -644,3 +650,139 @@ String kernRecordText(String text) => text
 
 /// The inverse of [kernRecordText].
 String kernRecordTextDecode(String text) => text.replaceAll(r'\n', '\n');
+
+// ------------------------------------------------------------------ tuplets
+
+/// One element of a voice, as the tuplet grouping sees it.
+class KernTupletCandidate {
+  KernTupletCandidate({
+    required this.isEvent,
+    this.grace = false,
+    this.ratio,
+    HumRational? written,
+    HumRational? base,
+    this.hint,
+  }) : written = written ?? HumRational.zero,
+       base = base ?? HumRational.zero;
+
+  final bool isEvent;
+  final bool grace;
+
+  /// The tuplet ratio the event's own duration implies (`12` is 3:2), or
+  /// null for a plain value.
+  final ({int actual, int normal})? ratio;
+
+  /// Written value with dots, and without, in whole notes.
+  final HumRational written;
+  final HumRational base;
+
+  /// A `!LO:TUP:r=A/N:e=E` hint opening a group of E events at this event.
+  final ({int actual, int normal, int events})? hint;
+}
+
+/// A run of candidates that forms one tuplet: [start] inclusive, [end]
+/// exclusive, with its ratio.
+class KernTupletRun {
+  KernTupletRun(this.start, this.end, this.actual, this.normal);
+
+  final int start;
+  final int end;
+  final int actual;
+  final int normal;
+
+  @override
+  String toString() => '[$start,$end) $actual:$normal';
+}
+
+/// Groups tuplet-valued events into runs, the way the **kern importer reads
+/// them back.
+///
+/// **kern spells a tuplet in each note's duration (`12` is an eighth of a
+/// 3:2 triplet) and says nothing of the bracket. The default rule: a run of
+/// one ratio closes as soon as its sounding length is a plain value again
+/// (three `12` make a quarter), and its ratio is counted in its smallest
+/// written value (6:4 for six sixteenths of a sextuplet spelled as one
+/// run). A `!LO:TUP` hint overrides the rule for one group: the exporter
+/// writes it only where the rule would read the model's tuplet differently.
+List<KernTupletRun> groupKernTuplets(List<KernTupletCandidate> items) {
+  final runs = <KernTupletRun>[];
+  int? start;
+  int lastEvent = -1;
+  ({int actual, int normal})? ratio;
+  var sounding = HumRational.zero;
+  var written = HumRational.zero;
+  HumRational? unit;
+  int? forcedEvents;
+  var forcedSeen = 0;
+  ({int actual, int normal})? forcedRatio;
+
+  void close() {
+    if (start == null) return;
+    var actual = (forcedRatio ?? ratio)!.actual;
+    var normal = (forcedRatio ?? ratio)!.normal;
+    if (forcedRatio == null && unit != null && unit!.isPositive) {
+      try {
+        final units = written / unit!;
+        if (units.denominator == 1 &&
+            units.numerator > actual &&
+            units.numerator % actual == 0) {
+          final k = units.numerator ~/ actual;
+          actual *= k;
+          normal *= k;
+        }
+      } on FormatException {
+        // Too fine to count: keep the reduced ratio.
+      }
+    }
+    if (lastEvent >= start!) {
+      runs.add(KernTupletRun(start!, lastEvent + 1, actual, normal));
+    }
+    start = null;
+    ratio = null;
+    sounding = HumRational.zero;
+    written = HumRational.zero;
+    unit = null;
+    forcedEvents = null;
+    forcedSeen = 0;
+    forcedRatio = null;
+  }
+
+  for (var i = 0; i < items.length; i++) {
+    final item = items[i];
+    if (!item.isEvent) continue;
+    final hint = item.hint;
+    if (hint != null && hint.actual > 0 && hint.normal > 0 && hint.events > 0) {
+      close();
+      start = i;
+      forcedEvents = hint.events;
+      forcedRatio = (actual: hint.actual, normal: hint.normal);
+    }
+    if (forcedEvents != null) {
+      lastEvent = i;
+      forcedSeen++;
+      if (forcedSeen >= forcedEvents!) close();
+      continue;
+    }
+    if (item.grace) {
+      if (start != null) lastEvent = i;
+      continue;
+    }
+    final r = item.ratio;
+    if (r == null) {
+      close();
+      continue;
+    }
+    if (start != null && (ratio!.actual != r.actual || ratio!.normal != r.normal)) {
+      close();
+    }
+    start ??= i;
+    ratio ??= r;
+    lastEvent = i;
+    written = written + item.written;
+    if (unit == null || item.base < unit!) unit = item.base;
+    sounding = sounding + item.written * HumRational(r.normal, r.actual);
+    if (sounding.isDyadic) close();
+  }
+  close();
+  return runs;
+}

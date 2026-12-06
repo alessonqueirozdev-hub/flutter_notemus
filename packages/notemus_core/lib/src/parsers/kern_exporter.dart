@@ -40,7 +40,13 @@ class KernExporter {
 
 /// One element of a voice, placed in time.
 class _Item {
-  _Item(this.element, this.time, this.scale);
+  _Item(this.element, this.time, this.scale, this.tuplet);
+
+  /// The outermost [Tuplet] of the voice that holds the element, or null.
+  final Tuplet? tuplet;
+
+  /// A `!LO:TUP` hint to write before the element.
+  String? tupletHint;
 
   final MusicalElement element;
 
@@ -200,16 +206,16 @@ class _KernWriter {
     for (final (number, elements) in lists) {
       final bar = _VoiceBar(number);
       var time = HumRational.zero;
-      void walk(List<MusicalElement> list, HumRational scale) {
+      void walk(List<MusicalElement> list, HumRational scale, Tuplet? top) {
         for (final e in list) {
           if (e is Tuplet) {
             final ratio = e.actualNotes > 0 && e.normalNotes > 0
                 ? HumRational(e.normalNotes, e.actualNotes)
                 : HumRational(1);
-            walk(e.elements, scale * ratio);
+            walk(e.elements, scale * ratio, top ?? e);
             continue;
           }
-          final item = _Item(e, time, scale);
+          final item = _Item(e, time, scale, top);
           bar.items.add(item);
           if (item.isEvent && !item.isGrace) {
             time = time + _length(e, scale);
@@ -218,11 +224,107 @@ class _KernWriter {
         }
       }
 
-      walk(elements, HumRational(1));
+      walk(elements, HumRational(1), null);
       bar.length = time;
+      _tupletHints(bar);
       result.add(bar);
     }
     return result;
+  }
+
+  /// Marks the tuplets that the importer's grouping rule would read back
+  /// differently with a `!LO:TUP` hint.
+  void _tupletHints(_VoiceBar bar) {
+    final items = bar.items;
+    if (!items.any((i) => i.tuplet != null)) return;
+    final candidates = <KernTupletCandidate>[];
+    for (final item in items) {
+      final e = item.element;
+      final d = switch (e) {
+        Note n => n.duration,
+        Chord c => c.duration,
+        Rest r => r.duration,
+        Space x => x.duration,
+        _ => null,
+      };
+      if (!item.isEvent || d == null) {
+        candidates.add(KernTupletCandidate(isEvent: item.isEvent));
+        continue;
+      }
+      final scale = item.isGrace ? HumRational(1) : item.scale;
+      final spelled = spellDuration(durationTypeValue(d.type) * scale);
+      if (spelled == null) {
+        candidates.add(KernTupletCandidate(isEvent: true, grace: item.isGrace));
+        continue;
+      }
+      final dots = spelled.dots + d.dots;
+      candidates.add(
+        KernTupletCandidate(
+          isEvent: true,
+          grace: item.isGrace,
+          ratio: spelled.actual == 1
+              ? null
+              : (actual: spelled.actual, normal: spelled.normal),
+          written: durationTypeValue(spelled.type) * dotFactor(dots),
+          base: durationTypeValue(spelled.type),
+        ),
+      );
+    }
+    // The model's groups, as runs.
+    final wanted = <KernTupletRun>[];
+    Tuplet? current;
+    int? first;
+    var last = -1;
+    void flush() {
+      if (current != null && first != null && last >= first!) {
+        wanted.add(
+          KernTupletRun(first!, last + 1, current!.actualNotes, current!.normalNotes),
+        );
+      }
+      current = null;
+      first = null;
+      last = -1;
+    }
+
+    for (var i = 0; i < items.length; i++) {
+      final t = items[i].tuplet;
+      if (!identical(t, current)) {
+        flush();
+        current = t;
+      }
+      if (t != null && items[i].isEvent) {
+        first ??= i;
+        last = i;
+      }
+    }
+    flush();
+    for (final run in wanted) {
+      if (run.actual <= 0 || run.normal <= 0) continue;
+      final got = groupKernTuplets(candidates);
+      final same = got.any(
+        (r) =>
+            r.start == run.start &&
+            r.end == run.end &&
+            r.actual == run.actual &&
+            r.normal == run.normal,
+      );
+      if (same) continue;
+      var events = 0;
+      for (var i = run.start; i < run.end; i++) {
+        if (items[i].isEvent) events++;
+      }
+      final old = candidates[run.start];
+      candidates[run.start] = KernTupletCandidate(
+        isEvent: old.isEvent,
+        grace: old.grace,
+        ratio: old.ratio,
+        written: old.written,
+        base: old.base,
+        hint: (actual: run.actual, normal: run.normal, events: events),
+      );
+      items[run.start].tupletHint =
+          'r=${run.actual}/${run.normal}:e=$events';
+    }
   }
 
   void _noteSpines(MusicalElement e, int staff) {
@@ -961,6 +1063,8 @@ class _KernWriter {
     for (final (s, v, item) in events) {
       final c = _column(s, v);
       if (c < 0) continue;
+      final hint = item.tupletHint;
+      if (hint != null) (comments[c] ??= []).add('!LO:TUP:$hint');
       final e = item.element;
       final note = e is Chord ? e.notes.firstOrNull : (e is Note ? e : null);
       final want = note?.crossStaffMove ?? cross[s][v];

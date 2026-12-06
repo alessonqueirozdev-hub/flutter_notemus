@@ -89,8 +89,14 @@ class _Column {
   /// `*above`/`*below`: crossStaffMove of the notes that follow.
   int crossStaff = 0;
 
-  /// An `L` was read and its `J` not yet.
+  /// Beams opened by `L` and not yet closed by `J`.
   int openBeams = 0;
+
+  /// The same for grace notes.
+  int openGraceBeams = 0;
+
+  /// A `!LO:TUP` hint for the next event.
+  ({int actual, int normal, int events})? tupletHint;
 }
 
 /// One measure of one staff while it is read.
@@ -333,6 +339,12 @@ class _KernReader {
           _localComments(record, columns);
         case HumRecordKind.barline:
           _barline(record, columns);
+          // A beam does not cross a barline here: an unclosed group in one
+          // bar must not swallow the next.
+          for (final column in columns) {
+            column.openBeams = 0;
+            column.openGraceBeams = 0;
+          }
         case HumRecordKind.data:
           _data(record, columns);
         case HumRecordKind.reference:
@@ -675,6 +687,19 @@ class _KernReader {
       final f = record.fields[c];
       if (f.exclusive != '**kern') continue;
       final token = f.token;
+      if (token.startsWith('!LO:TUP')) {
+        final params = _layoutParams(token);
+        final r = RegExp(r'^(\d{1,4})/(\d{1,4})$').firstMatch(params['r'] ?? '');
+        final e = int.tryParse(params['e'] ?? '');
+        if (r != null && e != null && e > 0 && e < 10000) {
+          columns[c].tupletHint = (
+            actual: int.parse(r.group(1)!),
+            normal: int.parse(r.group(2)!),
+            events: e,
+          );
+        }
+        continue;
+      }
       if (!token.startsWith('!LO:TX')) continue;
       final params = _layoutParams(token);
       final text = params['t'];
@@ -709,7 +734,27 @@ class _KernReader {
   }
 
   void _barline(HumRecord record, List<_Column> columns) {
-    final token = record.fields.isEmpty ? '=' : record.fields.first.token;
+    final first = !seenBarline;
+    seenBarline = true;
+    for (final staff in staves.values) {
+      var token = '=';
+      for (final f in record.fields) {
+        if (f.track == staff.track && f.subtrack == 1) {
+          token = f.token;
+          break;
+        }
+      }
+      _staffBarline(staff, record, columns, token, first);
+    }
+  }
+
+  void _staffBarline(
+    _StaffBuilder staff,
+    HumRecord record,
+    List<_Column> columns,
+    String token,
+    bool first,
+  ) {
     final parsed = RegExp(r'^(=+)(\d*)([a-z]?)(.*)$').firstMatch(token);
     final equals = parsed?.group(1) ?? '=';
     final numberText = parsed?.group(2) ?? '';
@@ -751,9 +796,7 @@ class _KernReader {
         };
       }
     }
-    final first = !seenBarline;
-    seenBarline = true;
-    for (final staff in staves.values) {
+    {
       final m = staff.current;
       if (m != null && (m.hasEvents || !first || m.number != null && !m.isImplicit)) {
         if (end != null) {
@@ -854,6 +897,9 @@ class _KernReader {
     for (var c = 0; c < record.fields.length; c++) {
       final f = record.fields[c];
       if (f.exclusive != '**kern') continue;
+      // Every subspine is a voice of the bar, even one that only rests in
+      // nulls: the bar's opening clef belongs to its first voice.
+      _measureOf(staves[f.track]!, record).voice(_voiceOf(columns[c], f));
       final event = _tokenAt(record, c);
       if (event == null) continue;
       final staff = staves[f.track]!;
@@ -945,6 +991,8 @@ class _KernReader {
       newEvent = replacement;
     }
     _tupletInfo[newEvent] = _tupletInfo[target];
+    final hint = _hints[target];
+    if (hint != null) _hints[newEvent] = hint;
     final m = staff.current;
     if (m == null) return;
     for (final list in m.voices.values) {
@@ -965,9 +1013,10 @@ class _KernReader {
     return false;
   }
 
-  Note _copyNote(Note n, {List<Syllable>? syllables}) => Note(
+  Note _copyNote(Note n, {List<Syllable>? syllables, MusicDuration? duration}) =>
+      Note(
     pitch: n.pitch,
-    duration: n.duration,
+    duration: duration ?? n.duration,
     beam: n.beam,
     articulations: n.articulations,
     tie: n.tie,
@@ -1010,6 +1059,11 @@ class _KernReader {
     }
     final element = _event(event, column, voice, record);
     if (element == null) return;
+    final hint = column.tupletHint;
+    if (hint != null) {
+      _hints[element] = hint;
+      column.tupletHint = null;
+    }
     if (event.notes.any((n) => n.sforzando)) {
       // `z` on the note: an sfz dynamic just before it.
       list.add(Dynamic(type: DynamicType.sforzando));
@@ -1057,18 +1111,25 @@ class _KernReader {
     int voice,
     HumRecord record,
   ) {
-    final d = event.duration;
-    final spelled = d == null
+    // Spelled from the reciprocal and the dots as written: `6.` is a
+    // dotted quarter of a 3:2 triplet, not a plain quarter.
+    final timed = event.timed;
+    final undotted = timed?.undotted;
+    final spelled = undotted == null
         ? (type: DurationType.eighth, dots: 0, actual: 1, normal: 1)
-        : spellDuration(d);
+        : spellDuration(undotted);
     if (spelled == null) {
       _warn(
-        'Humdrum line ${record.lineNumber}: duration $d cannot be spelled '
-        'with note values; the event was dropped.',
+        'Humdrum line ${record.lineNumber}: duration $undotted cannot be '
+        'spelled with note values; the event was dropped.',
       );
       return null;
     }
-    final duration = MusicDuration(spelled.type, dots: spelled.dots);
+    final dots = spelled.dots + (timed?.dots ?? 0);
+    final duration = MusicDuration(
+      spelled.type,
+      dots: dots > kernMaxDots ? kernMaxDots : dots,
+    );
     final tuplet = spelled.actual == 1
         ? null
         : (actual: spelled.actual, normal: spelled.normal);
@@ -1090,7 +1151,8 @@ class _KernReader {
     }
     if (notes.isEmpty) return null;
     final beam = _beamUpdate(column, event.notes.first, notes.first);
-    if (beam != null) notes.first.beam = beam;
+    // A note with no flag takes no beam, whatever a broken group says.
+    if (beam != null && duration.type.needsFlag) notes.first.beam = beam;
     final MusicalElement result;
     if (notes.length == 1) {
       result = notes.first;
@@ -1114,21 +1176,34 @@ class _KernReader {
   final Map<MusicalElement, ({int actual, int normal})?> _tupletInfo =
       Map.identity();
 
+  /// `!LO:TUP` hints, by the event they open.
+  final Map<MusicalElement, ({int actual, int normal, int events})> _hints =
+      Map.identity();
+
   /// The beam state of the event in [column]: start at `L`, end at `J`,
   /// inner while a beam is open.
+  ///
+  /// Grace notes beam among themselves: their beams are counted apart, so a
+  /// beamed group of graces inside a beamed group of notes leaves the outer
+  /// one alone.
   BeamType? _beamUpdate(_Column column, KernNoteToken token, Note? note) {
+    final grace = token.grace;
+    final open = grace ? column.openGraceBeams : column.openBeams;
     BeamType? type;
-    if (token.beamStarts > 0 && column.openBeams == 0) {
+    if (token.beamStarts > 0 && open == 0) {
       type = BeamType.start;
-    } else if (token.beamEnds > 0 && column.openBeams > 0) {
+    } else if (token.beamEnds > 0) {
       type = BeamType.end;
-    } else if (column.openBeams > 0) {
+    } else if (open > 0) {
       type = BeamType.inner;
     }
-    column.openBeams += token.beamStarts - token.beamEnds;
-    if (column.openBeams < 0) column.openBeams = 0;
-    if (column.openBeams > 0 && token.beamStarts > 0 && type == null) {
-      type = BeamType.inner;
+    var next = open + token.beamStarts - token.beamEnds;
+    if (next < 0) next = 0;
+    if (type == BeamType.end && next > 0) type = BeamType.inner;
+    if (grace) {
+      column.openGraceBeams = next;
+    } else {
+      column.openBeams = next;
     }
     return note == null ? null : type;
   }
@@ -1232,10 +1307,7 @@ class _KernReader {
   }
 
   Measure _measure(_MeasureDraft draft) {
-    final voiceNumbers = draft.voices.keys
-        .where((k) => draft.voices[k]!.isNotEmpty)
-        .toList()
-      ..sort();
+    final voiceNumbers = draft.voices.keys.toList()..sort();
     final voices = {
       for (final v in voiceNumbers) v: _groupTuplets(draft.voices[v]!),
     };
@@ -1256,88 +1328,83 @@ class _KernReader {
     return measure;
   }
 
-  /// Wraps runs of tuplet-valued events into [Tuplet]s. A run of one ratio
-  /// closes once its sounding length can be spelled without a tuplet
-  /// (and an open beam over it has ended), the way a triplet closes after
-  /// a quarter's worth of eighth-note triplets.
+  /// Wraps runs of tuplet-valued events into [Tuplet]s; see
+  /// [groupKernTuplets] for the rule and the `!LO:TUP` hints.
   List<MusicalElement> _groupTuplets(List<MusicalElement> elements) {
+    final candidates = [
+      for (final e in elements)
+        KernTupletCandidate(
+          isEvent: _isEvent(e),
+          grace: (e is Note && e.isGraceNote) ||
+              (e is Chord && e.notes.every((n) => n.isGraceNote)),
+          ratio: _tupletInfo[e],
+          written: _writtenValue(e),
+          base: _baseValue(e),
+          hint: _hints[e],
+        ),
+    ];
+    final runs = groupKernTuplets(candidates);
+    if (runs.isEmpty) return elements;
     final result = <MusicalElement>[];
-    List<MusicalElement>? group;
-    ({int actual, int normal})? ratio;
-    var sounding = HumRational.zero;
-    var written = HumRational.zero;
-    HumRational? unit;
-    var beamOpen = false;
-
-    void close() {
-      if (group == null) return;
-      final r = ratio!;
-      // actual:normal counted in the group's smallest written value, as
-      // notation programs number a tuplet (6:4 sixteenths, 3:2 eighths).
-      var actual = r.actual;
-      var normal = r.normal;
-      if (unit != null && unit!.isPositive) {
-        final units = written / unit!;
-        if (units.denominator == 1 && units.numerator > actual &&
-            units.numerator % actual == 0) {
-          final k = units.numerator ~/ actual;
-          actual *= k;
-          normal *= k;
-        }
+    var i = 0;
+    for (final run in runs) {
+      while (i < run.start) {
+        result.add(elements[i++]);
       }
-      // Trailing non-events (a dynamic before the next note) leave the group.
-      final trailing = <MusicalElement>[];
-      while (group!.isNotEmpty && !_isEvent(group!.last)) {
-        trailing.insert(0, group!.removeLast());
+      var inner = elements.sublist(run.start, run.end);
+      if (_hints[elements[run.start]] != null) {
+        // A hinted group may say what the durations cannot (a 2:1 of
+        // halves sounds like plain quarters): the written values follow
+        // from what sounds and the ratio.
+        inner = [for (final e in inner) _respell(e, run.actual, run.normal)];
       }
-      result.add(Tuplet(actualNotes: actual, normalNotes: normal, elements: group!));
-      result.addAll(trailing);
-      group = null;
-      ratio = null;
-      sounding = HumRational.zero;
-      written = HumRational.zero;
-      unit = null;
-      beamOpen = false;
+      result.add(
+        Tuplet(
+          actualNotes: run.actual,
+          normalNotes: run.normal,
+          elements: inner,
+        ),
+      );
+      i = run.end;
     }
-
-    for (final e in elements) {
-      final info = _tupletInfo[e];
-      if (!_isEvent(e)) {
-        if (group != null) {
-          group!.add(e);
-        } else {
-          result.add(e);
-        }
-        continue;
-      }
-      final isGrace = (e is Note && e.isGraceNote) ||
-          (e is Chord && e.notes.every((n) => n.isGraceNote));
-      if (info == null || isGrace) {
-        if (isGrace && group != null) {
-          group!.add(e);
-          continue;
-        }
-        close();
-        result.add(e);
-        continue;
-      }
-      if (group != null && (ratio!.actual != info.actual || ratio!.normal != info.normal)) {
-        close();
-      }
-      group ??= [];
-      ratio ??= info;
-      group!.add(e);
-      final w = _writtenValue(e);
-      written = written + w;
-      final base = _baseValue(e);
-      if (unit == null || base < unit!) unit = base;
-      sounding = sounding + w * HumRational(info.normal, info.actual);
-      final beam = e is Note ? e.beam : (e is Chord ? e.beam : null);
-      if (beam == BeamType.start) beamOpen = true;
-      if (beam == BeamType.end) beamOpen = false;
-      if (sounding.isDyadic && !beamOpen) close();
+    while (i < elements.length) {
+      result.add(elements[i++]);
     }
-    close();
+    return result;
+  }
+
+  /// [e] written for a tuplet of [actual]:[normal]: its sounding value
+  /// times actual/normal, when that is a plain note value.
+  MusicalElement _respell(MusicalElement e, int actual, int normal) {
+    if (!_isEvent(e)) return e;
+    if ((e is Note && e.isGraceNote) ||
+        (e is Chord && e.notes.every((n) => n.isGraceNote))) {
+      return e;
+    }
+    final own = _tupletInfo[e];
+    final sounding = own == null
+        ? _writtenValue(e)
+        : _writtenValue(e) * HumRational(own.normal, own.actual);
+    final spelled = spellDuration(sounding * HumRational(actual, normal));
+    if (spelled == null || spelled.actual != 1) return e;
+    final d = MusicDuration(spelled.type, dots: spelled.dots);
+    final MusicalElement result = switch (e) {
+      Note n => _copyNote(n, duration: d),
+      Chord c => Chord(
+        notes: [for (final n in c.notes) _copyNote(n, duration: d)],
+        duration: d,
+        articulations: c.articulations,
+        tie: c.tie,
+        slur: c.slur,
+        beam: c.beam,
+        ornaments: c.ornaments,
+        dynamic: c.dynamic,
+        voice: c.voice,
+      ),
+      Rest r => Rest(duration: d, ornaments: r.ornaments),
+      Space() => Space(duration: d),
+      _ => e,
+    };
     return result;
   }
 
