@@ -215,13 +215,53 @@ String _dynamic(DynamicType t) => switch (t) {
   _ => t.name,
 };
 
+/// [items] with the voices of each bar of each staff numbered by rank (1, 2,
+/// ... in order of their numbers), for formats that keep no voice numbers of
+/// their own (MuseScore has voices 1-4 on every staff, where a MusicXML
+/// import numbers a piano's lower staff from 5). A voice with no rhythmic
+/// event only carries annotations and ranks with the first voice.
+List<SigItem> rankVoices(List<SigItem> items) {
+  const rhythmic = {'note', 'chord', 'rest', 'space', 'tuplet'};
+  final voices = <String, Set<int>>{};
+  for (final item in items) {
+    final parts = item.key.split('/');
+    final voice = int.tryParse(parts[2]);
+    if (voice != null && rhythmic.contains(item.kind)) {
+      (voices['${parts[0]}/${parts[1]}'] ??= {}).add(voice);
+    }
+  }
+  final rank = <String, Map<int, int>>{
+    for (final entry in voices.entries)
+      entry.key: {
+        for (final (i, v) in (entry.value.toList()..sort()).indexed) v: i + 1,
+      },
+  };
+  return [
+    for (final item in items)
+      () {
+        final parts = item.key.split('/');
+        final voice = int.tryParse(parts[2]);
+        if (voice != null) {
+          parts[2] = '${rank['${parts[0]}/${parts[1]}']?[voice] ?? 1}';
+        }
+        return SigItem(parts.join('/'), item.token);
+      }(),
+  ];
+}
+
 /// The difference between two scores, as missing and extra items.
 class SigDiff {
-  SigDiff(Score expected, Score actual) {
+  /// Compares [expected] with [actual]; with [rankedVoices], voices are
+  /// compared by rank within each bar (see [rankVoices]).
+  SigDiff(Score expected, Score actual, {bool rankedVoices = false}) {
     headerExpected = scoreHeader(expected);
     headerActual = scoreHeader(actual);
-    final a = scoreItems(expected);
-    final b = scoreItems(actual);
+    final a = rankedVoices
+        ? rankVoices(scoreItems(expected))
+        : scoreItems(expected);
+    final b = rankedVoices
+        ? rankVoices(scoreItems(actual))
+        : scoreItems(actual);
     total = a.length;
     final pool = <String, List<SigItem>>{};
     for (final item in b) {

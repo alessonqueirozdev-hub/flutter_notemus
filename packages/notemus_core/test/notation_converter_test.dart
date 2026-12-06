@@ -60,6 +60,13 @@ void main() {
         case NotationFileFormat.mei:
           final back = NotationConverter.read(bytes, NotationFileFormat.mei);
           expect(SigDiff(reference, back).agreement, greaterThan(0.99));
+        case NotationFileFormat.mscx:
+        case NotationFileFormat.mscz:
+          final back = NotationConverter.read(bytes, output);
+          expect(
+            SigDiff(reference, back, rankedVoices: true).agreement,
+            greaterThan(0.9),
+          );
         case NotationFileFormat.json:
           final back = NotationConverter.read(bytes, NotationFileFormat.json);
           expect(back.allStaves.length, reference.allStaves.length);

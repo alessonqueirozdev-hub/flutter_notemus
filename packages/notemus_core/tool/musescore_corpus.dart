@@ -410,29 +410,12 @@ List<SigItem> _normalized(
   required bool beams,
   bool adjusted = false,
 }) {
-  final voicesByStaff = <String, Set<int>>{};
-  for (final item in items) {
-    final parts = item.key.split('/');
-    final voice = int.tryParse(parts[2]);
-    if (voice != null) {
-      (voicesByStaff['${parts[0]}/${parts[1]}'] ??= {}).add(voice);
-    }
-  }
-  final rank = <String, Map<int, int>>{
-    for (final entry in voicesByStaff.entries)
-      entry.key: {
-        for (final (i, v) in (entry.value.toList()..sort()).indexed) v: i + 1,
-      },
-  };
   final beam = RegExp(r',beam:[a-z]+');
   final tempo = RegExp(r'^tempo\(([a-zA-Z]+),([^,]*),(.*)\)$');
   final text = RegExp(r'^text\(([a-zA-Z]+),(.*),([a-z]+)\)$');
   final result = <SigItem>[];
-  for (final item in items) {
-    final parts = item.key.split('/');
-    final voice = int.tryParse(parts[2]);
-    if (voice != null) parts[2] = '${rank['${parts[0]}/${parts[1]}']![voice]}';
-    final key = parts.join('/');
+  for (final item in rankVoices(items)) {
+    final key = item.key;
     var token = beams ? item.token : item.token.replaceAll(beam, ',beam:-');
     if (adjusted) {
       final t = tempo.firstMatch(token);

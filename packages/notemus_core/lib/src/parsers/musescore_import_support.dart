@@ -169,6 +169,12 @@ class _MsMeasure {
   bool endRepeat = false;
   int numberOffset = 0;
   String? layoutBreak;
+
+  /// Whether the bar ends with a `<BarLine>` of any kind, even a plain one.
+  bool hasClosingBarline = false;
+
+  /// Whether a time signature is in force (MuseScore files always have one).
+  bool hasMeter = false;
   final List<_MsEvent> events = [];
   final List<_MsAnnotation> annotations = [];
   int _sequence = 0;
@@ -468,6 +474,7 @@ class _MsReader {
   ) {
     final result = <_MsMeasure>[];
     var meter = MsTime(4, 4);
+    var hasMeter = false;
     var start = MsTime.zero;
     final legacyTuplets = <String, _MsTupletSpec>{};
     final legacyTupletParents = <String, String>{};
@@ -475,7 +482,10 @@ class _MsReader {
       final index = result.length;
       // The meter in force: a <TimeSig> at the start of this bar wins.
       final opening = _openingMeter(measureElement);
-      if (opening != null) meter = opening;
+      if (opening != null) {
+        meter = opening;
+        hasMeter = true;
+      }
       final declared = museScoreParseFraction(
         measureElement.getAttribute('len'),
       );
@@ -501,7 +511,8 @@ class _MsReader {
             int.tryParse(_childText(measureElement, 'noOffset') ?? '') ??
             shared?.numberOffset ??
             0
-        ..layoutBreak = shared?.layoutBreak;
+        ..layoutBreak = shared?.layoutBreak
+        ..hasMeter = hasMeter || (shared?.hasMeter ?? false);
       for (final layoutBreak in measureElement.findElements('LayoutBreak')) {
         final subtype = _childText(layoutBreak, 'subtype')?.trim();
         if (subtype == 'page' || measure.layoutBreak == null) {
@@ -610,7 +621,8 @@ class _MsReader {
             List<_MsTupletSpec>.of(tuplets),
           );
           if (event == null) break;
-          event.ornaments.insertAll(0, pendingOrnaments);
+          // After the chord's own ornaments, as MusicXML lists a fermata.
+          event.ornaments.addAll(pendingOrnaments);
           pendingOrnaments.clear();
           // A gap is filled in front of the next timed event: grace notes
           // before it stay first, as a MusicXML <forward> leaves them.
@@ -673,6 +685,21 @@ class _MsReader {
       spec.number = const TupletNumber(showAsRatio: true);
     }
     return spec;
+  }
+
+  /// An `<Ornament>`, a trill keeping the accidental written above it.
+  OrnamentType? _ornamentOf(XmlElement element) {
+    final type = museScoreOrnamentType(_childText(element, 'subtype'));
+    if (type != OrnamentType.trill) return type;
+    final accidental = museScoreAccidentalType(
+      _childText(element.findElements('Accidental').firstOrNull, 'subtype'),
+    );
+    return switch (accidental) {
+      AccidentalType.sharp => OrnamentType.trillSharp,
+      AccidentalType.flat => OrnamentType.trillFlat,
+      AccidentalType.natural => OrnamentType.trillNatural,
+      _ => type,
+    };
   }
 
   Ornament _fermata(String? subtype) => Ornament(
@@ -783,7 +810,7 @@ class _MsReader {
             _skip('Articulation $subtype');
           }
         case 'Ornament':
-          final ornament = museScoreOrnamentType(_childText(child, 'subtype'));
+          final ornament = _ornamentOf(child);
           if (ornament != null) {
             event.ornaments.add(Ornament(type: ornament));
           } else {
@@ -1217,6 +1244,7 @@ class _MsReader {
         final text = _harmonyText(element);
         if (text != null) model = MusicText(text: text, type: TextType.chord);
       case 'BarLine':
+        if (onset >= measure.length) measure.hasClosingBarline = true;
         final subtype = _childText(element, 'subtype');
         if (subtype == null) break; // a plain barline with span settings
         final type = museScoreBarlineType(subtype);
@@ -1247,11 +1275,12 @@ class _MsReader {
       case 'Jump':
       case 'Marker':
         // MuseScore 2 keeps them among the bar's elements.
+        // Bar elements: in the first voice, at the bar's start or end.
         final mark = _repeatText(element, name);
         if (mark != null) {
           measure.annotate(
-            voice,
-            mark.atEnd ? measure.length : onset,
+            0,
+            mark.atEnd ? measure.length : MsTime.zero,
             mark.mark,
           );
         }
@@ -1465,7 +1494,8 @@ class _MsReader {
             chain,
           );
           if (event == null) break;
-          event.ornaments.insertAll(0, pendingOrnaments);
+          // After the chord's own ornaments, as MusicXML lists a fermata.
+          event.ornaments.addAll(pendingOrnaments);
           pendingOrnaments.clear();
           if (!event.isGrace) {
             _fillGap(measure, voice, filled[voice] ?? MsTime.zero, event.onset);
@@ -1585,9 +1615,12 @@ class _MsReader {
                     e.onset >= spanner.onset,
               )
               .firstOrNull;
+          final inner = spanner.element.findElements('Ornament').firstOrNull;
+          final type =
+              (inner == null ? null : _ornamentOf(inner)) ?? OrnamentType.trill;
           if (event != null &&
-              !event.ornaments.any((o) => o.type == OrnamentType.trill)) {
-            event.ornaments.add(Ornament(type: OrnamentType.trill));
+              !event.ornaments.any((o) => o.type.name.startsWith('trill'))) {
+            event.ornaments.add(Ornament(type: type));
           }
         case 'GradualTempoChange':
         case 'TextLine':
@@ -1784,7 +1817,10 @@ class _MsReader {
       built
         ..number = number
         ..isImplicit = measure.irregular
-        ..isIrregular = !measure.irregular && measure.length < measure.meter;
+        ..isIrregular =
+            !measure.irregular &&
+            measure.hasMeter &&
+            measure.length < measure.meter;
       if (measure.index > 0) {
         final previous = measures[measure.index - 1].layoutBreak;
         built.breakBefore = switch (previous) {
@@ -1881,15 +1917,6 @@ class _MsReader {
   /// `<defaultClef>`, the instrument's `<clef staff=>`, a tablature or
   /// percussion clef for those staff types, else treble.
   void _addOpeningSigns(_MsMeasure first, _MsStaffDef? def, int staffIndex) {
-    // MuseScore leaves C major/A minor unwritten; MusicXML states it.
-    if (!first.annotations.any(
-      (a) => a.element is KeySignature && a.onset.isZero,
-    )) {
-      first.annotations.insert(
-        0,
-        _MsAnnotation(0, MsTime.zero, KeySignature(0), -1),
-      );
-    }
     final hasClef = first.annotations.any(
       (a) => a.element is Clef && a.onset.isZero,
     );
@@ -1908,14 +1935,12 @@ class _MsReader {
     } else if (def != null && def.isPercussion && type == null) {
       type = ClefType.percussion;
     }
+    // A treble staff is what the model draws when it names no clef, so the
+    // default treble clef is left implicit, as MuseScore leaves it.
+    if (type == null || type == ClefType.treble) return;
     first.annotations.insert(
       0,
-      _MsAnnotation(
-        0,
-        MsTime.zero,
-        Clef(clefType: type ?? ClefType.treble),
-        -1,
-      ),
+      _MsAnnotation(0, MsTime.zero, Clef(clefType: type), -1),
     );
   }
 
@@ -2012,6 +2037,7 @@ class _MsReader {
         Barline(type: BarlineType.repeatBackward),
       );
     } else if (measure.index == measures.length - 1 &&
+        !measure.hasClosingBarline &&
         !measure.annotations.any(
           (a) => a.element is Barline && a.onset >= measure.length,
         )) {

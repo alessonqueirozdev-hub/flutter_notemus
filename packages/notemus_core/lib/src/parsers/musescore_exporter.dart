@@ -547,8 +547,10 @@ class _MscxWriter {
       }
       if (opening != null) meter = opening;
       _meters.add(meter);
-      if ((short || content < meter) && !content.isZero) {
-        // A pickup, an irregular bar, or one no voice fills: a short bar.
+      if (short && !content.isZero) {
+        // A pickup or an irregular bar: as long as its content. A bar the
+        // model leaves short of its meter still lasts the meter, so its
+        // first voice is filled with invisible rests instead.
         _lengths.add(content);
       } else if (content > meter) {
         _warnAt(
@@ -573,12 +575,11 @@ class _MscxWriter {
       final lines = <_VoiceLine>[];
       if (measure is MultiVoiceMeasure && measure.voices.isNotEmpty) {
         final voices = measure.sortedVoices;
-        final used = [
-          for (var i = 0; i < voices.length; i++)
-            if (i == 0 ||
-                voices[i].elements.any((e) => _isEvent(e) || e is Tuplet))
-              voices[i],
+        var used = [
+          for (final v in voices)
+            if (v.elements.any((e) => _isEvent(e) || e is Tuplet)) v,
         ];
+        if (used.isEmpty) used = [voices.first];
         if (used.length > 4) {
           _warnAt(
             staffIndex,
@@ -587,11 +588,29 @@ class _MscxWriter {
             '${used.skip(4).map((v) => v.number).join(', ')} were dropped.',
           );
         }
+        // What voices with no events carry (a MusicXML import files every
+        // direction of a bar under voice 1, even when that voice is empty)
+        // goes to the first voice: in front of its events, except a closing
+        // barline and what follows it, which go after them.
+        final front = <MusicalElement>[];
+        final back = <MusicalElement>[];
+        for (final v in voices) {
+          if (used.contains(v)) continue;
+          var closing = false;
+          for (final e in v.elements) {
+            if (e is Barline && e.type != BarlineType.repeatForward) {
+              closing = true;
+            }
+            (closing ? back : front).add(e);
+          }
+        }
         for (var i = 0; i < used.length && i < 4; i++) {
           lines.add(
             _VoiceLine(i, [
               if (i == 0) ...measure.elements,
+              if (i == 0) ...front,
               ...used[i].elements,
+              if (i == 0) ...back,
             ], used[i].number),
           );
         }
@@ -677,12 +696,14 @@ class _MscxWriter {
   /// The `<location>` from one event to another, as markup.
   String _location(_Event from, _Event to) {
     final parts = StringBuffer();
+    final staves = to.staff - from.staff;
+    final voices = to.voice - from.voice;
     final measures = to.measure - from.measure;
     final fractions = to.onset - from.onset;
+    if (staves != 0) parts.write('<staves>$staves</staves>');
+    if (voices != 0) parts.write('<voices>$voices</voices>');
     if (measures != 0) parts.write('<measures>$measures</measures>');
     if (!fractions.isZero) parts.write('<fractions>$fractions</fractions>');
-    final voices = to.voice - from.voice;
-    if (voices != 0) parts.write('<voices>$voices</voices>');
     final toGrace = _isGrace(to.element) && !to.graceAfter;
     if (toGrace) parts.write('<grace>${to.graceIndex}</grace>');
     return '<location>$parts</location>';
@@ -760,8 +781,22 @@ class _MscxWriter {
   /// without a number is number 1), and writes them as spanners in the
   /// chords at both ends.
   void _resolveSlurs() {
-    for (var s = 0; s < _staves.length; s++) {
-      final events = _eventsOf(s).toList();
+    // A slur may go from one staff of a part to another (a piano's hands).
+    final parts = <List<int>>[];
+    var index = 0;
+    for (final group in score.staffGroups) {
+      if (group.staves.length > 1 && group.bracket == BracketType.brace) {
+        parts.add([for (var i = 0; i < group.staves.length; i++) index + i]);
+      } else {
+        for (var i = 0; i < group.staves.length; i++) {
+          parts.add([index + i]);
+        }
+      }
+      index += group.staves.length;
+    }
+    for (final part in parts) {
+      final s = part.first;
+      final events = [for (final t in part) ..._eventsOf(t)];
       final ordered = events.asMap().entries.toList()
         ..sort((a, b) {
           final m = a.value.measure.compareTo(b.value.measure);
@@ -769,6 +804,16 @@ class _MscxWriter {
           final t = a.value.onset.compareTo(b.value.onset);
           return t != 0 ? t : a.key.compareTo(b.key);
         });
+      // The latest open slur of the same staff and voice, else of the same
+      // staff, else any (a slur from one hand to the other).
+      int pick(List<_Event> stack, _Event end) {
+        var i = stack.lastIndexWhere(
+          (o) => o.staff == end.staff && o.modelVoice == end.modelVoice,
+        );
+        if (i < 0) i = stack.lastIndexWhere((o) => o.staff == end.staff);
+        return i >= 0 ? i : stack.length - 1;
+      }
+
       final open = <int, List<_Event>>{};
       for (final entry in ordered) {
         final event = entry.value;
@@ -789,10 +834,7 @@ class _MscxWriter {
             _warnAt(s, event.measure, 'a slur end has no start; not written.');
             continue;
           }
-          final own = stack.lastIndexWhere(
-            (o) => o.modelVoice == event.modelVoice,
-          );
-          final start = stack.removeAt(own >= 0 ? own : stack.length - 1);
+          final start = stack.removeAt(pick(stack, event));
           if (identical(start, event)) continue;
           start.chordSpanners.add(
             '<Spanner type="Slur"><Slur></Slur><next>'
@@ -1192,12 +1234,31 @@ class _MscxWriter {
     return (start: start, end: end);
   }
 
+  /// Whether a repeat mark is written as staff text rather than as a jump or
+  /// marker: when it has words and stands where a marker would not (a
+  /// marker is read at the start of its bar, a jump or Fine at its end), as
+  /// "Fine" typed as staff text in the middle of a bar.
+  bool _repeatAsText(
+    ({MsTime onset, MusicalElement e, bool leading, bool trailing}) a,
+  ) {
+    final e = a.e;
+    if (e is! RepeatMark || e.label == null) return false;
+    final atStart = switch (e.type) {
+      RepeatType.segno ||
+      RepeatType.segnoSquare ||
+      RepeatType.coda ||
+      RepeatType.codaSquare => true,
+      _ => false,
+    };
+    return atStart ? !a.leading : !a.trailing;
+  }
+
   /// Jumps and markers of a bar.
   void _measureMarks(int s, int m, List<_VoiceLine> lines) {
     for (final line in lines) {
       for (final a in _annotationsOf(line)) {
         final e = a.e;
-        if (e is! RepeatMark) continue;
+        if (e is! RepeatMark || _repeatAsText(a)) continue;
         switch (e.type) {
           case RepeatType.segno:
           case RepeatType.segnoSquare:
@@ -1269,10 +1330,17 @@ class _MscxWriter {
   void _voiceContent(int s, int m, _VoiceLine line, MsTime length) {
     _xml.open('voice');
     // Items in time order: annotations of the voice, then its events.
-    final annotations = _annotationsOf(line);
+    // In a voice with no events every annotation stands at onset 0; a
+    // barline there closes the bar.
+    final annotations = [
+      for (final a in _annotationsOf(line))
+        a.e is Barline && a.trailing && line.events.isEmpty
+            ? (onset: length, e: a.e, leading: false, trailing: true)
+            : a,
+    ];
     final pending = <_Item>[
       for (final a in annotations)
-        if (_annotationWriter(s, m, line, a.e, a.onset) case final write?)
+        if (_annotationWriter(s, m, line, a) case final write?)
           _Item(a.onset, write),
       ...line.items,
     ];
@@ -1356,6 +1424,14 @@ class _MscxWriter {
     flushItems(length);
     if (next < items.length) {
       flushItems(items.last.onset);
+    }
+    // MuseScore 4 closes a score with a final barline unless the last bar
+    // says otherwise; a model with no closing barline gets a plain one.
+    if (line.index == 0 &&
+        m == _measureCount - 1 &&
+        !annotations.any((a) => a.e is Barline && a.trailing)) {
+      moveTo(length);
+      _xml.empty('BarLine');
     }
     _xml.close('voice');
   }
@@ -1612,6 +1688,18 @@ class _MscxWriter {
             break;
           }
           _xml.open('Ornament');
+          final accidental = switch (o.type) {
+            OrnamentType.trillSharp => 'accidentalSharp',
+            OrnamentType.trillFlat => 'accidentalFlat',
+            OrnamentType.trillNatural => 'accidentalNatural',
+            _ => null,
+          };
+          if (accidental != null) {
+            _xml.open('Accidental');
+            _xml.text('subtype', accidental);
+            _xml.text('placement', 'above');
+            _xml.close('Accidental');
+          }
           _xml.text('subtype', name);
           _xml.close('Ornament');
       }
@@ -1731,12 +1819,18 @@ class _MscxWriter {
     int s,
     int m,
     _VoiceLine line,
-    MusicalElement e,
-    MsTime onset,
+    ({MsTime onset, MusicalElement e, bool leading, bool trailing}) a,
   ) {
+    final e = a.e;
+    final onset = a.onset;
+    if (e is RepeatMark && _repeatAsText(a)) {
+      return (x) {
+        x.open('StaffText');
+        x.text('text', e.label!);
+        x.close('StaffText');
+      };
+    }
     if (e is Clef) {
-      // The opening clef is the staff's default clef.
-      if (m == 0 && onset.isZero) return null;
       final name = museScoreClefNames[e.clefType]!;
       return (x) {
         x.open('Clef');

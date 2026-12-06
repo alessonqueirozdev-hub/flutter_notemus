@@ -82,7 +82,9 @@ ClefType? museScoreClefType(String? name) {
   }
   return switch (token) {
     'G8vb_o' || 'G8vb_bracket' || 'G8vb_tab' => ClefType.treble8vb,
-    'G_1' => ClefType.treble,
+    // G on the first line (the French violin clef) has no type of its own.
+    'G_1' || 'G1' => ClefType.treble,
+    'F3' => ClefType.bassThirdLine,
     'C_19C' => ClefType.alto,
     'F_19C' || 'F_F18C' => ClefType.bass,
     'F_C' => ClefType.bass,
