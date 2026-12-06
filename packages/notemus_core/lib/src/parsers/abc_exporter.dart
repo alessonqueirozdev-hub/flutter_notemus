@@ -328,8 +328,13 @@ class _AbcWriter {
       if (score.subtitle != null) {
         b.write('T:${abcEscapeText(score.subtitle!)}\n');
       }
-    } else if (score.subtitle != null) {
-      warnings?.add('Score: a subtitle without a title is not written.');
+    } else {
+      // An empty T: keeps ABC readers that want a title quiet; the importer
+      // reads it as no title.
+      b.write('T:\n');
+      if (score.subtitle != null) {
+        warnings?.add('Score: a subtitle without a title is not written.');
+      }
     }
     return b.toString();
   }
@@ -610,8 +615,11 @@ class _AbcWriter {
       }
       return AbcExporter.unitLength;
     }
-    // Lengths ABC cannot write as one rest are fine: x is read back as filler.
-    return best;
+    // The filler is dropped on import, so its length only has to keep other
+    // readers in step: rounded to 1/128, which every ABC reader accepts
+    // (a tuplet-scaled 7/24 is not a length Verovio can read).
+    final k = (best.toDouble() * 128).round();
+    return AbcFraction(k < 1 ? 1 : k, 128);
   }
 
   TimeSignature? _meterOf(Measure measure) {

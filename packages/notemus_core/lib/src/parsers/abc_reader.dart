@@ -192,7 +192,7 @@ class _Event extends _Item {
   int tremolo = 0;
   int crossStaff = 0;
   final List<SlurEvent> slurs = [];
-  BeamType? beam;
+  BeamType? beamGroup;
   final Map<int, Syllable> lyrics = SplayTreeMap();
   final List<MusicalElement> after = [];
   int measureSerial = 0;
@@ -406,7 +406,9 @@ class _AbcTuneReader {
       case 'X':
         referenceNumber = _xNumber(text);
       case 'T':
-        if (!fromFileHeader) titles.add(abcUnescapeText(value));
+        if (!fromFileHeader && value.isNotEmpty) {
+          titles.add(abcUnescapeText(value));
+        }
       case 'C':
         composers.add(abcUnescapeText(value));
       case 'L':
@@ -1785,7 +1787,7 @@ class _AbcTuneReader {
     void assign(List<_Event> group) {
       if (group.length < 2) return;
       for (var i = 0; i < group.length; i++) {
-        group[i].beam = i == 0
+        group[i].beamGroup = i == 0
             ? BeamType.start
             : (i == group.length - 1 ? BeamType.end : BeamType.inner);
       }
@@ -1887,7 +1889,7 @@ class _AbcTuneReader {
             Note(
               pitch: _pitch(t),
               duration: duration,
-              beam: firstPart ? e.beam : null,
+              beam: firstPart ? e.beamGroup : null,
               articulations: firstPart ? List.of(e.articulations) : const [],
               tie: _tie(t, k, parts.length),
               slur: slurField,
@@ -1925,7 +1927,7 @@ class _AbcTuneReader {
               articulations: firstPart ? List.of(e.articulations) : const [],
               tie: notes.first.tie,
               slur: slurField,
-              beam: firstPart ? e.beam : null,
+              beam: firstPart ? e.beamGroup : null,
               ornaments: firstPart ? ornaments : const [],
               voice: voiceNumber,
             ),
