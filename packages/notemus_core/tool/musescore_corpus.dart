@@ -4,8 +4,9 @@
 //
 // <dir> holds, per piece, files sharing one stem: `<stem>.mscx` (MuseScore
 // 2/3), `<stem>.mscz` (MuseScore 4) and `<stem>.mxl` (the same piece as
-// compressed MusicXML). `tool/musescore_lieder.py fetch` builds such a
-// directory from the pinned OpenScore Lieder corpus (see
+// compressed MusicXML; `.musicxml` and `.xml` are read too, so the engraving
+// bench corpus serves for the round trip). `tool/musescore_lieder.py fetch`
+// builds such a directory from the pinned OpenScore Lieder corpus (see
 // `tool/musescore_lieder.json`). For every piece it measures:
 //
 // * import: whether the .mscx and the .mscz read without error;
@@ -68,7 +69,7 @@ void main(List<String> args) {
           .listSync()
           .whereType<File>()
           .map((f) => f.uri.pathSegments.last)
-          .where((n) => RegExp(r'\.(mscx|mscz|mxl)$').hasMatch(n))
+          .where((n) => RegExp(r'\.(mscx|mscz|mxl|musicxml|xml)$').hasMatch(n))
           .map((n) => n.substring(0, n.lastIndexOf('.')))
           .where((n) => only == null || n.contains(only))
           .toSet()
@@ -100,7 +101,7 @@ void main(List<String> args) {
     final row = <String, Object?>{'stem': stem};
     Score? xml, mscx, mscz;
     final mxl = mxlDir == null
-        ? file(stem, 'mxl')
+        ? (file(stem, 'mxl') ?? file(stem, 'musicxml') ?? file(stem, 'xml'))
         : (File('$mxlDir/$stem.mxl').existsSync()
               ? File('$mxlDir/$stem.mxl')
               : null);
