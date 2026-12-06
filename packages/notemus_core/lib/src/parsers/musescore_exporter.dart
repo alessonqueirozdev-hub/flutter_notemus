@@ -1609,7 +1609,7 @@ class _MscxWriter {
                 if (!e.articulations.contains(a)) a,
           ]
         : first.articulations;
-    final beam = e is Chord ? (e.beam ?? first.beam) : first.beam;
+    final beam = _beamHint(e);
 
     _xml.open('Chord');
     if (event.length != museScoreDurationLength(duration) &&
@@ -1765,13 +1765,17 @@ class _MscxWriter {
     for (var j = i - 1; j >= 0; j--) {
       final prev = line.events[j].element;
       if (_isGrace(prev)) continue;
-      final beam = prev is Note
-          ? prev.beam
-          : (prev is Chord ? (prev.beam ?? prev.notes.first.beam) : null);
+      final beam = _beamHint(prev);
       return beam == BeamType.end || beam == BeamType.inner;
     }
     return false;
   }
+
+  /// The author's beam hint of a note or chord. An exporter writes the hint
+  /// the model was given, never a layout decision (ADR-005), so the file
+  /// does not depend on whether the score was laid out.
+  BeamType? _beamHint(MusicalElement e) =>
+      e is Note ? e.beam : (e is Chord ? e.beam ?? e.notes.first.beam : null);
 
   /// MIDI pitch and tonal pitch classes of a written pitch: MuseScore stores
   /// the concert pitch, its spelling (`tpc`) and, on a transposing staff, the

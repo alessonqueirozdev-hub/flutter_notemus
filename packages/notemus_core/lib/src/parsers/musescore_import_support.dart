@@ -107,8 +107,9 @@ class _MsEvent {
   int tremolo = 0;
   int staffMove = 0;
 
-  /// Beam position worked out from [beamMode] and the chords around it.
-  BeamType? beam;
+  /// Beam position worked out from [beamMode] and the chords around it: the
+  /// author's hint the model receives as `Note.beam`.
+  BeamType? beamHint;
 }
 
 /// A tuplet group, opened by `<Tuplet>` and closed by `<endTuplet/>` (or, in
@@ -1996,11 +1997,11 @@ class _MsReader {
                 after.beamMode == 'no' ||
                 after.duration.type.value > DurationType.eighth.value;
             if (run.length > 1 && closed) {
-              run.first.beam = BeamType.start;
+              run.first.beamHint = BeamType.start;
               for (var k = 1; k < run.length - 1; k++) {
-                run[k].beam = BeamType.inner;
+                run[k].beamHint = BeamType.inner;
               }
-              run.last.beam = BeamType.end;
+              run.last.beamHint = BeamType.end;
             }
           }
         }
@@ -2162,7 +2163,7 @@ class _MsReader {
     Note note(_MsNoteSpec spec, {required bool first}) => Note(
       pitch: spec.pitch,
       duration: event.duration,
-      beam: first ? event.beam : null,
+      beam: first ? event.beamHint : null,
       articulations: first ? event.articulations : const [],
       tie: spec.tie,
       slur: first ? slur : null,
@@ -2189,7 +2190,7 @@ class _MsReader {
       articulations: event.articulations,
       tie: notes.first.tie,
       slur: slur,
-      beam: event.beam,
+      beam: event.beamHint,
       ornaments: event.ornaments,
       voice: voice,
     );
