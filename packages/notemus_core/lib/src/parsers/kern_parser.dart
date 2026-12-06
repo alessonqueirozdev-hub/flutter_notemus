@@ -10,6 +10,7 @@ import 'humdrum_syntax.dart';
 import 'import_guard.dart';
 import 'kern_exporter.dart';
 import 'kern_tokens.dart';
+import 'parser_support.dart' show repeatTypeFromText;
 
 /// Entry points for Humdrum `**kern` import and export.
 ///
@@ -139,6 +140,10 @@ class _StaffBuilder {
   int? partNumber;
   String? name;
   String? abbreviation;
+
+  /// `*IG"` / `*IG'`: the label of the group this staff opens.
+  String? groupName;
+  String? groupAbbreviation;
   Transposition? transposition;
   int lineCount = 5;
   bool sawClef = false;
@@ -175,6 +180,15 @@ class _KernReader {
 
   /// Non-kern track -> the kern track it annotates.
   final Map<int, int> annotates = {};
+
+  /// Editorial-accidental signifiers declared by `!!!RDF**kern` records.
+  late final KernEditorialAccidentals _editorial = () {
+    final map = <String, AccidentalParenthesis>{};
+    for (final entry in doc.references) {
+      if (entry.key == 'RDF**kern') readKernRdf(entry.value, map);
+    }
+    return map;
+  }();
 
   bool numberedBarlines = false;
   bool seenBarline = false;
@@ -327,7 +341,7 @@ class _KernReader {
     if (cached != null) return cached;
     final token = record.fields[column].token;
     if (token == '.' || token.isEmpty) return null;
-    final parsed = parseKernToken(token);
+    final parsed = parseKernToken(token, _editorial);
     if (parsed.notes.isEmpty) return null;
     byColumn[column] = parsed;
     return parsed;
@@ -538,6 +552,14 @@ class _KernReader {
       }
       return;
     }
+    if (token.startsWith('*IG"')) {
+      staff.groupName = kernRecordTextDecode(token.substring(4));
+      return;
+    }
+    if (token.startsWith("*IG'")) {
+      staff.groupAbbreviation = kernRecordTextDecode(token.substring(4));
+      return;
+    }
     if (token.startsWith('*I"')) {
       staff.name = kernRecordTextDecode(token.substring(3));
       return;
@@ -743,12 +765,37 @@ class _KernReader {
       }
       if (!token.startsWith('!LO:TX')) continue;
       final params = _layoutParams(token);
-      final text = params['t'];
-      if (text == null || text.isEmpty) continue;
-      _measureOf(staves[f.track]!, record).voice(_voiceOf(columns[c], f)).add(
+      final raw = params['t'];
+      if (raw == null || raw.isEmpty) continue;
+      final text = kernLayoutTextDecode(raw);
+      final list = _measureOf(
+        staves[f.track]!,
+        record,
+      ).voice(_voiceOf(columns[c], f));
+      if (params.containsKey('mm')) {
+        // The words of a tempo mark (`*MM` gives its number).
+        final last = list.isEmpty ? null : list.last;
+        if (last is TempoMark && last.text == null) {
+          list[list.length - 1] = TempoMark(
+            beatUnit: last.beatUnit,
+            bpm: last.bpm,
+            text: text,
+          );
+        } else {
+          list.add(TempoMark(beatUnit: DurationType.quarter, text: text));
+        }
+        continue;
+      }
+      final repeat = _repeatMark(text);
+      if (repeat != null && params['type'] == null) {
+        list.add(repeat);
+        continue;
+      }
+      list.add(
         MusicText(
-          text: kernLayoutTextDecode(text),
-          type: TextType.expression,
+          text: text,
+          type: TextType.values.asNameMap()[params['type']] ??
+              TextType.expression,
           placement: params.containsKey('b')
               ? TextPlacement.below
               : TextPlacement.above,
@@ -757,6 +804,18 @@ class _KernReader {
         ),
       );
     }
+  }
+
+  /// A repeat instruction written as text: the segno and coda signs, a
+  /// [RepeatType] name, or words such as `Fine` and `D.C. al Fine` (read
+  /// the way the MusicXML importer reads `<words>`).
+  RepeatMark? _repeatMark(String text) {
+    if (text == kernSegnoText) return RepeatMark(type: RepeatType.segno);
+    if (text == kernCodaText) return RepeatMark(type: RepeatType.coda);
+    final named = RepeatType.values.asNameMap()[text];
+    if (named != null) return RepeatMark(type: named);
+    final type = repeatTypeFromText(text);
+    return type == null ? null : RepeatMark(type: type, label: text);
   }
 
   /// The `key=value` and bare `key` parameters of a `!LO:` comment.
@@ -850,7 +909,7 @@ class _KernReader {
       final carried = m != null && staff.current == m ? m.lead : const <MusicalElement>[];
       final next = _MeasureDraft(
         number,
-        number == null && numberedBarlines,
+        (number == null && numberedBarlines) || number == 0,
         record.time,
       );
       if (m != null && staff.current == m) {
@@ -1538,11 +1597,14 @@ class _KernReader {
             ? builders.first.abbreviation
             : null;
       }
+      final shared = groupName != null;
+      groupName ??= builders.first.groupName;
+      groupAbbreviation ??= builders.first.groupAbbreviation;
       final staffList = <Staff>[];
       for (final t in g.tracks) {
         final s = built[t]!;
         staffList.add(
-          groupName == null
+          !shared
               ? s
               : Staff(
                   measures: s.measures,

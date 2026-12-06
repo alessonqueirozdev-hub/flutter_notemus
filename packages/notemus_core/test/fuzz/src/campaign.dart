@@ -48,6 +48,7 @@ class Corpus {
     if (lower.endsWith('.mei')) return InputKind.mei;
     if (lower.endsWith('.gabc')) return InputKind.gabc;
     if (lower.endsWith('.mxl')) return InputKind.mxl;
+    if (lower.endsWith('.krn')) return InputKind.kern;
     return null;
   }
 
@@ -256,6 +257,12 @@ Object nextInput(InputKind kind, Corpus corpus, math.Random r) {
       return mutateText(base, kind, r, dict, seeds);
     case InputKind.mxl:
       return _nextMxl(corpus, r);
+    case InputKind.kern:
+      final seeds = corpus.textSeeds(kind);
+      final roll = r.nextInt(100);
+      final base = roll < 50 || seeds.isEmpty ? generateKern(r) : pick(r, seeds);
+      if (roll < 25) return base;
+      return mutateText(base, kind, r, dict, seeds);
   }
 }
 

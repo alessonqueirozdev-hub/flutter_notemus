@@ -1106,6 +1106,11 @@ DynamicType? _parseDynamicType(dynamic raw) {
   );
 }
 
+/// The [RepeatType] a direction text names (`Fine`, `D.C. al Fine`), as the
+/// MusicXML importer reads `<words>`; null for any other text. Shared with
+/// the Humdrum importer so both read a text the same way.
+RepeatType? repeatTypeFromText(String text) => _parseRepeatType(text);
+
 RepeatType? _parseRepeatType(dynamic raw) {
   return _parseEnumByName<RepeatType>(
     RepeatType.values,

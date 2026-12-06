@@ -78,9 +78,33 @@ class KernNoteToken {
   }
 }
 
+/// User signifiers the document declares as editorial accidentals with
+/// `!!!RDF**kern: i = editorial accidental, paren` (Humdrum RDF records):
+/// signifier -> enclosure.
+typedef KernEditorialAccidentals = Map<String, AccidentalParenthesis>;
+
+/// The RDF signifiers the exporter declares for editorial accidentals.
+const kernParenSignifier = 'i';
+const kernBracketSignifier = 'j';
+
+/// Reads one `RDF**kern` reference value (`i = editorial accidental, paren`)
+/// into [into] when it declares an editorial accidental.
+void readKernRdf(String value, KernEditorialAccidentals into) {
+  final m = RegExp(r'^\s*(\S)\s*=\s*(.*)$').firstMatch(value);
+  if (m == null) return;
+  final meaning = m.group(2)!.toLowerCase();
+  if (!meaning.contains('editorial') || !meaning.contains('accidental')) return;
+  into[m.group(1)!] = meaning.contains('brack')
+      ? AccidentalParenthesis.brackets
+      : AccidentalParenthesis.parentheses;
+}
+
 /// Parses one space-free **kern subtoken. Unknown signifiers are skipped:
 /// a layout or user-defined mark must not cost the note.
-KernNoteToken parseKernSubtoken(String token) {
+KernNoteToken parseKernSubtoken(
+  String token, [
+  KernEditorialAccidentals editorial = const {},
+]) {
   final note = KernNoteToken();
   var i = 0;
   var slurDepth = 0; // pending `&` elision marks
@@ -272,6 +296,11 @@ KernNoteToken parseKernSubtoken(String token) {
             ..add(Ornament(type: OrnamentType.fermataBelow));
         }
       default:
+        final enclosure = editorial[ch];
+        if (enclosure != null) {
+          note.parenthesis = enclosure;
+          note.explicitAccidental = true;
+        }
         // Stems (`/`, `\`), partial beams (`K`, `k`), editorial marks
         // (`x`), user signifiers and layout marks: not modelled here.
         break;
@@ -321,9 +350,12 @@ class KernEventToken {
 }
 
 /// Splits a **kern data token into subtokens and parses each.
-KernEventToken parseKernToken(String token) => KernEventToken([
+KernEventToken parseKernToken(
+  String token, [
+  KernEditorialAccidentals editorial = const {},
+]) => KernEventToken([
   for (final part in token.split(' '))
-    if (part.isNotEmpty) parseKernSubtoken(part),
+    if (part.isNotEmpty) parseKernSubtoken(part, editorial),
 ]);
 
 // ------------------------------------------------------------------ writing
@@ -625,6 +657,10 @@ Dynamic? dynamicFromKern(String token) {
   if (text.isEmpty) return null;
   return Dynamic(type: DynamicType.custom, customText: text);
 }
+
+/// Text written for a segno and a coda sign (the Unicode musical symbols).
+const kernSegnoText = '\u{1D10B}';
+const kernCodaText = '\u{1D10C}';
 
 /// Escapes text for a layout parameter value (`!LO:TX:t=`): colons and
 /// line breaks would end the parameter or the record.

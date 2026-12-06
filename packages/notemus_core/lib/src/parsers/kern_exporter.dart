@@ -9,6 +9,7 @@ import '../../core/core.dart';
 import 'humdrum_syntax.dart';
 import 'kern_parser.dart';
 import 'kern_tokens.dart';
+import 'parser_support.dart' show repeatTypeFromText;
 
 /// Writes a [Score] as a Humdrum `**kern` document.
 ///
@@ -158,6 +159,8 @@ class _KernWriter {
   bool endingOpen = false;
 
   final List<_Line> lines = [];
+  bool _usesParen = false;
+  bool _usesBracket = false;
 
   String write() {
     _collect();
@@ -167,6 +170,18 @@ class _KernWriter {
     _hairpinEnds();
     for (final line in lines) {
       out.writeln(line.tokens.join('\t'));
+    }
+    // Editorial accidentals are user signifiers, declared at the end (RDF
+    // records may stand anywhere in the file).
+    if (_usesParen) {
+      out.writeln(
+        '!!!RDF**kern: $kernParenSignifier = editorial accidental, paren',
+      );
+    }
+    if (_usesBracket) {
+      out.writeln(
+        '!!!RDF**kern: $kernBracketSignifier = editorial accidental, bracket',
+      );
     }
     return out.toString();
   }
@@ -404,6 +419,9 @@ class _KernWriter {
       };
       refs.forEach((key, values) {
         if (key is! String || regenerated.contains(key)) return;
+        // User-signifier declarations describe the source's tokens, not
+        // the ones written here.
+        if (key.startsWith('RDF')) return;
         if (values is List) {
           for (final v in values) {
             if (v is String) ref(key, v);
@@ -435,6 +453,21 @@ class _KernWriter {
       lines.add(line((c) {
         final n = names[c.staff].name;
         return c.kind == 'kern' && n != null ? '*I"${kernRecordText(n)}' : '*';
+      }));
+    }
+    // A group label the part grouping cannot carry (a bracket over several
+    // instruments): `*IG"` on the group's first staff.
+    final groupLabels = _groupLabels();
+    if (groupLabels.any((g) => g.name != null)) {
+      lines.add(line((c) {
+        final n = groupLabels[c.staff].name;
+        return c.kind == 'kern' && n != null ? '*IG"${kernRecordText(n)}' : '*';
+      }));
+    }
+    if (groupLabels.any((g) => g.abbreviation != null)) {
+      lines.add(line((c) {
+        final n = groupLabels[c.staff].abbreviation;
+        return c.kind == 'kern' && n != null ? "*IG'${kernRecordText(n)}" : '*';
       }));
     }
     if (names.any((n) => n.abbreviation != null)) {
@@ -484,6 +517,24 @@ class _KernWriter {
       }
     }
     return parts;
+  }
+
+  /// Per staff: the label of the group it opens, when *part cannot say it.
+  List<({String? name, String? abbreviation})> _groupLabels() {
+    final result = <({String? name, String? abbreviation})>[];
+    for (final g in score.staffGroups) {
+      final shared = g.staves.length > 1 &&
+          g.name != null &&
+          g.staves.every((s) => s.name == null && s.abbreviation == null);
+      for (var i = 0; i < g.staves.length; i++) {
+        result.add(
+          i == 0 && !shared
+              ? (name: g.name, abbreviation: g.abbreviation)
+              : (name: null, abbreviation: null),
+        );
+      }
+    }
+    return result;
   }
 
   List<({String? name, String? abbreviation})> _names() {
@@ -586,7 +637,11 @@ class _KernWriter {
         line.tokens[c] = _barlineToken(columns[c].staff, m);
       }
       lines.add(line);
-    } else if (!_isPickup(m)) {
+    } else if (!_isPickup(m) ||
+        [for (var s = 0; s < staves.length; s++) s].any(
+          (s) => _startsWithRepeat(s, 0),
+        )) {
+      // A pickup that opens a repeat needs its barline too (`=0!|:`).
       _deferredBarline = true;
     }
 
@@ -696,7 +751,9 @@ class _KernWriter {
       for (var i = items.length - 1; i >= 0; i--) {
         final e = items[i].element;
         if (items[i].isEvent) break;
-        if (e is Barline) return e.type;
+        // A forward repeat opens the bar; it is never the barline that ends
+        // it (in a voice with no events the two sit side by side).
+        if (e is Barline && e.type != BarlineType.repeatForward) return e.type;
       }
     }
     return null;
@@ -848,9 +905,16 @@ class _KernWriter {
           // A voice with no events holds everything at position 0; an
           // ending's start is told from its stop by order.
           final seen = <int>{};
+          var closed = false;
           final list = (before[key(HumRational.zero, graceRows[HumRational.zero] ?? 0)] ??= []);
           for (final e in pending) {
-            final stop = e is VoltaBracket && !seen.add(e.number);
+            // After a closing barline, or a second time: the ending's end.
+            if (e is Barline &&
+                e.type != BarlineType.repeatForward &&
+                e.type != BarlineType.single) {
+              closed = true;
+            }
+            final stop = e is VoltaBracket && (closed || !seen.add(e.number));
             if (stop) {
               (before[key(length, endRow)] ??= []).add((s, v, e, true));
             } else {
@@ -993,7 +1057,9 @@ class _KernWriter {
             interp('*met(c|)');
           }
         case TempoMark():
-          if (e.bpm != null && e.bpm! > 0) {
+          if (e.bpm == null && (e.text ?? '').isNotEmpty) {
+            // Words only: written below.
+          } else if (e.bpm != null && e.bpm! > 0) {
             if (e.beatUnit != DurationType.quarter) {
               _warn('A tempo mark on a beat other than the quarter is '
                   'written as quarter notes per minute.');
@@ -1005,8 +1071,9 @@ class _KernWriter {
                 'spelling; dropped.');
           }
           if (e.text != null && e.text!.isNotEmpty) {
+            // `mm`: these words belong to the tempo mark.
             (comments[c] ??= []).add(
-              '!LO:TX:a:t=${kernLayoutText(e.text!)}',
+              '!LO:TX:a:mm:t=${kernLayoutText(e.text!)}',
             );
           }
         case OctaveMark():
@@ -1042,8 +1109,17 @@ class _KernWriter {
         case MusicText():
           if (e.text.trim().isNotEmpty) {
             final place = e.placement == TextPlacement.below ? 'b' : 'a';
+            // Only an expression is a plain text direction; any other kind
+            // is named, so it comes back as itself.
+            final readsAsRepeat = e.text == kernSegnoText ||
+                e.text == kernCodaText ||
+                RepeatType.values.asNameMap()[e.text] != null ||
+                repeatTypeFromText(e.text) != null;
+            final type = e.type == TextType.expression && !readsAsRepeat
+                ? ''
+                : 'type=${e.type.name}:';
             (comments[c] ??= []).add(
-              '!LO:TX:$place:t=${kernLayoutText(e.text)}',
+              '!LO:TX:$place:$type${'t=${kernLayoutText(e.text)}'}',
             );
           }
         case Barline():
@@ -1051,8 +1127,16 @@ class _KernWriter {
         case Breath():
           break; // written on the event before
         case RepeatMark():
-          _warn('Repeat marks (segno, coda, D.C., Fine) have no **kern '
-              'spelling; dropped.');
+          // Written as the text it shows; read back as a repeat mark.
+          final label = e.label;
+          final text = label != null && label.isNotEmpty
+              ? label
+              : switch (e.type) {
+                  RepeatType.segno => kernSegnoText,
+                  RepeatType.coda => kernCodaText,
+                  _ => e.type.name,
+                };
+          (comments[c] ??= []).add('!LO:TX:a:t=${kernLayoutText(text)}');
         default:
           _warn('${e.runtimeType} has no **kern spelling; dropped.');
       }
@@ -1261,6 +1345,20 @@ class _KernWriter {
               breath: breath && i == 0,
               beam: i == 0 ? e.beam : null,
               chordHead: i == 0,
+              // What the chord carries as a whole rides on its first note,
+              // which is where the importer reads the chord's from.
+              extraArticulations: i == 0
+                  ? [
+                      for (final a in e.articulations)
+                        if (!e.notes[0].articulations.contains(a)) a,
+                    ]
+                  : const [],
+              extraOrnaments: i == 0
+                  ? [
+                      for (final o in e.ornaments)
+                        if (!e.notes[0].ornaments.any((x) => x.type == o.type)) o,
+                    ]
+                  : const [],
             ),
           );
         }
@@ -1284,6 +1382,8 @@ class _KernWriter {
     required bool breath,
     BeamType? beam,
     bool chordHead = true,
+    List<ArticulationType> extraArticulations = const [],
+    List<Ornament> extraOrnaments = const [],
   }) {
     final out = StringBuffer();
     // Slurs, in model order (the importer reads them in token order).
@@ -1309,10 +1409,19 @@ class _KernWriter {
     if (p.alter != p.alter.roundToDouble()) {
       _warn('Microtonal alterations have no **kern spelling; rounded.');
     }
-    out.write(kernPitch(p, explicit: p.accidentalType != null));
-    if (n.accidentalParenthesis != AccidentalParenthesis.none) {
-      _warn('Bracketed or parenthesised accidentals have no **kern '
-          'spelling; written plain.');
+    switch (n.accidentalParenthesis) {
+      case AccidentalParenthesis.none:
+        out.write(kernPitch(p, explicit: p.accidentalType != null));
+      case AccidentalParenthesis.parentheses:
+        out.write(kernPitch(p, explicit: false));
+        if (p.alter == 0) out.write('n');
+        out.write(kernParenSignifier);
+        _usesParen = true;
+      case AccidentalParenthesis.brackets:
+        out.write(kernPitch(p, explicit: false));
+        if (p.alter == 0) out.write('n');
+        out.write(kernBracketSignifier);
+        _usesBracket = true;
     }
     if (n.isGraceNote) out.write('qq');
     // Ties: a tie that starts while one is open on this pitch continues it.
@@ -1330,7 +1439,7 @@ class _KernWriter {
       case null:
         openTies.remove(tieKey);
     }
-    for (final a in n.articulations) {
+    for (final a in [...n.articulations, ...extraArticulations]) {
       final token = kernArticulation(a);
       if (token == null) {
         _warn('Articulation ${a.name} has no **kern spelling; dropped.');
@@ -1338,7 +1447,7 @@ class _KernWriter {
         out.write(token);
       }
     }
-    for (final o in n.ornaments) {
+    for (final o in [...n.ornaments, ...extraOrnaments]) {
       final token = kernOrnament(o.type);
       if (token == null) {
         _warn('Ornament ${o.type.name} has no **kern spelling; dropped.');

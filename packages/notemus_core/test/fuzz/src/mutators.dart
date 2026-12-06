@@ -669,6 +669,8 @@ String mutateText(
       ...jsonMutators(),
     if (kind == InputKind.gabc) ...gabcMutators(),
     if (kind == InputKind.gabc) ...gabcMutators(),
+    if (kind == InputKind.kern) ...kernMutators(),
+    if (kind == InputKind.kern) ...kernMutators(),
   ];
   var out = doc;
   final stack = 1 + r.nextInt(maxStack);
@@ -681,3 +683,59 @@ String mutateText(
   }
   return out;
 }
+
+/// Humdrum mutators: whole records of manipulators, fields added or dropped,
+/// tabs turned into spaces, durations pushed to the edge.
+List<TextMutator> kernMutators() => <TextMutator>[
+  (s, r) {
+    // Insert a record of spine manipulators of a random width.
+    final lines = s.split('\n');
+    final at = r.nextInt(lines.length + 1);
+    final width = 1 + r.nextInt(6);
+    final record = [
+      for (var i = 0; i < width; i++)
+        pick(r, <String>['*^', '*v', '*x', '*+', '*-', '*', '**kern']),
+    ].join('\t');
+    lines.insert(at, record);
+    return lines.join('\n');
+  },
+  (s, r) {
+    // Drop or duplicate one field of one record.
+    final lines = s.split('\n');
+    if (lines.isEmpty) return s;
+    final i = r.nextInt(lines.length);
+    final fields = lines[i].split('\t');
+    final f = r.nextInt(fields.length);
+    if (r.nextBool() && fields.length > 1) {
+      fields.removeAt(f);
+    } else {
+      fields.insert(f, fields[f]);
+    }
+    lines[i] = fields.join('\t');
+    return lines.join('\n');
+  },
+  (s, r) {
+    // A run of splits (spine explosion) or joins.
+    final op = r.nextBool() ? '*^' : '*v';
+    final lines = s.split('\n');
+    final at = r.nextInt(lines.length + 1);
+    final width = lines.isEmpty ? 1 : lines.last.split('\t').length;
+    for (var k = 0, n = 1 + r.nextInt(8); k < n; k++) {
+      lines.insert(at, List.filled(width, op).join('\t'));
+    }
+    return lines.join('\n');
+  },
+  (s, r) {
+    // Push a duration or a pitch to the edge.
+    final m = RegExp(r'\d+').allMatches(s).toList();
+    if (m.isEmpty) return s;
+    final hit = pick(r, m);
+    return _replaceRange(
+      s,
+      hit.start,
+      hit.end,
+      pick(r, <String>['0', '000', '99999999999999999999', '65536', '3%0', '1%9']),
+    );
+  },
+  (s, r) => s.replaceAll('\t', r.nextBool() ? ' ' : '\t\t'),
+];

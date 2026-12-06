@@ -1,0 +1,42 @@
+!!!COM: The flutter_notemus authors
+!!!OTL: Chorale in G
+!!!OTA: A four-part test fixture
+!!!LYR: The flutter_notemus authors
+!!!YEM: Copyright 2026 the flutter_notemus authors. Apache-2.0.
+!!!ODT: 2026
+!! Written for the notemus_core test suite.
+**kern	**kern	**kern	**kern	**text
+*staff4	*staff3	*staff2	*staff1	*staff1
+*part4	*part3	*part2	*part1	*part1
+*I"Bass	*I"Tenor	*I"Alto	*I"Soprano	*
+*I'B.	*I'T.	*I'A.	*I'S.	*
+*clefF4	*clefGv2	*clefG2	*clefG2	*
+*k[f#]	*k[f#]	*k[f#]	*k[f#]	*
+*G:	*G:	*G:	*G:	*
+*M4/4	*M4/4	*M4/4	*M4/4	*
+*met(c)	*met(c)	*met(c)	*met(c)	*
+*MM72	*MM72	*MM72	*MM72	*
+4G	4B	4d	4g	Sing
+=1	=1	=1	=1	=1
+4G	4d	4d	4g	the
+8F#L	4d	4d	4a	morn-
+8EJ	.	.	.	.
+4D	4d	4f#	4b	-ing
+4GG	4d	4d	4b	light
+=2	=2	=2	=2	=2
+4C	4e	4g	4cc	a-
+4E	4e	4g	(8bL	-wa-
+.	.	.	8aJ)	.
+4D	4d	4f#	4a	-kes
+4D;	4c;	4f#;	4a;	now
+=3	=3	=3	=3	=3
+4G	4d	4g	4b	and
+4E	4e	4g	4b	the
+8C#L	4e	4g	4ccn	field
+8AAJ	.	.	.	.
+4D	4d	4f#	4a	is
+=4	=4	=4	=4	=4
+2GG;	2d;	2g;	2g;	bright
+2r	2r	2r	2r	.
+==	==	==	==	==
+*-	*-	*-	*-	*-

@@ -18,7 +18,8 @@ enum InputKind {
   json('json'),
   simpleJson('simple.json'),
   gabc('gabc'),
-  mxl('mxl');
+  mxl('mxl'),
+  kern('krn');
 
   const InputKind(this.extension);
 
@@ -199,6 +200,30 @@ final List<FuzzTarget> allTargets = <FuzzTarget>[
       SimpleJsonParser.parseSingleElement(_text(i)) == null ? 0 : 1,
     ),
   ),
+
+  // Humdrum **kern.
+  FuzzTarget(
+    'kern.scoreFromKern',
+    InputKind.kern,
+    (i) => _score(KernParser.scoreFromKern(_text(i))),
+  ),
+  FuzzTarget(
+    'kern.parseKern[staff=1]',
+    InputKind.kern,
+    (i) => _staff(KernParser.parseKern(_text(i), staffIndex: 1)),
+  ),
+  FuzzTarget(
+    'notation.parseStaff(kern)',
+    InputKind.kern,
+    (i) => _staff(NotationParser.parseStaff(_text(i))),
+  ),
+  // Export what was imported and read it back: the exporter must accept
+  // every model the importer builds.
+  FuzzTarget('kern.roundTrip', InputKind.kern, (i) {
+    final score = KernParser.scoreFromKern(_text(i));
+    final again = KernParser.scoreFromKern(KernExporter.scoreToKern(score));
+    return TargetOutput(scoreSize(score) + scoreSize(again));
+  }),
 
   // GABC.
   FuzzTarget('gabc.parse', InputKind.gabc, (i) {
