@@ -133,7 +133,8 @@ void main() {
     test('Guitar Pro 6 and 7 saves of the same song read the same', () {
       var compared = 0;
       for (final file in Directory('$_fixtures/gpx').listSync()) {
-        final name = file.path.split('/').last.replaceAll('.gpx', '');
+        // The URI's segments, not the path: Windows separates with '\'.
+        final name = file.uri.pathSegments.last.replaceAll('.gpx', '');
         final gp7 = File('$_fixtures/gp7/$name.gp');
         if (!gp7.existsSync()) continue;
         final a = _read('gpx/$name.gpx');
