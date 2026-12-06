@@ -4,10 +4,12 @@ import 'package:xml/xml.dart';
 
 import '../../core/core.dart';
 import 'import_guard.dart';
+import 'musescore_format.dart';
 import 'musicxml_tablature.dart';
 import 'notation_format.dart';
 
 part 'mei_import_support.dart';
+part 'musescore_import_support.dart';
 
 NotationFormat detectNotationFormat(String source) =>
     guardImport('notation', () => _detectNotationFormat(source));
@@ -33,6 +35,7 @@ NotationFormat _detectNotationFormat(String source) {
       if (root == 'score-partwise' || root == 'score-timewise') {
         return NotationFormat.musicXml;
       }
+      if (root == 'musescore') return NotationFormat.museScore;
     } catch (_) {
       // Fall through to heuristics below.
     }
@@ -43,10 +46,12 @@ NotationFormat _detectNotationFormat(String source) {
         lower.contains('<score-timewise')) {
       return NotationFormat.musicXml;
     }
+    if (lower.contains('<musescore')) return NotationFormat.museScore;
   }
 
   throw const FormatException(
-    'Unable to detect notation format. Expected JSON, MusicXML, or MEI.',
+    'Unable to detect notation format. Expected JSON, MusicXML, MEI or '
+    'MuseScore.',
   );
 }
 
@@ -104,8 +109,21 @@ Staff parseNotationStaff(
       staffIndex: staffIndex,
       warnings: warnings,
     ),
+    NotationFormat.museScore => _museScoreStaff(
+      parseMuseScoreScore(source, warnings: warnings),
+      staffIndex,
+    ),
   };
 });
+
+/// Staff [staffIndex] of an imported MuseScore score, or an empty staff when
+/// the score has fewer.
+Staff _museScoreStaff(Score score, int staffIndex) {
+  final staves = score.allStaves;
+  return staffIndex >= 0 && staffIndex < staves.length
+      ? staves[staffIndex]
+      : Staff();
+}
 
 /// Reports every measure that holds more music than its meter allows.
 ///
