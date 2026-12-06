@@ -1177,8 +1177,9 @@ class _KernWriter {
           if (e.bpm == null && (e.text ?? '').isNotEmpty) {
             // Words only: written below.
           } else if (e.bpm != null && e.bpm! > 0) {
-            final perQuarter = durationTypeValue(e.beatUnit).toDouble() * 4;
-            interp('*MM${(e.bpm! / perQuarter).round()}');
+            // *MM counts quarters: 180 eighths a minute are *MM90.
+            final quarters = durationTypeValue(e.beatUnit).toDouble() * 4;
+            interp('*MM${(e.bpm! * quarters).round()}');
           } else {
             _warn(
               'A tempo mark with no beats per minute has no **kern '

@@ -803,16 +803,25 @@ class _KernReader {
             words = beat.group(1)!;
           }
         }
-        final last = list.isEmpty ? null : list.last;
+        // The `*MM` of this moment: the first tempo mark since the last
+        // event that has no words yet (words come in the order the marks
+        // do).
+        var at = -1;
+        for (var k = list.length - 1; k >= 0 && !_isEvent(list[k]); k--) {
+          final e = list[k];
+          if (e is TempoMark && e.text == null && !_tempoDone.contains(e)) {
+            at = k;
+          }
+        }
+        final last = at < 0 ? null : list[at] as TempoMark;
         final mark = TempoMark(
-          beatUnit:
-              unit ??
-              (last is TempoMark ? last.beatUnit : DurationType.quarter),
-          bpm: bpm ?? (last is TempoMark ? last.bpm : null),
+          beatUnit: unit ?? last?.beatUnit ?? DurationType.quarter,
+          bpm: bpm ?? last?.bpm,
           text: words.isEmpty ? null : words,
         );
-        if (last is TempoMark && last.text == null) {
-          list[list.length - 1] = mark;
+        _tempoDone.add(mark);
+        if (at >= 0) {
+          list[at] = mark;
         } else {
           list.add(mark);
         }
@@ -1333,6 +1342,9 @@ class _KernReader {
 
   final Map<MusicalElement, ({int actual, int normal})?> _tupletInfo =
       Map.identity();
+
+  /// Tempo marks an `mm` text has already completed.
+  final Set<TempoMark> _tempoDone = Set.identity();
 
   /// `!LO:TUP` hints, by the event they open.
   final Map<MusicalElement, ({int actual, int normal, int events})> _hints =
