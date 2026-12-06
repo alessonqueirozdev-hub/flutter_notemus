@@ -249,13 +249,7 @@ KernNoteToken parseKernSubtoken(String token, [KernUserSignifiers? user]) {
       case 'J':
         note.beamEnds++;
       case '\'':
-        if (i + 1 < n && token[i + 1] == '\'') {
-          // `''`: staccatissimo in some encodings.
-          note.articulations.add(ArticulationType.staccatissimo);
-          i++;
-        } else {
-          note.articulations.add(ArticulationType.staccato);
-        }
+        note.articulations.add(ArticulationType.staccato);
         lastSignifier = 'art';
       case '`':
         note.articulations.add(ArticulationType.staccatissimo);
