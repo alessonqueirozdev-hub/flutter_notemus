@@ -50,6 +50,8 @@ export 'src/editing/editing.dart';
 export 'src/parsers/import_guard.dart'
     show ImportGuard, ImportLimitException, ImportLimits, NotationImportError;
 export 'src/parsers/json_parser.dart';
+export 'src/parsers/kern_exporter.dart' show KernExporter;
+export 'src/parsers/kern_parser.dart' show KernParser;
 export 'src/parsers/mei_exporter.dart' show MeiExporter;
 export 'src/parsers/mei_parser.dart';
 export 'src/parsers/musicxml_parser.dart';

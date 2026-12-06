@@ -4,6 +4,7 @@ import 'package:xml/xml.dart';
 
 import '../../core/core.dart';
 import 'import_guard.dart';
+import 'kern_parser.dart';
 import 'musicxml_tablature.dart';
 import 'notation_format.dart';
 
@@ -21,6 +22,15 @@ NotationFormat _detectNotationFormat(String source) {
 
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     return NotationFormat.json;
+  }
+
+  if (trimmed.startsWith('**') || trimmed.startsWith('!!')) {
+    // Humdrum: reference records and comments, then `**kern`.
+    for (final line in trimmed.split('\n')) {
+      if (line.startsWith('!!')) continue;
+      if (line.startsWith('**')) return NotationFormat.humdrum;
+      break;
+    }
   }
 
   if (trimmed.startsWith('<')) {
@@ -46,7 +56,8 @@ NotationFormat _detectNotationFormat(String source) {
   }
 
   throw const FormatException(
-    'Unable to detect notation format. Expected JSON, MusicXML, or MEI.',
+    'Unable to detect notation format. Expected JSON, MusicXML, MEI or '
+    'Humdrum.',
   );
 }
 
@@ -100,6 +111,11 @@ Staff parseNotationStaff(
       warnings: warnings,
     ),
     NotationFormat.mei => parseMeiStaff(
+      source,
+      staffIndex: staffIndex,
+      warnings: warnings,
+    ),
+    NotationFormat.humdrum => KernParser.parseKern(
       source,
       staffIndex: staffIndex,
       warnings: warnings,
