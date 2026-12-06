@@ -49,6 +49,8 @@ export 'src/editing/editing.dart';
 // `ImportLimits`, `ImportLimitException` and `NotationImportError`).
 export 'src/parsers/import_guard.dart'
     show ImportGuard, ImportLimitException, ImportLimits, NotationImportError;
+export 'src/parsers/guitarpro/guitar_pro_parser.dart'
+    show GuitarProFormat, GuitarProParser;
 export 'src/parsers/json_parser.dart';
 export 'src/parsers/mei_exporter.dart' show MeiExporter;
 export 'src/parsers/mei_parser.dart';
