@@ -818,6 +818,15 @@ class _KernWriter {
       for (var i = items.length - 1; i >= 0; i--) {
         final e = items[i].element;
         if (items[i].isEvent) break;
+        // In a voice with no events everything sits at position 0: a plain
+        // barline followed by an ending's bracket is the one that opens the
+        // ending, not the one that closes the bar.
+        if (e is Barline &&
+            e.type == BarlineType.single &&
+            items.skip(i + 1).any((x) => x.element is VoltaBracket) &&
+            !items.any((x) => x.isEvent)) {
+          continue;
+        }
         // A forward repeat opens the bar; it is never the barline that ends
         // it (in a voice with no events the two sit side by side).
         if (e is Barline && e.type != BarlineType.repeatForward) return e.type;
