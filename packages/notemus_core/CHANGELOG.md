@@ -6,6 +6,28 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — Guitar Pro 6, 7 and 8 import, `.gp` export
+
+- `.gpx` (Guitar Pro 6): a pure-Dart BCFZ decompressor and BCFS file-system
+  reader, bounded by `ImportLimits` (declared size, compression ratio, sector
+  indices).
+- `.gp` (Guitar Pro 7/8): `Content/score.gpif` read through the `.mxl` ZIP
+  reader and its zip-bomb guards (new `readZipEntry`, internal).
+- One GPIF reader for both: score header, master track (tempo automations,
+  anacrusis), master bars (key, time, repeats, alternate endings, sections,
+  double bars, directions), tracks (GP6 and GP7 layouts: tuning, capo, MIDI,
+  lyrics, chord diagrams), up to four voices, beats (rhythm, tuplets, grace,
+  dynamic, text, tremolo, lyrics, pick stroke, slap, pop) and notes (string,
+  fret, spelling, ties, accents, ghost, dead, palm mute, let ring, vibrato,
+  slides, hammer-on/pull-off, harmonics, bends, trill, tap). Ids shared by
+  many bars are capped against the document size.
+- `GuitarProExporter.scoreToGp` / `scoreToGpif`: `.gp` export, read back by
+  the importer to the same model; what GPIF cannot hold is reported through
+  `warnings`.
+- `NotationFileFormat.guitarPro` reads `.gpx` and `.gp` and writes `.gp`.
+- Fuzz targets for `.gpx`, `.gp` and the re-export of both binary and GPIF
+  input.
+
 ### Added — Guitar Pro 3, 4 and 5 import
 
 - `GuitarProParser.scoreFromBytes` / `parseStaff` / `detectFormat` and

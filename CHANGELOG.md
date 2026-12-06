@@ -6,6 +6,15 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — Guitar Pro 6, 7 and 8 import, `.gp` export
+
+- `GuitarProParser` also reads `.gpx` (Guitar Pro 6) and `.gp` (Guitar Pro 7
+  and 8) files onto the same tablature model, and `GuitarProExporter` writes
+  `.gp`. Model → `.gp` → model is exact for everything GPIF can hold: voices,
+  tuplets, key changes, dynamics, grace notes, articulations, lyrics, chord
+  diagrams and every tab technique. `NotationFileFormat.guitarPro` is now
+  written too.
+
 ### Added — Guitar Pro 3, 4 and 5 import
 
 - `GuitarProParser` (in `notemus_core`) reads `.gp3`, `.gp4` and `.gp5`

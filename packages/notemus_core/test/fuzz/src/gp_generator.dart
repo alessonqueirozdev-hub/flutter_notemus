@@ -10,6 +10,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:notemus_core/notemus_core.dart';
+
 import '../../guitarpro/support/gp_binary_builder.dart';
 import 'mutators.dart' show pick;
 
@@ -155,4 +157,19 @@ Uint8List generateGuitarPro(math.Random r) {
     ],
   );
   return GpBinaryBuilder(major, minor: minor).build(song);
+}
+
+/// A random GPIF document: a generated binary song, imported and written by
+/// the exporter. Falls back to a tiny document when the generated song is
+/// one the importer refuses.
+String generateGpif(math.Random r) {
+  try {
+    final score = GuitarProParser.scoreFromBytes(generateGuitarPro(r));
+    return GuitarProExporter.scoreToGpif(score);
+  } on FormatException {
+    return '<GPIF><Tracks><Track id="0"><Name>t</Name></Track></Tracks>'
+        '<MasterBars><MasterBar><Time>4/4</Time><Bars>0</Bars></MasterBar>'
+        '</MasterBars><Bars><Bar id="0"><Voices>-1 -1 -1 -1</Voices></Bar>'
+        '</Bars></GPIF>';
+  }
 }
