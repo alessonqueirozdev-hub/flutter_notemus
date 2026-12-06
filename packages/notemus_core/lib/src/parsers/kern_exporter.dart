@@ -338,17 +338,16 @@ class _KernWriter {
       }
     }
     flush();
+    String keyOf(KernTupletRun r) =>
+        '${r.start}/${r.end}/${r.actual}/${r.normal}';
+    // The grouping is recomputed only after a hint changed it, so a bar of
+    // plain triplets costs one pass.
+    Set<String>? got;
     for (final run in wanted) {
       if (run.actual <= 0 || run.normal <= 0) continue;
-      final got = groupKernTuplets(candidates);
-      final same = got.any(
-        (r) =>
-            r.start == run.start &&
-            r.end == run.end &&
-            r.actual == run.actual &&
-            r.normal == run.normal,
-      );
-      if (same) continue;
+      got ??= {for (final r in groupKernTuplets(candidates)) keyOf(r)};
+      if (got.contains(keyOf(run))) continue;
+      got = null;
       var events = 0;
       for (var i = run.start; i < run.end; i++) {
         if (items[i].isEvent) events++;
@@ -1074,15 +1073,21 @@ class _KernWriter {
     _closeOctaves(m);
   }
 
+  /// Onsets of non-grace events in bar m, cached per bar.
+  int _mainTimesBar = -1;
+  Set<HumRational> _mainTimes = {};
+
   bool _hasMainAt(int m, HumRational t) {
-    for (var s = 0; s < staves.length; s++) {
-      for (final bar in voices[s][m]) {
-        for (final e in bar.events) {
-          if (!e.isGrace && e.time == t) return true;
-        }
-      }
+    if (_mainTimesBar != m) {
+      _mainTimesBar = m;
+      _mainTimes = {
+        for (var s = 0; s < staves.length; s++)
+          for (final bar in voices[s][m])
+            for (final e in bar.events)
+              if (!e.isGrace) e.time,
+      };
     }
-    return false;
+    return _mainTimes.contains(t);
   }
 
   /// Open octave marks per staff column.

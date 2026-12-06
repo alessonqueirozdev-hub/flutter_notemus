@@ -140,6 +140,26 @@ void main() {
     );
   });
 
+  test('Humdrum: one bar of n triplet notes with lyrics, both ways', () {
+    String kern(int n) =>
+        '**kern\t**dynam\t**text\n*M4/4\t*\t*\n=1-\t=1-\t=1-\n'
+        '${'12cL\tp\tla-\n12d\t<\t-la\n12eJ\t[\tla\n' * (n ~/ 3)}'
+        '==\t==\t==\n*-\t*-\t*-\n';
+    expectLinear('Humdrum bar', 1500, (n) {
+      KernExporter.scoreToKern(KernParser.scoreFromKern(kern(n)));
+    });
+  });
+
+  test('Humdrum: n bars with a spine split and join in each', () {
+    String kern(int n) =>
+        '**kern\t**kern\n*clefF4\t*clefG2\n'
+        '${'=\t=\n*\t*^\n4C\t4c\t4e\n4D\t4d\t4f\n*\t*v\t*v\n' * n}'
+        '==\t==\n*-\t*-\n';
+    expectLinear('Humdrum manipulators', 600, (n) {
+      KernExporter.scoreToKern(KernParser.scoreFromKern(kern(n)));
+    });
+  });
+
   test('MIDI: mapping and writing n notes', () {
     expectLinear('MIDI', 1500, (n) {
       final staff = MusicXMLParser.parseMusicXML(

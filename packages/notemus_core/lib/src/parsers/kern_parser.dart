@@ -1135,8 +1135,15 @@ class _KernReader {
     if (hint != null) _hints[newEvent] = hint;
     final m = staff.current;
     if (m == null) return;
-    for (final list in m.voices.values) {
-      if (_replaceIn(list, target, newEvent)) break;
+    // The event was added on this record, so it sits at the end of its
+    // voice: look there first.
+    final own = staff.firstEventVoice == null
+        ? null
+        : m.voices[staff.firstEventVoice];
+    if (own == null || !_replaceIn(own, target, newEvent)) {
+      for (final list in m.voices.values) {
+        if (_replaceIn(list, target, newEvent)) break;
+      }
     }
     staff.firstEventThisRecord = newEvent;
   }
@@ -1146,7 +1153,9 @@ class _KernReader {
     MusicalElement from,
     MusicalElement to,
   ) {
-    for (var i = list.length - 1; i >= 0; i--) {
+    // Only the tail can hold an event of this record (grace notes and
+    // marks may follow it).
+    for (var i = list.length - 1; i >= 0 && i >= list.length - 64; i--) {
       final e = list[i];
       if (identical(e, from)) {
         list[i] = to;
