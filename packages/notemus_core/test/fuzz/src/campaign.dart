@@ -9,6 +9,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:notemus_core/notemus_core.dart'
+    show MuseScoreExporter, MusicXMLParser;
 
 import 'generators.dart';
 import '../../guitarpro/support/gpx_builder.dart';
@@ -54,6 +56,8 @@ class Corpus {
     if (RegExp(r'\.gp[345]$').hasMatch(lower)) return InputKind.guitarPro;
     if (lower.endsWith('.gpx')) return InputKind.gpx;
     if (lower.endsWith('.gp')) return InputKind.gp;
+    if (lower.endsWith('.mscx')) return InputKind.museScore;
+    if (lower.endsWith('.mscz')) return InputKind.mscz;
     if (lower.endsWith('.krn')) return InputKind.kern;
     return null;
   }
@@ -66,9 +70,7 @@ class Corpus {
     } else {
       final text = utf8.decode(file.readAsBytesSync(), allowMalformed: true);
       seeds[kind]!.add(text);
-      if (kind == InputKind.musicXml || kind == InputKind.mei) {
-        dictionary.harvest(text);
-      }
+      if (kind.isXml) dictionary.harvest(text);
     }
   }
 
@@ -97,11 +99,17 @@ class Corpus {
             ..sort((a, b) => a.path.compareTo(b.path));
       files.forEach(corpus.addFile);
     }
-    // Every MusicXML seed also seeds the `.mxl` targets, compressed and plain.
+    // Every MusicXML seed also seeds the `.mxl` targets, compressed and plain,
+    // and every MuseScore seed the `.mscz` ones.
     for (final xml in corpus.textSeeds(InputKind.musicXml)) {
       corpus.seeds[InputKind.mxl]!
         ..add(buildMxl(xml))
         ..add(Uint8List.fromList(utf8.encode(xml)));
+    }
+    for (final mscx in corpus.textSeeds(InputKind.museScore)) {
+      corpus.seeds[InputKind.mscz]!
+        ..add(buildMxl(mscx, scorePath: 'score.mscx'))
+        ..add(Uint8List.fromList(utf8.encode(mscx)));
     }
     return corpus;
   }
@@ -277,6 +285,15 @@ Object nextInput(InputKind kind, Corpus corpus, math.Random r) {
     case InputKind.gpx:
     case InputKind.gp:
       return _nextGpif(kind, corpus, r);
+    case InputKind.museScore:
+      final seeds = corpus.textSeeds(kind);
+      final base = seeds.isEmpty || r.nextInt(3) == 0
+          ? generateMscx(r)
+          : pick(r, seeds);
+      if (r.nextInt(5) == 0) return base;
+      return mutateText(base, kind, r, dict, seeds);
+    case InputKind.mscz:
+      return _nextMscz(corpus, r);
     case InputKind.kern:
       final seeds = corpus.textSeeds(kind);
       final roll = r.nextInt(100);
@@ -286,6 +303,67 @@ Object nextInput(InputKind kind, Corpus corpus, math.Random r) {
       if (roll < 25) return base;
       return mutateText(base, kind, r, dict, seeds);
   }
+}
+
+/// A MuseScore document from a generated MusicXML one, through the
+/// MusicXML importer and the MuseScore exporter; a seed when the importer
+/// rejects the generated document.
+String generateMscx(math.Random r) {
+  try {
+    return MuseScoreExporter.scoreToMscx(
+      MusicXMLParser.scoreFromMusicXML(generateMusicXml(r)),
+    );
+  } on FormatException {
+    return '<museScore version="4.60"><Score><Division>480</Division>'
+        '<Staff id="1"><Measure><voice><Rest><durationType>measure'
+        '</durationType><duration>4/4</duration></Rest></voice></Measure>'
+        '</Staff></Score></museScore>';
+  }
+}
+
+Object _nextMscz(Corpus corpus, math.Random r) {
+  final seeds = corpus.textSeeds(InputKind.museScore);
+  String document() {
+    final base = seeds.isEmpty || r.nextBool()
+        ? generateMscx(r)
+        : pick(r, seeds);
+    return r.nextBool()
+        ? base
+        : mutateText(base, InputKind.museScore, r, corpus.dictionary, seeds);
+  }
+
+  final roll = r.nextInt(100);
+  if (roll < 35) {
+    return buildMxl(
+      document(),
+      scorePath: pick(r, <String>['score.mscx', 'a/Song.mscx']),
+      compress: r.nextInt(4) > 0,
+    );
+  }
+  if (roll < 50) {
+    return buildMxl(
+      document(),
+      scorePath: 'score.mscx',
+      container: pick(r, <String>[
+        '<container/>',
+        '<container><rootfiles><rootfile full-path="style.mss"/></rootfiles>'
+            '</container>',
+        '<container><rootfiles><rootfile full-path="../x.mscx"/></rootfiles>'
+            '</container>',
+        'not xml <<<',
+      ]),
+    );
+  }
+  if (roll < 85) {
+    final bytes = corpus.seeds[InputKind.mscz]!;
+    final base = bytes.isEmpty || r.nextBool()
+        ? buildMxl(document(), scorePath: 'score.mscx')
+        : pick(r, bytes) as Uint8List;
+    var out = mutateBytes(base, r);
+    if (r.nextBool()) out = mutateBytes(out, r);
+    return out;
+  }
+  return textToBytes(document(), r);
 }
 
 /// A GPIF document: a generated song written by the exporter, sometimes

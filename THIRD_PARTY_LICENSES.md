@@ -30,6 +30,35 @@ licensed under the Educational Community License, Version 2.0 (ECL-2.0).
 `verovio` pip package (LGPL-3.0) to check that it renders. No Verovio code is
 copied, ported or linked into this package.
 
+## OpenScore Lieder Corpus (test fixtures and measurement corpus)
+
+Three songs of the OpenScore Lieder Corpus are committed as MuseScore test
+fixtures in `packages/notemus_core/test/fixtures/musescore/`, taken unchanged
+from https://github.com/OpenScore/Lieder at commit `38c5db5`
+(`38c5db510224d9facdc4b08d741fc788cfb58ea8`):
+
+| Fixture | Source path | Git blob |
+| --- | --- | --- |
+| `lieder_die_tanne_v3.mscx` | `scores/Paradis,_Maria_Theresia_von/12_Lieder,_1786/05_Die_Tanne_(Sieh_Doris,_wie_vom_Mond_bestrahlt_)/lc5907870.mscx` | `6fca746` |
+| `lieder_die_tanne_v4.mscz` | `scores/Paradis,_Maria_Theresia_von/12_Lieder,_1786/05_Die_Tanne_(Sieh_Doris,_wie_vom_Mond_bestrahlt_)/lc5907870.mscz` | `9a3b4d5` |
+| `lieder_das_wandern_v2.mscx` | `scores/Schubert,_Franz/Die_schöne_Müllerin,_D.795/01_Das_Wandern/lc5004731.mscx` | `bf2bad2` |
+
+The rest of the corpus (320 songs, pinned in
+`packages/notemus_core/tool/musescore_lieder.json`) is downloaded at run time
+by `tool/musescore_lieder.py` and never committed. The OpenScore Lieder
+Corpus is released under CC0 1.0 Universal
+(https://github.com/OpenScore/Lieder/blob/main/LICENSE.txt).
+
+The other MuseScore fixtures in that directory were written by hand for these
+tests and are CC0 as well.
+
+## MuseScore (file format only)
+
+The MuseScore importer and exporter were written from the MuseScore file
+format as observed in files MuseScore saves (the XML is self-describing),
+using the OpenScore Lieder files above. No MuseScore source code (GPL-3.0) was
+read, translated, ported or linked.
+
 
 ## ABC test fixtures (test data, written for this project)
 

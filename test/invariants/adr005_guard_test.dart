@@ -135,6 +135,14 @@ const List<_Allowed> _allowList = <_Allowed>[
         'what ADR-005 preserves.',
   ),
   _Allowed(
+    'packages/notemus_core/lib/src/parsers/musescore_exporter.dart',
+    r'e is Note \? e\.beam : \(e is Chord \? e\.beam \?\? e\.notes\.first\.beam : null\);$',
+    3,
+    'MuseScoreExporter._beamHint: writes the AUTHORS hint as <BeamMode>, '
+        'same contract as the MEI, MusicXML and JSON exporters: the exported '
+        'file must not depend on whether a layout ran.',
+  ),
+  _Allowed(
     'packages/notemus_core/lib/src/parsers/mei_exporter.dart',
     r'(e|note|chord)\.beam[;)]',
     4,

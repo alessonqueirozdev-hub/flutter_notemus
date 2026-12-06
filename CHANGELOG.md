@@ -15,6 +15,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   model → `**kern` → model keeps 99.65 % of the items of the 570-file
   engraving-bench corpus; Verovio 6.4.1 renders all 570 of the exported
   files without an error. See the `notemus_core` changelog for details.
+### Added — MuseScore files (`.mscx`, `.mscz`)
+
+- `MuseScoreParser` (from `notemus_core`) imports MuseScore 3 and 4 files,
+  and MuseScore 2 on a best-effort basis; `MuseScoreExporter` writes MuseScore
+  4 `.mscx` and `.mscz` that read back to the same model. Both are reachable
+  through `NotationConverter` (`NotationFileFormat.mscx`, `.mscz`) and
+  `NotationParser`. See the notemus_core changelog for what is read and what
+  is not kept.
 
 ### Added — ABC notation import and export
 

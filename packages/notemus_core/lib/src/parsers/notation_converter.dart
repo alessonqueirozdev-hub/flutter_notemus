@@ -18,6 +18,8 @@ import 'kern_exporter.dart';
 import 'kern_parser.dart';
 import 'mei_exporter.dart';
 import 'mei_parser.dart';
+import 'musescore_exporter.dart';
+import 'musescore_parser.dart';
 import 'musicxml_parser.dart';
 
 /// A file format [NotationConverter] can read, write, or both.
@@ -30,6 +32,14 @@ enum NotationFileFormat {
 
   /// MEI 5 (`.mei`). Read and written.
   mei(canRead: true, canWrite: true, extensions: ['mei']),
+
+  /// Uncompressed MuseScore (`.mscx`): read from MuseScore 2, 3 and 4,
+  /// written as MuseScore 4. Read and written.
+  mscx(canRead: true, canWrite: true, extensions: ['mscx']),
+
+  /// Compressed MuseScore (`.mscz`), MuseScore's own file format. Read and
+  /// written.
+  mscz(canRead: true, canWrite: true, extensions: ['mscz']),
 
   /// The Notemus JSON format (`.json`). Read and written.
   json(canRead: true, canWrite: true, extensions: ['json']),
@@ -81,8 +91,8 @@ enum NotationFileFormat {
 }
 
 /// Converts scores between the formats the core reads and writes: MusicXML,
-/// `.mxl`, MEI, ABC, Humdrum `**kern`, JSON and Guitar Pro in both
-/// directions, and MIDI out.
+/// `.mxl`, MEI, MuseScore (`.mscx`, `.mscz`), ABC, Humdrum `**kern`, JSON
+/// and Guitar Pro in both directions, and MIDI out.
 ///
 /// Pure Dart and byte based, with no file system access, so the same call
 /// backs a command-line tool, a server or a web worker:
@@ -127,6 +137,9 @@ class NotationConverter {
         return MusicXMLParser.scoreFromBytes(bytes, warnings: warnings);
       case NotationFileFormat.mei:
         return MEIParser.scoreFromMei(_text(bytes), warnings: warnings);
+      case NotationFileFormat.mscx:
+      case NotationFileFormat.mscz:
+        return MuseScoreParser.scoreFromBytes(bytes, warnings: warnings);
       case NotationFileFormat.json:
         return _scoreFromJson(_text(bytes), warnings);
       case NotationFileFormat.abc:
@@ -153,6 +166,10 @@ class NotationConverter {
         return _mxl(MusicXMLParser.scoreToMusicXML(score));
       case NotationFileFormat.mei:
         return _utf8(MeiExporter.scoreToMei(score, warnings: warnings));
+      case NotationFileFormat.mscx:
+        return _utf8(MuseScoreExporter.scoreToMscx(score, warnings: warnings));
+      case NotationFileFormat.mscz:
+        return MuseScoreExporter.scoreToMscz(score, warnings: warnings);
       case NotationFileFormat.json:
         return _utf8(JsonMusicParser.scoreToJson(score));
       case NotationFileFormat.abc:
