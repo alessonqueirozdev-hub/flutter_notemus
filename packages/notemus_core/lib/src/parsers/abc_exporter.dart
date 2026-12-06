@@ -290,13 +290,33 @@ class _AbcWriter {
         }
         if (end == measureCount) _closeSpanners(line, v);
         if (systemNext) line.write(r'$');
-        out.write('${line.toString().trim()}\n');
+        out.write('${_tidy(line.toString())}\n');
         _writeLyrics(v, lyrics);
       }
       if (pageNext) out.write('%%newpage\n');
       start = end;
     }
     return out.toString();
+  }
+
+  /// Collapses runs of spaces outside quoted strings: the reader treats any
+  /// run as one beam break.
+  static String _tidy(String line) {
+    final b = StringBuffer();
+    var quoted = false;
+    var lastSpace = true;
+    for (var i = 0; i < line.length; i++) {
+      final c = line[i];
+      if (c == '"' && (i == 0 || line[i - 1] != '\\')) quoted = !quoted;
+      if (c == ' ' && !quoted) {
+        if (lastSpace) continue;
+        lastSpace = true;
+      } else {
+        lastSpace = false;
+      }
+      b.write(c);
+    }
+    return b.toString().trimRight();
   }
 
   String _titleLines() {
