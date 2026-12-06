@@ -844,7 +844,20 @@ class _KernWriter {
             pending.add(item.element);
           }
         }
-        if (pending.isNotEmpty) {
+        if (pending.isNotEmpty && !items.any((i) => i.isEvent)) {
+          // A voice with no events holds everything at position 0; an
+          // ending's start is told from its stop by order.
+          final seen = <int>{};
+          final list = (before[key(HumRational.zero, graceRows[HumRational.zero] ?? 0)] ??= []);
+          for (final e in pending) {
+            final stop = e is VoltaBracket && !seen.add(e.number);
+            if (stop) {
+              (before[key(length, endRow)] ??= []).add((s, v, e, true));
+            } else {
+              list.add((s, v, e, false));
+            }
+          }
+        } else if (pending.isNotEmpty) {
           // Where the voice ends, when something else starts then; else at
           // the end of the bar (a line of its own there would split a held
           // note in the time it takes).

@@ -119,6 +119,9 @@ class _MeasureDraft {
   /// Elements that close the bar (barline, volta stop), for the first voice.
   final List<MusicalElement> trailing = [];
 
+  /// The voice [trailing] went to.
+  int? endVoice;
+
   bool get hasEvents => voices.values.any((v) => v.any(_isEvent));
 
   List<MusicalElement> voice(int number) => voices.putIfAbsent(number, () => []);
@@ -175,6 +178,21 @@ class _KernReader {
 
   bool numberedBarlines = false;
   bool seenBarline = false;
+
+  /// Some spine has music before the first barline: a pickup bar, which
+  /// every staff then has (a silent one where the spine holds nulls).
+  late final bool _hasPickup = () {
+    for (final record in doc.records) {
+      if (record.kind == HumRecordKind.barline) return false;
+      if (record.kind != HumRecordKind.data) continue;
+      for (var c = 0; c < record.fields.length; c++) {
+        if (record.fields[c].exclusive == '**kern' && _tokenAt(record, c) != null) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }();
 
   Score read() {
     doc = HumdrumDocument.parse(source, warnings: warnings, limits: limits);
@@ -363,17 +381,23 @@ class _KernReader {
     }
   }
 
-  _MeasureDraft _measureOf(_StaffBuilder staff, HumRecord record) =>
-      staff.current ??= _MeasureDraft(
-        _pickupNumber(),
-        true,
-        record.time,
-      );
+  _MeasureDraft _measureOf(_StaffBuilder staff, HumRecord record) {
+    final current = staff.current;
+    if (current != null) return current;
+    // The bar before the first barline: a pickup (bar 0, not counted)
+    // unless the first barline says it was a full bar 1.
+    final number = _pickupNumber;
+    return staff.current = _MeasureDraft(
+      number,
+      number == null || number == 0,
+      record.time,
+    );
+  }
 
   /// Number of the bar before the first barline: one less than the first
   /// numbered barline, so a full first bar followed by `=2` is bar 1 and a
   /// pickup before `=1` is bar 0.
-  int? _pickupNumber() {
+  late final int? _pickupNumber = () {
     for (final record in doc.records) {
       if (record.kind != HumRecordKind.barline) continue;
       final m = RegExp(r'^=+(\d+)').firstMatch(record.fields.first.token);
@@ -381,7 +405,7 @@ class _KernReader {
       return null;
     }
     return null;
-  }
+  }();
 
   int _voiceOf(_Column column, HumField field) => column.voice ?? field.subtrack;
 
@@ -652,6 +676,11 @@ class _KernReader {
     final draft = _measureOf(staff, record);
     final volta = VoltaBracket(number: number, length: 0, hasOpenEnd: true);
     if (!draft.hasEvents) {
+      // An ending starts on a barline of its own, a plain one unless it
+      // opens a repeat (MusicXML's `<barline location="left">`).
+      if (!draft.lead.any((e) => e is Barline)) {
+        draft.lead.add(Barline(type: BarlineType.single));
+      }
       draft.lead.add(volta);
     } else {
       draft.voice(voice).add(volta);
@@ -672,13 +701,25 @@ class _KernReader {
       hasOpenEnd: false,
       label: open.label,
     );
+    // An ending ends on a barline: a plain one when the file draws no
+    // other (MusicXML's `<barline><ending type="stop"/></barline>`).
     final current = staff.current;
     if (current != null && current.hasEvents) {
       current.trailing.add(stop);
+      if (!current.trailing.any((e) => e is Barline)) {
+        current.trailing.add(Barline(type: BarlineType.single));
+      }
     } else if (staff.measures.isNotEmpty) {
-      // That bar is closed already: append to its first voice directly.
+      // That bar is closed already: append to the voice its barline went
+      // to.
       final last = staff.measures.last;
-      last.voice(_firstVoice(last)).add(stop);
+      final list = last.voice(last.endVoice ?? _firstVoice(last));
+      var hasBarline = false;
+      for (var i = list.length - 1; i >= 0 && !_isEvent(list[i]); i--) {
+        if (list[i] is Barline) hasBarline = true;
+      }
+      list.add(stop);
+      if (!hasBarline) list.add(Barline(type: BarlineType.single));
     }
   }
 
@@ -798,7 +839,7 @@ class _KernReader {
     }
     {
       final m = staff.current;
-      if (m != null && (m.hasEvents || !first || m.number != null && !m.isImplicit)) {
+      if (m != null && (m.hasEvents || !first || _hasPickup)) {
         if (end != null) {
           m.trailing.add(Barline(type: end));
         }
@@ -826,7 +867,8 @@ class _KernReader {
   /// Puts what closes bar [m] (its barline, an ending's end) at the end of
   /// [voice], the voice of the staff's first subspine.
   void _flushPendingAtEnd(_StaffBuilder staff, _MeasureDraft m, int? voice) {
-    final list = m.voice(voice ?? _firstVoice(m));
+    m.endVoice = voice ?? _firstVoice(m);
+    final list = m.voice(m.endVoice!);
     list.addAll(m.trailing);
     m.trailing.clear();
   }
