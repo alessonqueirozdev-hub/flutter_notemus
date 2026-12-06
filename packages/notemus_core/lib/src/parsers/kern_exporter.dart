@@ -1645,22 +1645,23 @@ class _KernWriter {
     final base = phrase ? kernPhraseSlurBase : 1;
     final open = _openSlurs.putIfAbsent(staff * 2 + (phrase ? 1 : 0), () => {});
     final natural = ev.number - base;
-    if (ev.type == SlurType.start) {
-      int? depth;
-      if (natural >= 0 &&
-          natural <= _maxSlurDepth &&
-          !open.containsKey(natural)) {
-        depth = natural;
+    if (natural >= 0 && natural <= _maxSlurDepth) {
+      // The number reads back as itself.
+      if (ev.type == SlurType.start) {
+        open[natural] = ev.number;
       } else {
-        for (var d = 0; d <= _maxSlurDepth; d++) {
-          if (!open.containsKey(d)) {
-            depth = d;
-            break;
-          }
+        open.remove(natural);
+      }
+      return natural;
+    }
+    if (ev.type == SlurType.start) {
+      for (var d = 0; d <= _maxSlurDepth; d++) {
+        if (!open.containsKey(d)) {
+          open[d] = ev.number;
+          return d;
         }
       }
-      if (depth != null) open[depth] = ev.number;
-      return depth;
+      return null;
     }
     // An end closes the depth its start took.
     for (final entry in open.entries) {
@@ -1669,7 +1670,7 @@ class _KernWriter {
         return entry.key;
       }
     }
-    return natural >= 0 && natural <= _maxSlurDepth ? natural : 0;
+    return null;
   }
 
   // -------------------------------------------------------------- hairpins
