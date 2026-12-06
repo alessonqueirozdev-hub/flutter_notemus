@@ -1160,12 +1160,6 @@ class _KernWriter {
           if (e.bpm == null && (e.text ?? '').isNotEmpty) {
             // Words only: written below.
           } else if (e.bpm != null && e.bpm! > 0) {
-            if (e.beatUnit != DurationType.quarter) {
-              _warn(
-                'A tempo mark on a beat other than the quarter is '
-                'written as quarter notes per minute.',
-              );
-            }
             final perQuarter = durationTypeValue(e.beatUnit).toDouble() * 4;
             interp('*MM${(e.bpm! / perQuarter).round()}');
           } else {
@@ -1174,11 +1168,15 @@ class _KernWriter {
               'spelling; dropped.',
             );
           }
-          if (e.text != null && e.text!.isNotEmpty) {
-            // `mm`: these words belong to the tempo mark.
-            (comments[c] ??= []).add(
-              '!LO:TX:a:mm:t=${kernLayoutText(e.text!)}',
-            );
+          // `mm`: words of the tempo mark, and its beat when it is not the
+          // quarter `*MM` counts in (`[eighth]=152`).
+          final words = [
+            if (e.text != null && e.text!.isNotEmpty) e.text!,
+            if (e.bpm != null && e.beatUnit != DurationType.quarter)
+              '[${e.beatUnit.name}]=${e.bpm}',
+          ].join(' ');
+          if (words.isNotEmpty) {
+            (comments[c] ??= []).add('!LO:TX:a:mm:t=${kernLayoutText(words)}');
           }
         case OctaveMark():
           final token = switch (e.type) {

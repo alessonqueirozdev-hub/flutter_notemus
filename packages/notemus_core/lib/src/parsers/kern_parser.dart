@@ -790,16 +790,31 @@ class _KernReader {
         record,
       ).voice(_voiceOf(columns[c], f));
       if (params.containsKey('mm')) {
-        // The words of a tempo mark (`*MM` gives its number).
+        // The words of a tempo mark (`*MM` gives its number), ending in
+        // `[eighth]=152` when the beat is not a quarter.
+        var words = text;
+        DurationType? unit;
+        int? bpm;
+        final beat = RegExp(r'^(.*?)\s*\[(\w+)\]=(\d{1,6})$').firstMatch(text);
+        if (beat != null) {
+          unit = DurationType.values.asNameMap()[beat.group(2)];
+          if (unit != null) {
+            bpm = int.parse(beat.group(3)!);
+            words = beat.group(1)!;
+          }
+        }
         final last = list.isEmpty ? null : list.last;
+        final mark = TempoMark(
+          beatUnit:
+              unit ??
+              (last is TempoMark ? last.beatUnit : DurationType.quarter),
+          bpm: bpm ?? (last is TempoMark ? last.bpm : null),
+          text: words.isEmpty ? null : words,
+        );
         if (last is TempoMark && last.text == null) {
-          list[list.length - 1] = TempoMark(
-            beatUnit: last.beatUnit,
-            bpm: last.bpm,
-            text: text,
-          );
+          list[list.length - 1] = mark;
         } else {
-          list.add(TempoMark(beatUnit: DurationType.quarter, text: text));
+          list.add(mark);
         }
         continue;
       }
