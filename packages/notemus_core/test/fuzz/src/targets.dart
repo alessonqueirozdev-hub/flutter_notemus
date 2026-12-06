@@ -18,7 +18,8 @@ enum InputKind {
   json('json'),
   simpleJson('simple.json'),
   gabc('gabc'),
-  mxl('mxl');
+  mxl('mxl'),
+  guitarPro('gp5');
 
   const InputKind(this.extension);
 
@@ -26,7 +27,7 @@ enum InputKind {
   final String extension;
 
   /// Whether inputs of this kind are bytes rather than text.
-  bool get isBinary => this == InputKind.mxl;
+  bool get isBinary => this == InputKind.mxl || this == InputKind.guitarPro;
 }
 
 /// What one run of a target built.
@@ -198,6 +199,29 @@ final List<FuzzTarget> allTargets = <FuzzTarget>[
     (i) => TargetOutput(
       SimpleJsonParser.parseSingleElement(_text(i)) == null ? 0 : 1,
     ),
+  ),
+
+  // Guitar Pro (bytes: GP3, GP4, GP5).
+  FuzzTarget(
+    'guitarpro.scoreFromBytes',
+    InputKind.guitarPro,
+    (i) => _score(GuitarProParser.scoreFromBytes(_bytes(i))),
+  ),
+  FuzzTarget(
+    'guitarpro.scoreFromBytes[notation]',
+    InputKind.guitarPro,
+    (i) =>
+        _score(GuitarProParser.scoreFromBytes(_bytes(i), withNotation: true)),
+  ),
+  FuzzTarget(
+    'guitarpro.parseStaff[track=1]',
+    InputKind.guitarPro,
+    (i) => _staff(GuitarProParser.parseStaff(_bytes(i), trackIndex: 1)),
+  ),
+  FuzzTarget(
+    'notation.parseStaffBytes(gp)',
+    InputKind.guitarPro,
+    (i) => _staff(NotationParser.parseStaffBytes(_bytes(i))),
   ),
 
   // GABC.

@@ -379,10 +379,10 @@ class GpBinaryReader {
     }
     bar.repeatStart = flags & 0x04 != 0;
     if (flags & 0x08 != 0) {
+      // The repeat count as Guitar Pro shows it ("x4"); GPIF `count` holds
+      // the same number for the same bar.
       final count = _r.i8();
-      // GP5 stores the number of repeats; GP3/GP4 the number of times the
-      // section is played.
-      bar.repeatCount = (_major >= 5 ? count + 1 : count).clamp(2, 100);
+      bar.repeatCount = count < 2 ? 2 : (count > 100 ? 100 : count);
     }
     if (_major < 5 && flags & 0x10 != 0) {
       final ending = _r.u8();

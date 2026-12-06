@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 
 import 'generators.dart';
+import 'gp_generator.dart';
 import 'mutators.dart';
 import 'targets.dart';
 import 'worker.dart';
@@ -48,6 +49,7 @@ class Corpus {
     if (lower.endsWith('.mei')) return InputKind.mei;
     if (lower.endsWith('.gabc')) return InputKind.gabc;
     if (lower.endsWith('.mxl')) return InputKind.mxl;
+    if (RegExp(r'\.gp[345]$').hasMatch(lower)) return InputKind.guitarPro;
     return null;
   }
 
@@ -73,6 +75,7 @@ class Corpus {
     final dirs = <String>[
       '${root.path}/test/fuzz/corpus',
       '${root.path}/test/fuzz/regressions',
+      '${root.path}/test/fixtures/guitarpro',
       '${root.path}/../../test/parsers/fixtures',
       '${root.path}/../../example/assets',
     ];
@@ -256,7 +259,22 @@ Object nextInput(InputKind kind, Corpus corpus, math.Random r) {
       return mutateText(base, kind, r, dict, seeds);
     case InputKind.mxl:
       return _nextMxl(corpus, r);
+    case InputKind.guitarPro:
+      return _nextGuitarPro(corpus, r);
   }
+}
+
+Object _nextGuitarPro(Corpus corpus, math.Random r) {
+  final seeds = corpus.seeds[InputKind.guitarPro]!;
+  final roll = r.nextInt(100);
+  if (roll < 35) return generateGuitarPro(r);
+  final base = roll < 65 || seeds.isEmpty
+      ? generateGuitarPro(r)
+      : pick(r, seeds) as Uint8List;
+  var out = mutateBytes(base, r);
+  if (r.nextBool()) out = mutateBytes(out, r);
+  if (r.nextInt(4) == 0) out = mutateBytes(out, r);
+  return out;
 }
 
 Object _nextMxl(Corpus corpus, math.Random r) {

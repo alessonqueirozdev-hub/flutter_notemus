@@ -6,6 +6,20 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — Guitar Pro 3, 4 and 5 import
+
+- `GuitarProParser` (in `notemus_core`) reads `.gp3`, `.gp4` and `.gp5`
+  files: every track becomes a tablature staff with its tuning, capo and
+  techniques, or, with `withNotation: true`, a notation staff and its linked
+  tab staff. Header, lyrics, tempo changes, key and time signatures, repeats
+  and alternate endings, markers, directions, voice 2, tuplets, grace notes,
+  chord diagrams, dynamics, accents and every fretted-string effect are read.
+  See the Guitar Pro section of the README for what is not kept.
+- `NotationFormat.guitarPro`, `NotationFileFormat.guitarPro`,
+  `NotationParser.parseStaffBytes`.
+- `TabTechniques.slap` and `pop`, `Barline.repeatTimes` and
+  `MusicText.chordShape`: optional model fields the import fills.
+
 ### Added — tablature is drawn as tablature (#45)
 
 - A staff with a `tabTuning`, or whose first clef is `ClefType.tab6`/`tab4`
