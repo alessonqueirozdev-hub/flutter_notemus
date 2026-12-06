@@ -18,7 +18,8 @@ enum InputKind {
   json('json'),
   simpleJson('simple.json'),
   gabc('gabc'),
-  mxl('mxl');
+  mxl('mxl'),
+  abc('abc');
 
   const InputKind(this.extension);
 
@@ -198,6 +199,39 @@ final List<FuzzTarget> allTargets = <FuzzTarget>[
     (i) => TargetOutput(
       SimpleJsonParser.parseSingleElement(_text(i)) == null ? 0 : 1,
     ),
+  ),
+
+  // ABC.
+  FuzzTarget(
+    'abc.scoreFromAbc',
+    InputKind.abc,
+    (i) => _score(AbcParser.scoreFromAbc(_text(i))),
+  ),
+  FuzzTarget('abc.parseTunes', InputKind.abc, (i) {
+    final tunes = AbcParser.parseTunes(_text(i));
+    var size = 1;
+    for (final t in tunes) {
+      size += scoreSize(t.score);
+    }
+    return TargetOutput(size, () {
+      var events = 0;
+      for (final t in tunes) {
+        events += sequenceSize(MidiMapper.fromScore(t.score));
+      }
+      return events;
+    });
+  }),
+  FuzzTarget('abc.roundTrip', InputKind.abc, (i) {
+    // Whatever the importer accepts, the exporter writes and the importer
+    // reads back.
+    final score = AbcParser.scoreFromAbc(_text(i));
+    final again = AbcParser.scoreFromAbc(AbcExporter.scoreToAbc(score));
+    return TargetOutput(scoreSize(score) + scoreSize(again));
+  }),
+  FuzzTarget(
+    'notation.parseStaff(abc)',
+    InputKind.abc,
+    (i) => _staff(NotationParser.parseStaff(_text(i))),
   ),
 
   // GABC.

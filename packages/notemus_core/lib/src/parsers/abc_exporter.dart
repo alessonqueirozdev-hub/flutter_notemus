@@ -35,16 +35,19 @@ class AbcExporter {
   /// form the importer reads back differently. Kept in sync with the code and
   /// with the README.
   static const List<String> notExported = <String>[
-    'Barline types ABC has no symbol for (heavy, heavy-heavy, tick, short): '
-        'written as a plain bar line',
-    'Barline elements in the middle of a bar, a single barline stored as an '
-        'element, and bar lines in any voice but the first of a staff',
+    'Barline elements in the middle of a bar, and bar lines in any voice but '
+        'the first of a staff (bar lines ABC has no symbol for are kept with '
+        '[I:notemus-bar left=... right=...])',
     'Volta ends: ABC ends an ending at the next repeat, double or final bar '
         'line, so an ending stopped elsewhere comes back stopped there',
     'Accidentals: an alteration that differs from the key and the bar without '
         'a printed accidental (a tie across voices, say) comes back with one',
-    'Note.accidentalParenthesis, Note.alternatePitch, Note.crossStaffMove, '
-        'Note.dynamicElement, Note.techniques, tablature fields',
+    'Note.accidentalParenthesis, Note.alternatePitch, Note.dynamicElement, '
+        'Note.techniques, tablature fields, and a chord whose notes sit on '
+        'different staves (Note.crossStaffMove is written as !xstaff+1!)',
+    'Slur numbers: ABC nests slurs, so they are numbered again on import',
+    'Ties and accidentals between two voices: ABC keeps both per voice',
+    'Beams that continue across a bar line',
     'Ornament.text, Ornament.alternatePitch and Ornament.above',
     'Overlapping (not nested) slurs, slurs on rests and slur numbers beyond '
         'the order ABC nests them in',
@@ -252,9 +255,10 @@ class _AbcWriter {
       }
     }
     final firstKey = openings.first.key;
-    final clef = needsVoiceLines
+    final firstClef = openings.first.clef?.clefType ?? ClefType.treble;
+    final clef = needsVoiceLines || firstClef == ClefType.treble
         ? ''
-        : ' clef=${abcClefFor(openings.first.clef?.clefType ?? ClefType.treble).name}';
+        : ' clef=${abcClefFor(firstClef).name}';
     out.write('K:${firstKey == null ? 'none' : _keyToken(firstKey)}$clef\n');
 
     // The body, in chunks of bars that share a line.
@@ -398,8 +402,9 @@ class _AbcWriter {
     ({Clef? clef, KeySignature? key, TimeSignature? meter}) opening,
   ) {
     final staff = staves[v.staffIndex];
+    final clefType = opening.clef?.clefType ?? ClefType.treble;
     final params = <String>[
-      'clef=${abcClefFor(opening.clef?.clefType ?? ClefType.treble).name}',
+      if (clefType != ClefType.treble) 'clef=${abcClefFor(clefType).name}',
     ];
     if (v.primary) {
       if (staff.name != null) {
@@ -414,7 +419,7 @@ class _AbcWriter {
         params.add('transpose=${t.semitones}');
       }
     }
-    return ' ${params.join(' ')}';
+    return params.isEmpty ? '' : ' ${params.join(' ')}';
   }
 
   // ------------------------------------------------------------ tokens
@@ -718,6 +723,25 @@ class _AbcWriter {
       }
     } else if (measure.number != null) {
       line.write('[I:setbarnb ${measure.number}] ');
+    }
+    // Bar lines the separators cannot spell.
+    final bars = _barsOf(measure, m, staff);
+    if (bars.left != null && bars.left != BarlineType.repeatForward) {
+      flags.add('left=${bars.left!.name}');
+    }
+    const spelled = {
+      BarlineType.double,
+      BarlineType.lightLight,
+      BarlineType.final_,
+      BarlineType.lightHeavy,
+      BarlineType.heavyLight,
+      BarlineType.dashed,
+      BarlineType.none,
+      BarlineType.repeatBackward,
+      BarlineType.repeatBoth,
+    };
+    if (bars.right != null && !spelled.contains(bars.right)) {
+      flags.add('right=${bars.right!.name}');
     }
     if (flags.isNotEmpty) line.write('[I:notemus-bar ${flags.join(' ')}] ');
   }
@@ -1080,6 +1104,7 @@ class _SequenceWriter {
     if (e is Note && e.tremoloStrokes > 0) {
       b.write('!${'/' * e.tremoloStrokes.clamp(1, 4)}!');
     }
+    b.write(_crossStaff(e));
     for (final x in after) {
       b.write(x is Caesura ? '!caesura!' : '!breath!');
       if (x is Breath && x.type != BreathType.comma) {
@@ -1118,6 +1143,24 @@ class _SequenceWriter {
         ),
       );
     }
+  }
+
+  /// `!xstaff+1!` for a note drawn on another staff.
+  String _crossStaff(MusicalElement e) {
+    int move;
+    if (e is Note) {
+      move = e.crossStaffMove;
+    } else if (e is Chord && e.notes.isNotEmpty) {
+      move = e.notes.first.crossStaffMove;
+      if (e.notes.any((n) => n.crossStaffMove != move)) {
+        w.warn('a chord split across staves is drawn on one staff.');
+      }
+    } else {
+      return '';
+    }
+    if (move == 0) return '';
+    final m = move.clamp(-4, 4);
+    return '!xstaff${m > 0 ? '+' : ''}$m!';
   }
 
   ({int starts, int ends}) _slursOf(MusicalElement e) {
@@ -1259,6 +1302,7 @@ class _SequenceWriter {
         final name = abcOrnamentName(o.type);
         if (name != null) b.write('!$name!');
       }
+      b.write(_crossStaff(e));
       final saved = v.lastTones;
       final length = _AbcWriter.lengthToken(
         abcDurationLength(_durationOfEvent(e)),

@@ -451,6 +451,13 @@ class AbcTremoloDecoration extends AbcDecoration {
   final int strokes;
 }
 
+/// Draws the next note on another staff (`!xstaff+1!`, `!xstaff-1!`); not in
+/// ABC 2.1, written by the exporter for `Note.crossStaffMove`.
+class AbcCrossStaffDecoration extends AbcDecoration {
+  const AbcCrossStaffDecoration(this.move);
+  final int move;
+}
+
 /// Read and dropped: the end of a spanner the model keeps only the start of,
 /// fingerings, phrase marks, `!invisible!`, ...
 class AbcIgnoredDecoration extends AbcDecoration {
@@ -617,6 +624,10 @@ AbcDecoration? abcDecoration(String name) {
       return const AbcTremoloDecoration(4);
   }
   if (RegExp(r'^[0-5]$').hasMatch(name)) return const AbcIgnoredDecoration();
+  final xstaff = RegExp(r'^xstaff([+-][1-4])$').firstMatch(name);
+  if (xstaff != null) {
+    return AbcCrossStaffDecoration(int.parse(xstaff.group(1)!));
+  }
   const ignored = {
     'crescendo)',
     '<)',

@@ -698,6 +698,100 @@ String _accid(math.Random r) => r.nextInt(5) == 0
     ? ' accid="${pick(r, ['s', 'f', 'n', 'x', 'ff', 'ss', 'su', 'fd', 'bogus'])}"'
     : '';
 
+// ------------------------------------------------------------------ ABC ----
+
+/// A random, plausible ABC 2.1 tune (sometimes several, sometimes several
+/// voices).
+String generateAbc(math.Random r) {
+  final b = StringBuffer();
+  for (var t = 0, tunes = r.nextInt(6) == 0 ? 2 : 1; t < tunes; t++) {
+    if (t > 0) b.write('\n');
+    b.write('X:${t + 1}\nT:Tune ${r.nextInt(99)}\n');
+    if (r.nextBool()) b.write('C:Someone\n');
+    b.write(
+      'M:${pick(r, ['4/4', '3/4', '6/8', 'C', 'C|', '2+3/8', 'none'])}\n',
+    );
+    if (r.nextInt(4) > 0) b.write('L:${pick(r, ['1/8', '1/4', '1/16'])}\n');
+    if (r.nextBool()) {
+      b.write('Q:${pick(r, ['1/4=100', '"Allegro" 1/4=132', '3/8=60'])}\n');
+    }
+    final voices = r.nextInt(4) == 0 ? 2 + r.nextInt(2) : 1;
+    if (voices > 1 && r.nextBool()) {
+      b.write('%%score ${pick(r, ['(1 2) 3', '{1 | 2} 3', '[1 2 3]'])}\n');
+    }
+    for (var v = 1; v < voices + 1 && voices > 1; v++) {
+      b.write(
+        'V:$v ${pick(r, ['clef=treble', 'clef=bass', 'name="V$v"', ''])}\n',
+      );
+    }
+    b.write(
+      'K:${pick(r, ['C', 'G', 'Dm', 'Bb', 'F#mix', 'Ador', 'none', 'D clef=bass'])}\n',
+    );
+    for (var v = 1; v <= voices; v++) {
+      if (voices > 1) b.write('V:$v\n');
+      for (var line = 0, lines = 1 + r.nextInt(3); line < lines; line++) {
+        final syllables = <String>[];
+        for (var bar = 0, bars = 1 + r.nextInt(4); bar < bars; bar++) {
+          for (var e = 0, events = 1 + r.nextInt(6); e < events; e++) {
+            if (r.nextInt(5) == 0) b.write(' ');
+            final roll = r.nextInt(20);
+            if (roll == 0) {
+              b.write('(3');
+            } else if (roll == 1) {
+              b.write('{${pick(r, ['g', '/ag', 'fg'])}}');
+            } else if (roll == 2) {
+              b.write(
+                pick(r, [
+                  '!p!',
+                  '!trill!',
+                  '.',
+                  '~',
+                  '!<(!',
+                  '"^x"',
+                  '"Am"',
+                  'T',
+                  'H',
+                ]),
+              );
+            } else if (roll == 3) {
+              b.write('(');
+            }
+            if (r.nextInt(8) == 0) {
+              b.write('[${pick(r, ['CEG', 'DF^A', 'c-e'])}]');
+            } else if (r.nextInt(10) == 0) {
+              b.write(pick(r, ['z', 'x', 'y']));
+            } else {
+              b.write(pick(r, ['', '', '', '^', '_', '=', '^^']));
+              b.write('ABCDEFGabcdefg'[r.nextInt(14)]);
+              b.write(pick(r, ['', '', ',', "'", ',,']));
+              syllables.add(pick(r, ['la', 'ti-', 'do', '_', '*']));
+            }
+            b.write(pick(r, ['', '', '2', '/', '3', '3/2', '4']));
+            if (r.nextInt(10) == 0) b.write(pick(r, ['-', ')', '>', '<']));
+          }
+          b.write(
+            pick(r, [
+              ' | ',
+              '|',
+              ' || ',
+              ' :| ',
+              ' |: ',
+              ' |1 ',
+              ' :|2 ',
+              ' |] ',
+              ' & ',
+            ]),
+          );
+        }
+        b.write(pick(r, ['', '', r'\\', r'$']));
+        b.write('\n');
+        if (r.nextInt(3) == 0) b.write('w:${syllables.join(' ')}\n');
+      }
+    }
+  }
+  return b.toString();
+}
+
 // ----------------------------------------------------------------- GABC ----
 
 /// A random, plausible GABC document.

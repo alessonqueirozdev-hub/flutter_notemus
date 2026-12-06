@@ -190,6 +190,7 @@ class _Event extends _Item {
   final List<ArticulationType> articulations = [];
   final List<OrnamentType> ornaments = [];
   int tremolo = 0;
+  int crossStaff = 0;
   final List<SlurEvent> slurs = [];
   BeamType? beam;
   final Map<int, Syllable> lyrics = SplayTreeMap();
@@ -226,7 +227,12 @@ class _Bar {
   final Set<String> flags = {};
   bool spacer = false;
 
-  bool get isEmpty => !spacer && segments.every((s) => s.isEmpty);
+  /// No note, rest or spacer yet: what is there (a key change, a text) still
+  /// belongs to the bar that starts at the next note.
+  bool get isEmpty =>
+      !spacer && segments.every((s) => s.every((i) => i is _Element));
+
+  bool get hasItems => spacer || segments.any((s) => s.isNotEmpty);
 }
 
 class _OpenSlur {
@@ -329,6 +335,7 @@ class _AbcTuneReader {
   AbcClef? headerClef;
   int headerOctave = 0;
   int headerMiddleShift = 0;
+  int? headerTranspose;
   TempoMark? headerTempo;
   bool inBody = false;
 
@@ -465,6 +472,7 @@ class _AbcTuneReader {
     if (parsed.clef != null) headerClef = parsed.clef;
     if (parsed.octave != null) headerOctave = parsed.octave!;
     if (parsed.middleShift != null) headerMiddleShift = parsed.middleShift!;
+    if (parsed.transpose != null) headerTranspose = parsed.transpose;
   }
 
   void _startBody() {
@@ -950,6 +958,7 @@ class _AbcTuneReader {
     v.clef = headerClef ?? abcClefFor(ClefType.treble);
     v.octaveShift = headerOctave;
     v.middleShift = headerMiddleShift;
+    v.transpose = headerTranspose;
     v.bar = _Bar(barSerial++);
     final params = voiceParams[v.id];
     if (params != null) _applyVoiceParams(v, params);
@@ -1375,7 +1384,7 @@ class _AbcTuneReader {
     while (v.tuplets.isNotEmpty) {
       _closeTuplet(v);
     }
-    if (!v.bar.isEmpty || v.bars.isEmpty) {
+    if (v.bar.hasItems || v.bars.isEmpty) {
       _pushBar(v);
     }
     if (v.openVolta != null && v.bars.isNotEmpty) {
@@ -1573,6 +1582,7 @@ class _AbcTuneReader {
       measure.breakBefore = m == 0 ? MeasureBreak.none : breakBefore;
       // Bar flags and numbers, from the staff's first voice.
       final flags = primaryBar?.flags ?? const <String>{};
+      _barlineFlags(measure, flags, staffVoices.length);
       final length = primaryBar == null
           ? 0.0
           : _barLength(primaryBar.segments.first);
@@ -1613,6 +1623,40 @@ class _AbcTuneReader {
               diatonic: _diatonicFor(first.transpose!),
             ),
     );
+  }
+
+  /// Bar lines ABC has no symbol for, from `[I:notemus-bar left=... right=...]`.
+  void _barlineFlags(Measure measure, Set<String> flags, int voiceCount) {
+    BarlineType? typeOf(String prefix) {
+      for (final f in flags) {
+        if (f.startsWith(prefix)) {
+          final name = f.substring(prefix.length);
+          for (final t in BarlineType.values) {
+            if (t.name == name) return t;
+          }
+        }
+      }
+      return null;
+    }
+
+    final left = typeOf('left=');
+    final right = typeOf('right=');
+    if (left == null && right == null) return;
+    final List<MusicalElement> list;
+    if (measure is MultiVoiceMeasure && measure.voices.isNotEmpty) {
+      final first = measure.sortedVoices.first;
+      list = first.elements;
+      if (left != null) {
+        measure.elements.insert(0, Barline(type: left));
+      }
+    } else {
+      list = measure.elements;
+      if (left != null) list.insert(0, Barline(type: left));
+    }
+    if (right != null) {
+      // In place of the plain bar line the separator stood for.
+      list.add(Barline(type: right));
+    }
   }
 
   static int _diatonicFor(int semitones) {
@@ -1853,6 +1897,7 @@ class _AbcTuneReader {
               tremoloStrokes: firstPart ? e.tremolo : 0,
               isGraceNote: e.grace,
               syllables: firstPart ? syllables : null,
+              crossStaffMove: e.crossStaff,
             ),
           );
         case _Kind.chord:
@@ -1869,6 +1914,7 @@ class _AbcTuneReader {
                 voice: voiceNumber,
                 isGraceNote: e.grace,
                 syllables: i == 0 && firstPart ? syllables : null,
+                crossStaffMove: e.crossStaff,
               ),
             );
           }
@@ -1911,6 +1957,17 @@ class _AbcTuneReader {
 /// Reads one music line of one voice.
 class _Scanner {
   _Scanner(this.r, this.v, this.s);
+
+  static final RegExp _plusPattern = RegExp(r'\+([A-Za-z0-9.()<>/^]{1,24})\+');
+  static final RegExp _inlineFieldPattern = RegExp(r'\[([A-Za-z]):([^\]]*)\]');
+  static final RegExp _colonsPattern = RegExp(r':+');
+  static final RegExp _voltaPattern = RegExp(r'[0-9][0-9,\-]*');
+  static final RegExp _barPattern = RegExp(
+    r'(:*)(\[\|\]|\.\||\[\||\|\]|\|\||\|)(:*)',
+  );
+
+  static bool _isDigit(String ch) =>
+      ch.length == 1 && ch.codeUnitAt(0) >= 0x30 && ch.codeUnitAt(0) <= 0x39;
 
   final _AbcTuneReader r;
   _Voice v;
@@ -1968,7 +2025,7 @@ class _Scanner {
             i++;
           }
         case '(':
-          if (RegExp(r'[0-9]').hasMatch(peek())) {
+          if (_isDigit(peek())) {
             _tuplet();
           } else {
             v.pendingSlurs++;
@@ -2150,7 +2207,7 @@ class _Scanner {
   }
 
   void _plusDecoration() {
-    final m = RegExp(r'\+([A-Za-z0-9.()<>/^]{1,24})\+').matchAsPrefix(s, i);
+    final m = _plusPattern.matchAsPrefix(s, i);
     if (m == null) {
       r.warnOnce('plus', 'a stray "+" was ignored.');
       i++;
@@ -2193,6 +2250,8 @@ class _Scanner {
           if (!e.ornaments.contains(type)) e.ornaments.add(type);
         case AbcTremoloDecoration(:final strokes):
           e.tremolo = strokes;
+        case AbcCrossStaffDecoration(:final move):
+          e.crossStaff = move;
         case AbcAfterDecoration(:final build):
           e.after.add(build());
         default:
@@ -2210,12 +2269,12 @@ class _Scanner {
       _barline();
       return;
     }
-    if (RegExp(r'[0-9"]').hasMatch(next)) {
+    if (_isDigit(next) || next == '"') {
       i++;
       _volta();
       return;
     }
-    final field = RegExp(r'\[([A-Za-z]):([^\]]*)\]').matchAsPrefix(s, i);
+    final field = _inlineFieldPattern.matchAsPrefix(s, i);
     if (field != null) {
       i = field.end;
       _inlineField(field.group(1)!, field.group(2)!);
@@ -2262,13 +2321,11 @@ class _Scanner {
   // ----------------------------------------------------------- barlines
 
   void _barline() {
-    final m = RegExp(
-      r'(:*)(\[\|\]|\.\||\[\||\|\]|\|\||\|)(:*)',
-    ).matchAsPrefix(s, i);
+    final m = _barPattern.matchAsPrefix(s, i);
     String token;
     if (m == null) {
       // "::" and ":|" handled by the general form below.
-      final simple = RegExp(r':+').matchAsPrefix(s, i)!;
+      final simple = _colonsPattern.matchAsPrefix(s, i)!;
       token = simple.group(0)!;
       i = simple.end;
     } else {
@@ -2308,7 +2365,7 @@ class _Scanner {
     }
     _closeBar(right, left);
     // A volta right after the bar: |1, :|2, |[1 (handled by '[').
-    if (!atEnd && RegExp(r'[0-9]').hasMatch(c)) {
+    if (!atEnd && _isDigit(c)) {
       _volta();
     }
   }
@@ -2358,7 +2415,7 @@ class _Scanner {
       _startVolta(number, spec);
       return;
     }
-    final m = RegExp(r'[0-9][0-9,\-]*').matchAsPrefix(s, i)!;
+    final m = _voltaPattern.matchAsPrefix(s, i)!;
     spec = m.group(0)!;
     i = m.end;
     final first = RegExp(r'\d+').firstMatch(spec)!.group(0)!;
@@ -2633,7 +2690,7 @@ class _Scanner {
           type = sign == '^'
               ? AccidentalType.doubleSharp
               : AccidentalType.doubleFlat;
-        } else if (!atEnd && (RegExp(r'[0-9/]').hasMatch(c))) {
+        } else if (!atEnd && (_isDigit(c) || c == '/')) {
           // Microtones: ^/ ^3/2 _/ ...
           final n = _number() ?? 1;
           var d = 1;
