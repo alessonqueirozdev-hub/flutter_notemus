@@ -128,6 +128,7 @@ final abc = AbcExporter.scoreToAbc(score);            // and back
 | MEI 5 (`.mei`) | ✅ | ✅ | ✅ |
 | ABC 2.1 (`.abc`) | ✅ | ✅ | ✅ (first tune) |
 | Notemus JSON (`.json`) | ✅ | ✅ | ✅ |
+| Guitar Pro 3–5 (`.gp3`, `.gp4`, `.gp5`) | ✅ | — | ✅ (read) |
 | GABC (Gregorian chant) | ✅ | — | — |
 | MIDI (`.mid`) | — | ✅ | ✅ |
 
