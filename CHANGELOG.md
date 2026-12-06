@@ -6,6 +6,15 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — MuseScore files (`.mscx`, `.mscz`)
+
+- `MuseScoreParser` (from `notemus_core`) imports MuseScore 3 and 4 files,
+  and MuseScore 2 on a best-effort basis; `MuseScoreExporter` writes MuseScore
+  4 `.mscx` and `.mscz` that read back to the same model. Both are reachable
+  through `NotationConverter` (`NotationFileFormat.mscx`, `.mscz`) and
+  `NotationParser`. See the notemus_core changelog for what is read and what
+  is not kept.
+
 ### Added — ABC notation import and export
 
 - ABC 2.1 is read and written through `notemus_core`: `AbcParser` (every tune

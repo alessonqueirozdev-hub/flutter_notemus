@@ -106,7 +106,8 @@ alternate pitches, voice and beaming hints, page layout, and the mensural,
 neume and tablature-only elements (written, not read back). Barlines
 `heavyLight`, `tick` and `short_` have no MEI 5.1 form.
 `NotationConverter.convert(bytes, from, to)` converts between MusicXML,
-`.mxl`, MEI, ABC and JSON in both directions, and to MIDI. Full analysis:
+`.mxl`, MEI, MuseScore (`.mscx`, `.mscz`), ABC and JSON in both directions,
+and to MIDI. Full analysis:
 [`doc/MEI_V5_AUDIT.md`](doc/MEI_V5_AUDIT.md), which separates *model only* /
 *parsed* / *rendered* / *exported* / *round-trippable* per module.
 
@@ -127,6 +128,7 @@ final abc = AbcExporter.scoreToAbc(score);            // and back
 | Compressed MusicXML (`.mxl`) | ✅ | ✅ | ✅ |
 | MEI 5 (`.mei`) | ✅ | ✅ | ✅ |
 | ABC 2.1 (`.abc`) | ✅ | ✅ | ✅ (first tune) |
+| MuseScore 2–4 (`.mscx`, `.mscz`) | ✅ (2.x best effort) | ✅ (4.x) | ✅ |
 | Notemus JSON (`.json`) | ✅ | ✅ | ✅ |
 | Guitar Pro 3–8 (`.gp3`–`.gp5`, `.gpx`, `.gp`) | ✅ | ✅ (`.gp`) | ✅ |
 | GABC (Gregorian chant) | ✅ | — | — |
@@ -1275,7 +1277,19 @@ final autoDetected = NotationParser.parseStaff(sourceString);
 // A MusicXML FILE as bytes: compressed .mxl (MuseScore, Finale, Sibelius and
 // Dorico save this by default) or plain .musicxml/.xml, told apart by content.
 final score = MusicXMLParser.scoreFromBytes(await file.readAsBytes());
+
+// A MuseScore file: .mscz (zipped, MuseScore's default) or .mscx.
+final song = MuseScoreParser.scoreFromBytes(await mscz.readAsBytes());
+final mscz4 = MuseScoreExporter.scoreToMscz(song); // MuseScore 4 file
 ```
+
+`MuseScoreParser` reads MuseScore 3 and 4 in full and MuseScore 2 on a
+best-effort basis; `MuseScoreExporter` writes MuseScore 4. Both are written
+from the file format as MuseScore saves it, not from MuseScore's (GPL)
+source. On the 320 songs of the OpenScore Lieder corpus every `.mscx` and
+`.mscz` reads, and what `MuseScoreExporter` writes reads back to the same model
+(see `MuseScoreExporter.notExported` and the notemus_core changelog for what
+is not kept).
 
 ### MIDI Mapping and Export
 

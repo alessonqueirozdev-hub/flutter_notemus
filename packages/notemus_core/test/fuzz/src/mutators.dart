@@ -405,19 +405,26 @@ String _mutateJsonTree(
   } on FormatException {
     return s;
   }
-  // Collect every container, then mutate one of its children.
+  // Collect every container, then mutate one of its children. The walk is
+  // iterative (pre-order, as the recursive one was): a mutated document can
+  // nest thousands of levels deep, which the importers refuse by
+  // ImportLimits.maxNestingDepth but a recursive walk here overflowed the
+  // harness's own stack first.
+  // jsonEncode below recurses too, so a tree deeper than any importer reads
+  // is returned unmutated.
   final containers = <Object>[];
-  void walk(Object? node) {
+  final pending = <(Object?, int)>[(tree, 0)];
+  while (pending.isNotEmpty) {
+    final (node, depth) = pending.removeLast();
+    if (depth > 1000) return s;
     if (node is Map<String, dynamic>) {
       containers.add(node);
-      node.values.forEach(walk);
+      pending.addAll([for (final v in node.values) (v, depth + 1)].reversed);
     } else if (node is List<dynamic>) {
       containers.add(node);
-      node.forEach(walk);
+      pending.addAll([for (final v in node) (v, depth + 1)].reversed);
     }
   }
-
-  walk(tree);
   if (containers.isEmpty) {
     final result = mutate(tree, r);
     if (identical(result, _delete)) return '';
@@ -780,10 +787,8 @@ String mutateText(
 }) {
   final pool = <TextMutator>[
     ...textMutators(dict, sameKindSeeds),
-    if (kind == InputKind.musicXml || kind == InputKind.mei)
-      ...xmlMutators(dict),
-    if (kind == InputKind.musicXml || kind == InputKind.mei)
-      ...xmlMutators(dict),
+    if (kind.isXml) ...xmlMutators(dict),
+    if (kind.isXml) ...xmlMutators(dict),
     if (kind == InputKind.json || kind == InputKind.simpleJson)
       ...jsonMutators(),
     if (kind == InputKind.json || kind == InputKind.simpleJson)

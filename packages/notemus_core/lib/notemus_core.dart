@@ -57,6 +57,8 @@ export 'src/parsers/guitarpro/guitar_pro_parser.dart'
 export 'src/parsers/json_parser.dart';
 export 'src/parsers/mei_exporter.dart' show MeiExporter;
 export 'src/parsers/mei_parser.dart';
+export 'src/parsers/musescore_exporter.dart' show MuseScoreExporter;
+export 'src/parsers/musescore_parser.dart';
 export 'src/parsers/musicxml_parser.dart';
 export 'src/parsers/notation_converter.dart';
 export 'src/parsers/notation_format.dart';
