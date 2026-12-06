@@ -25,5 +25,9 @@ enum BarlineType {
 class Barline extends MusicalElement {
   final BarlineType type;
 
-  Barline({this.type = BarlineType.single});
+  /// How many times the section closed by a repeat barline is played, when
+  /// the source says (Guitar Pro "repeat x3"). Null means the usual twice.
+  final int? repeatTimes;
+
+  Barline({this.type = BarlineType.single, this.repeatTimes});
 }

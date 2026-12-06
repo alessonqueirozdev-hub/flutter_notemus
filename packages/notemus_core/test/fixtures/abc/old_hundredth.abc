@@ -1,0 +1,24 @@
+%abc-2.1
+% Melody "Old Hundredth" (Genevan Psalter, 1551), public domain.
+% Four-part setting written for the notemus_core test suite, CC0-1.0.
+% Two staves with two voices each, joined by %%score, and a closing
+% fermata.
+X:100
+T:Old Hundredth
+C:Louis Bourgeois (melody)
+M:3/2
+L:1/2
+%%score {(S A) | (T B)}
+V:S clef=treble name="Choir"
+V:A clef=treble
+V:T clef=bass
+V:B clef=bass
+K:G
+V:S
+G | G F E | D G A | !fermata!B3 |]
+V:A
+D | D D C | B, D D | !fermata!D3 |]
+V:T
+B, | B, A, G, | G, B, A, | !fermata!G,3 |]
+V:B
+G, | G, D, C, | G,, G, D, | !fermata!G,,3 |]

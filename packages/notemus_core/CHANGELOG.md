@@ -41,6 +41,74 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   `tool/verovio_check.py` also checks `.krn` files and runs each file in its
   own process, so a crash inside Verovio fails one file, not the run.
 
+### Added — ABC notation import and export
+
+- `AbcParser` reads ABC 2.1 (abcnotation.com/wiki/abc:standard:v2.1):
+  `parseTunes` (every tune of a file), `scoreFromAbc`/`tuneFromAbc` (one tune,
+  picked by its `X:` number), `tuneNumbers`, `parseStaff`. Header fields
+  (`X T C L M K Q V P W`, the rest into `Score.metadata` as `abc.*`), meters
+  (`C`, `C|`, `none`, additive), keys with modes, explicit accidentals,
+  `clef=`, `middle=`, `octave=`, `transpose=`, voices with names and clefs,
+  `%%score`/`%%staves` (voices on one staff, braces, brackets, joined bar
+  lines), lengths and broken rhythm, rests `z x Z X`, spacer `y`, chords,
+  ties, nested slurs, grace notes and acciaccaturas, tuplets `(p:q:r`,
+  decorations (`!…!` and `.~HLMOPSTuv`, redefinable with `U:`), chord
+  symbols (`HarmonicLabel`) and annotations, every bar line, repeats and
+  endings, line breaks (`\`, `$`, `I:linebreak`), voice overlay `&`, inline
+  fields and `w:` lyrics with verses.
+- `AbcExporter.scoreToAbc`, `staffToAbc` and `scoresToAbc` write ABC 2.1 that
+  `AbcParser` reads back to the same model; what ABC cannot hold is listed in
+  `AbcExporter.notExported`.
+- `NotationFormat.abc` (detected by `NotationParser`) and
+  `NotationFileFormat.abc` (`.abc`) in `NotationConverter`.
+- Every ABC entry point runs inside the import guard and throws only
+  `FormatException`; the ABC targets join the fuzz suite (mutation and a
+  grammar generator), and `tool/abc_round_trip.dart` measures MusicXML →
+  ABC → model on a corpus.
+
+### Added — Guitar Pro 6, 7 and 8 import, `.gp` export
+
+- `.gpx` (Guitar Pro 6): a pure-Dart BCFZ decompressor and BCFS file-system
+  reader, bounded by `ImportLimits` (declared size, compression ratio, sector
+  indices).
+- `.gp` (Guitar Pro 7/8): `Content/score.gpif` read through the `.mxl` ZIP
+  reader and its zip-bomb guards (new `readZipEntry`, internal).
+- One GPIF reader for both: score header, master track (tempo automations,
+  anacrusis), master bars (key, time, repeats, alternate endings, sections,
+  double bars, directions), tracks (GP6 and GP7 layouts: tuning, capo, MIDI,
+  lyrics, chord diagrams), up to four voices, beats (rhythm, tuplets, grace,
+  dynamic, text, tremolo, lyrics, pick stroke, slap, pop) and notes (string,
+  fret, spelling, ties, accents, ghost, dead, palm mute, let ring, vibrato,
+  slides, hammer-on/pull-off, harmonics, bends, trill, tap). Ids shared by
+  many bars are capped against the document size.
+- `GuitarProExporter.scoreToGp` / `scoreToGpif`: `.gp` export, read back by
+  the importer to the same model; what GPIF cannot hold is reported through
+  `warnings`.
+- `NotationFileFormat.guitarPro` reads `.gpx` and `.gp` and writes `.gp`.
+- Fuzz targets for `.gpx`, `.gp` and the re-export of both binary and GPIF
+  input.
+
+### Added — Guitar Pro 3, 4 and 5 import
+
+- `GuitarProParser.scoreFromBytes` / `parseStaff` / `detectFormat` and
+  `GuitarProFormat`: `.gp3`, `.gp4` and `.gp5` onto tablature staves (tuning,
+  capo, string count), with an optional linked notation staff per track.
+  Read: header and notices, track lyrics, tempo and tempo changes, key and
+  time signatures, repeats with their count, alternate endings, markers,
+  double bars, GP5 directions; per beat duration, dots, tuplets, rests, empty
+  beats, voice 2, chord diagrams, text; per note string, fret, ties, dead and
+  ghost notes, accents, dynamics, bends, hammer-on/pull-off, slides,
+  harmonics, vibrato, palm mute, let ring, grace notes, tremolo picking,
+  trills, tapping, slap, pop and pick strokes.
+- The binary reader bounds-checks every read and caps every count; it runs
+  under `guardImport` like every importer and throws only `FormatException`.
+  The Guitar Pro formats are fuzz targets (seed files, byte mutation and a
+  structured binary generator).
+- `NotationFormat.guitarPro`, `NotationFileFormat.guitarPro` (read only) and
+  `NotationParser.parseStaffBytes`.
+- Model: `TabTechniques.slap` and `pop`, `Barline.repeatTimes`,
+  `MusicText.chordShape`.
+
 ### Added — pages
 
 - `PageFormat`, `PaperSize`, `PageOrientation`, `PageMargins`, `StaffSize`

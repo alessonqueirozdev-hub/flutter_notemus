@@ -63,6 +63,16 @@ void main() {
         case NotationFileFormat.json:
           final back = NotationConverter.read(bytes, NotationFileFormat.json);
           expect(back.allStaves.length, reference.allStaves.length);
+        case NotationFileFormat.abc:
+          final back = NotationConverter.read(bytes, NotationFileFormat.abc);
+          expect(SigDiff(reference, back).agreement, greaterThan(0.95));
+        case NotationFileFormat.guitarPro:
+          expect(bytes.sublist(0, 2), [0x50, 0x4B]); // "PK"
+          final back = NotationConverter.read(
+            bytes,
+            NotationFileFormat.guitarPro,
+          );
+          expect(back.allStaves.length, reference.allStaves.length);
         case NotationFileFormat.humdrum:
           final back = NotationConverter.read(
             bytes,

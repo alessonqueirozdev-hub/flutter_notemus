@@ -19,6 +19,10 @@ enum InputKind {
   simpleJson('simple.json'),
   gabc('gabc'),
   mxl('mxl'),
+  guitarPro('gp5'),
+  gpx('gpx'),
+  gp('gp'),
+  abc('abc'),
   kern('krn');
 
   const InputKind(this.extension);
@@ -27,7 +31,11 @@ enum InputKind {
   final String extension;
 
   /// Whether inputs of this kind are bytes rather than text.
-  bool get isBinary => this == InputKind.mxl;
+  bool get isBinary =>
+      this == InputKind.mxl ||
+      this == InputKind.guitarPro ||
+      this == InputKind.gpx ||
+      this == InputKind.gp;
 }
 
 /// What one run of a target built.
@@ -201,6 +209,93 @@ final List<FuzzTarget> allTargets = <FuzzTarget>[
     ),
   ),
 
+  // ABC.
+  FuzzTarget(
+    'abc.scoreFromAbc',
+    InputKind.abc,
+    (i) => _score(AbcParser.scoreFromAbc(_text(i))),
+  ),
+  FuzzTarget('abc.parseTunes', InputKind.abc, (i) {
+    final tunes = AbcParser.parseTunes(_text(i));
+    var size = 1;
+    for (final t in tunes) {
+      size += scoreSize(t.score);
+    }
+    return TargetOutput(size, () {
+      var events = 0;
+      for (final t in tunes) {
+        events += sequenceSize(MidiMapper.fromScore(t.score));
+      }
+      return events;
+    });
+  }),
+  FuzzTarget('abc.roundTrip', InputKind.abc, (i) {
+    // Whatever the importer accepts, the exporter writes and the importer
+    // reads back.
+    final score = AbcParser.scoreFromAbc(_text(i));
+    final again = AbcParser.scoreFromAbc(AbcExporter.scoreToAbc(score));
+    return TargetOutput(scoreSize(score) + scoreSize(again));
+  }),
+  FuzzTarget(
+    'notation.parseStaff(abc)',
+    InputKind.abc,
+    (i) => _staff(NotationParser.parseStaff(_text(i))),
+  ),
+
+  // Guitar Pro (bytes: GP3, GP4, GP5).
+  FuzzTarget(
+    'guitarpro.scoreFromBytes',
+    InputKind.guitarPro,
+    (i) => _score(GuitarProParser.scoreFromBytes(_bytes(i))),
+  ),
+  FuzzTarget(
+    'guitarpro.scoreFromBytes[notation]',
+    InputKind.guitarPro,
+    (i) =>
+        _score(GuitarProParser.scoreFromBytes(_bytes(i), withNotation: true)),
+  ),
+  FuzzTarget(
+    'guitarpro.parseStaff[track=1]',
+    InputKind.guitarPro,
+    (i) => _staff(GuitarProParser.parseStaff(_bytes(i), trackIndex: 1)),
+  ),
+  FuzzTarget(
+    'notation.parseStaffBytes(gp)',
+    InputKind.guitarPro,
+    (i) => _staff(NotationParser.parseStaffBytes(_bytes(i))),
+  ),
+
+  // Guitar Pro 6 (.gpx: BCFZ/BCFS container) and 7/8 (.gp: ZIP), GPIF.
+  FuzzTarget(
+    'guitarpro.gpx.scoreFromBytes',
+    InputKind.gpx,
+    (i) => _score(GuitarProParser.scoreFromBytes(_bytes(i))),
+  ),
+  FuzzTarget(
+    'guitarpro.gp.scoreFromBytes',
+    InputKind.gp,
+    (i) => _score(GuitarProParser.scoreFromBytes(_bytes(i))),
+  ),
+  FuzzTarget(
+    'guitarpro.gp.scoreFromBytes[notation]',
+    InputKind.gp,
+    (i) =>
+        _score(GuitarProParser.scoreFromBytes(_bytes(i), withNotation: true)),
+  ),
+  // The writer over whatever the reader accepted, and the result read back.
+  FuzzTarget('guitarpro.gp.reexport', InputKind.gp, (i) {
+    final score = GuitarProParser.scoreFromBytes(_bytes(i));
+    final back = GuitarProParser.scoreFromBytes(
+      GuitarProExporter.scoreToGp(score),
+    );
+    return _score(back);
+  }),
+  FuzzTarget('guitarpro.reexport(gp5)', InputKind.guitarPro, (i) {
+    final score = GuitarProParser.scoreFromBytes(_bytes(i));
+    return _score(
+      GuitarProParser.scoreFromBytes(GuitarProExporter.scoreToGp(score)),
+    );
+  }),
   // Humdrum **kern.
   FuzzTarget(
     'kern.scoreFromKern',

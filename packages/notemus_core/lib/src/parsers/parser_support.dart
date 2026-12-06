@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:xml/xml.dart';
 
 import '../../core/core.dart';
+import 'abc_parser.dart';
+import 'abc_reader.dart' show looksLikeAbc;
+import 'guitarpro/guitar_pro_parser.dart';
 import 'import_guard.dart';
 import 'kern_parser.dart';
 import 'musicxml_tablature.dart';
@@ -22,6 +25,11 @@ NotationFormat _detectNotationFormat(String source) {
 
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     return NotationFormat.json;
+  }
+
+  if (_guitarProBytes(source, head: 64) case final head?
+      when GuitarProParser.detectFormat(head) != null) {
+    return NotationFormat.guitarPro;
   }
 
   if (trimmed.startsWith('**') || trimmed.startsWith('!!')) {
@@ -55,10 +63,24 @@ NotationFormat _detectNotationFormat(String source) {
     }
   }
 
+  if (looksLikeAbc(trimmed)) return NotationFormat.abc;
+
   throw const FormatException(
-    'Unable to detect notation format. Expected JSON, MusicXML, MEI or '
-    'Humdrum.',
+    'Unable to detect notation format. Expected JSON, MusicXML, MEI, ABC, '
+    'Humdrum or Guitar Pro.',
   );
+}
+
+/// The bytes of a binary document carried in a String one character per byte
+/// (Latin-1), or null when a character does not fit in a byte. With [head],
+/// only that many leading characters.
+List<int>? _guitarProBytes(String source, {int? head}) {
+  final end = head == null || head > source.length ? source.length : head;
+  final units = source.codeUnits.sublist(0, end);
+  for (final u in units) {
+    if (u > 0xFF) return null;
+  }
+  return units;
 }
 
 /// # The importer diagnostic channel (`warnings`)
@@ -115,9 +137,23 @@ Staff parseNotationStaff(
       staffIndex: staffIndex,
       warnings: warnings,
     ),
+    NotationFormat.abc => AbcParser.parseStaff(
+      source,
+      staffIndex: staffIndex,
+      warnings: warnings,
+    ),
     NotationFormat.humdrum => KernParser.parseKern(
       source,
       staffIndex: staffIndex,
+      warnings: warnings,
+    ),
+    NotationFormat.guitarPro => GuitarProParser.parseStaff(
+      _guitarProBytes(source) ??
+          (throw const FormatException(
+            'A Guitar Pro file passed as text must be Latin-1 (one character '
+            'per byte); pass the bytes to NotationParser.parseStaffBytes.',
+          )),
+      trackIndex: partIndex,
       warnings: warnings,
     ),
   };
