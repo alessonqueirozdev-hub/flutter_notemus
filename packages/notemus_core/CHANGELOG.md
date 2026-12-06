@@ -6,6 +6,41 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — Humdrum **kern import and export
+
+- `KernParser.scoreFromKern` / `parseKern` read a Humdrum document, written
+  from the Humdrum reference (no code ported from humlib or Verovio):
+  spines and their manipulators (`*^`, `*v`, `*x`, `*+`, `*-`), split
+  spines as voices, `*staff`/`*part` and `!!!system-decoration` as staves and
+  groups, reference records into the header and `Score.metadata`
+  (`'humdrum.references'`), `**kern` pitches, accidentals (with editorial
+  ones declared by `!!!RDF**kern`), durations with dots, reciprocal and
+  rational tuplet values, rests, grace notes, ties, slurs and phrases with
+  elision, beams, articulations, ornaments, clefs, keys and key
+  designations, meters, `*met`, `*MM`, instruments, transposition, octave
+  marks, section labels as endings, every barline style and number,
+  `!LO:TX` text, `**dynam` (dynamics and hairpins), `**text`/`**silbe`
+  (lyrics, one spine per verse) and `**mxhm`/`**harm` (chord labels).
+- `KernExporter.scoreToKern` / `staffToKern` (and `KernParser.scoreToKern`)
+  write valid `**kern` that the importer reads back to the same model for
+  everything `**kern` expresses: model → `**kern` → model keeps 99.65 % of
+  the items of the 570-file engraving-bench corpus (MusicXML → model →
+  `**kern` → model; 331 identical models, no file fails), and Verovio
+  6.4.1 loads and renders all 570 exported files without an
+  error. Where `**kern` has no standard spelling the exporter writes Humdrum
+  layout parameters that other readers ignore (`!LO:NM:tup=` for tuplet
+  grouping the durations cannot imply, `*voiceN` for model voice numbers,
+  `*IG"` for a group label) and pads short voices with invisible rests
+  declared by an RDF signifier.
+- `NotationFormat.humdrum`, `NotationFileFormat.humdrum` (`.krn`): format
+  detection, `NotationParser.parseStaff` and `NotationConverter`.
+- Fuzzing: `**kern` targets, a generator with balanced and unbalanced spine
+  manipulators, Humdrum mutators and `.krn` seeds; every importer still
+  throws only `FormatException`.
+- `tool/kern_round_trip.dart` measures the round trip over a directory;
+  `tool/verovio_check.py` also checks `.krn` files and runs each file in its
+  own process, so a crash inside Verovio fails one file, not the run.
+
 ### Added — pages
 
 - `PageFormat`, `PaperSize`, `PageOrientation`, `PageMargins`, `StaffSize`

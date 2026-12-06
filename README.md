@@ -105,9 +105,25 @@ alternate pitches, voice and beaming hints, page layout, and the mensural,
 neume and tablature-only elements (written, not read back). Barlines
 `heavyLight`, `tick` and `short_` have no MEI 5.1 form.
 `NotationConverter.convert(bytes, from, to)` converts between MusicXML,
-`.mxl`, MEI and JSON in both directions, and to MIDI. Full analysis:
+`.mxl`, MEI, Humdrum `**kern` and JSON in both directions, and to MIDI. Full analysis:
 [`doc/MEI_V5_AUDIT.md`](doc/MEI_V5_AUDIT.md), which separates *model only* /
 *parsed* / *rendered* / *exported* / *round-trippable* per module.
+
+**Humdrum `**kern` is imported and exported.** `KernParser.scoreFromKern`
+reads spines and their manipulators (split spines become voices), `*staff`,
+`*part` and `!!!system-decoration` (staves and groups), the reference
+records, and `**dynam`, `**text`/`**silbe` and `**mxhm`/`**harm` spines;
+`KernExporter.scoreToKern` writes it back:
+
+- **MusicXML → model → `**kern` → model** on the same 570-file corpus:
+  **99.65 %** of the model items survive, 331 of the 570 models come back
+  identical, no file fails. What is lost: tied notes in the middle of a chain
+  (MusicXML's `start` comes back as `**kern`'s continuation `_`, which the
+  model calls `inner`), beams that cross staves, lyrics sung by a second
+  voice of the same staff at the same moment, endings that stop without
+  starting, and keys beyond seven sharps or flats.
+- Verovio 6.4.1 loads and renders all 570 exported files without
+  an error (`packages/notemus_core/tool/verovio_check.py`).
 
 ### Coverage by MEI v5 module
 
@@ -1172,6 +1188,7 @@ Breath(type: BreathType.shortCaesura);
 final jsonStaff = JsonMusicParser.parseStaff(jsonString);
 final musicXmlStaff = MusicXMLParser.parseMusicXML(musicXmlString);
 final meiStaff = MEIParser.parseMEI(meiString);
+final kernScore = KernParser.scoreFromKern(kernString); // Humdrum **kern
 
 final autoDetected = NotationParser.parseStaff(sourceString);
 

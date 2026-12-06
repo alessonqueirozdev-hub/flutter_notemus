@@ -19,7 +19,8 @@ worker, or a WasmGC module (`dart compile wasm`).
 | Music model | `Staff`, `Measure`, `Note`, `Rest`, `Chord`, `Pitch`, `Duration`, `Clef`, `KeySignature`, `TimeSignature`, `Tuplet`, `Score`, `StaffGroup`, … (everything in `core/core.dart`) |
 | MusicXML | `MusicXMLParser` (`.xml`, `.musicxml` and compressed `.mxl`; import and export) |
 | MEI | `MEIParser` (MEI v5 import), `MeiExporter` (MEI 5.1 export) |
-| Conversion | `NotationConverter`, `NotationFileFormat` (MusicXML, `.mxl`, MEI, JSON, MIDI out) |
+| Humdrum | `KernParser` (`**kern` import, `.krn`), `KernExporter` (`**kern` export) |
+| Conversion | `NotationConverter`, `NotationFileFormat` (MusicXML, `.mxl`, MEI, Humdrum `**kern`, JSON, MIDI out) |
 | JSON | `JsonMusicParser`, `JsonMusicExporter` |
 | Format detection | `NotationParser`, `NotationFormat` |
 | Gregorian chant | `GabcParser`, `GabcResult`, `ChantClef` |
@@ -77,7 +78,8 @@ A runnable version is in [`example/notemus_core_example.dart`](example/notemus_c
 ## Malformed and hostile input
 
 Every import entry point (`MusicXMLParser` text and bytes, `MEIParser`,
-`JsonMusicParser`, `SimpleJsonParser`, `NotationParser`, `GabcParser`)
+`KernParser`, `JsonMusicParser`, `SimpleJsonParser`, `NotationParser`,
+`GabcParser`)
 either returns a result or throws a `FormatException`:
 
 | Thrown | When |
