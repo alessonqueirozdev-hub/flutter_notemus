@@ -48,99 +48,6 @@ bool isCompressedMusicXml(List<int> bytes) =>
         (bytes[2] == 0x05 && bytes[3] == 0x06) ||
         (bytes[2] == 0x07 && bytes[3] == 0x08));
 
-/// A ZIP container opened for import under [ImportLimits]: the entry count
-/// is checked when it is opened, and each entry is inflated only when it is
-/// read, by the same size- and ratio-capped inflater the `.mxl` importer uses
-/// (see [_readEntry]). Shared by every container format the core reads
-/// (`.mxl`, MuseScore `.mscz`), so none of them carries its own unzip code.
-class GuardedZipArchive {
-  GuardedZipArchive._(this._files, this._limits, this._label);
-
-  /// Opens [bytes] as a ZIP archive. [label] names the format in messages
-  /// (`MXL`, `MSCZ`).
-  ///
-  /// Throws a [FormatException] for bytes that are not a readable archive,
-  /// and an [ImportLimitException] for one with more entries than
-  /// [ImportLimits.maxArchiveEntries].
-  factory GuardedZipArchive.open(
-    List<int> bytes, {
-    required String label,
-    ImportLimits limits = ImportLimits.defaults,
-  }) {
-    final Archive archive;
-    try {
-      archive = ZipDecoder().decodeBytes(bytes);
-    } on Object catch (error) {
-      throw FormatException('Invalid $label archive: $error');
-    }
-    if (archive.length > limits.maxArchiveEntries) {
-      throw ImportLimitException(
-        'maxArchiveEntries',
-        archive.length,
-        limits.maxArchiveEntries,
-        '$label archive entry count',
-      );
-    }
-    final files = <String, ArchiveFile>{};
-    for (final file in archive.where((entry) => entry.isFile)) {
-      files[_normalizePath(file.name)] = file;
-    }
-    return GuardedZipArchive._(files, limits, label);
-  }
-
-  final Map<String, ArchiveFile> _files;
-  final ImportLimits _limits;
-  final String _label;
-
-  /// The normalised paths of the files in the archive, in archive order.
-  Iterable<String> get paths => _files.keys;
-
-  /// The stored path matching [path] (normalised, ASCII case-insensitive), or
-  /// null when the archive has no such file.
-  String? find(String path) {
-    final wanted = _normalizePath(path);
-    if (_files.containsKey(wanted)) return wanted;
-    final lower = wanted.toLowerCase();
-    for (final key in _files.keys) {
-      if (key.toLowerCase() == lower) return key;
-    }
-    return null;
-  }
-
-  /// The bytes of the file at [path] (as returned by [paths] or [find]).
-  Uint8List read(String path) {
-    final file = _files[path];
-    if (file == null) {
-      throw FormatException('$_label archive has no entry "$path".');
-    }
-    return _readEntry(file, _limits, _label);
-  }
-
-  /// The file at [path] decoded as UTF-8 (or UTF-16 with a byte-order mark).
-  String readText(String path) => _decodeText(read(path));
-
-  /// The `full-path` of every `<rootfile>` in `META-INF/container.xml`, in
-  /// order, or null when the archive has no container.
-  List<String>? rootfiles() {
-    final container = find('META-INF/container.xml');
-    if (container == null) return null;
-    try {
-      return [
-        for (final rootfile in parseXmlForImport(
-          readText(container),
-          '$_label container.xml',
-          _limits,
-        ).findAllElements('rootfile'))
-          ?rootfile.getAttribute('full-path')?.trim(),
-      ].where((path) => path.isNotEmpty).toList();
-    } on ImportLimitException {
-      rethrow;
-    } on FormatException catch (error) {
-      throw FormatException('Invalid $_label container.xml: ${error.message}');
-    }
-  }
-}
-
 String _extractScore(List<int> bytes, ImportLimits limits) {
   final Archive archive;
   try {
@@ -230,27 +137,23 @@ const int _ratioCheckThreshold = 1024 * 1024;
 /// the entry is inflated by archive's pure-Dart [Inflate] into a sink that
 /// stops at [ImportLimits.maxEntryBytes], so an entry whose header lies about
 /// its size is cut off at the limit too.
-Uint8List _readEntry(
-  ArchiveFile file,
-  ImportLimits limits, [
-  String label = 'MXL',
-]) {
+Uint8List _readEntry(ArchiveFile file, ImportLimits limits) {
   final raw = file.rawContent;
   if (raw is! ZipFile) return file.content;
   if (raw.flags & 0x1 != 0) {
-    throw FormatException('$label entry "${file.name}" is encrypted.');
+    throw FormatException('MXL entry "${file.name}" is encrypted.');
   }
   final compressed = raw.compressedSize;
-  _checkEntrySize(file.name, raw.uncompressedSize, compressed, limits, label);
+  _checkEntrySize(file.name, raw.uncompressedSize, compressed, limits);
 
   final input = raw.getRawContent();
   switch (raw.compressionMethod) {
     case CompressionType.none:
-      _checkEntrySize(file.name, input.length, compressed, limits, label);
+      _checkEntrySize(file.name, input.length, compressed, limits);
       return input;
     case CompressionType.deflate:
       final output = _CappedOutput(
-        (size) => _checkEntrySize(file.name, size, compressed, limits, label),
+        (size) => _checkEntrySize(file.name, size, compressed, limits),
       );
       try {
         Inflate(input, output: output);
@@ -258,20 +161,20 @@ Uint8List _readEntry(
         rethrow;
       } on Object catch (error) {
         throw FormatException(
-          '$label entry "${file.name}" is not valid deflate data: $error',
+          'MXL entry "${file.name}" is not valid deflate data: $error',
         );
       }
       final bytes = output.getBytes();
-      _checkEntrySize(file.name, bytes.length, compressed, limits, label);
+      _checkEntrySize(file.name, bytes.length, compressed, limits);
       if (getCrc32(bytes) != raw.crc32) {
         throw FormatException(
-          '$label entry "${file.name}" is corrupt (CRC-32 mismatch).',
+          'MXL entry "${file.name}" is corrupt (CRC-32 mismatch).',
         );
       }
       return bytes;
     default:
       throw FormatException(
-        '$label entry "${file.name}" uses compression method '
+        'MXL entry "${file.name}" uses compression method '
         '${raw.compressionMethod}; only stored and deflate are read.',
       );
   }
@@ -281,15 +184,14 @@ void _checkEntrySize(
   String name,
   int uncompressed,
   int compressed,
-  ImportLimits limits, [
-  String label = 'MXL',
-]) {
+  ImportLimits limits,
+) {
   if (uncompressed > limits.maxEntryBytes) {
     throw ImportLimitException(
       'maxEntryBytes',
       uncompressed,
       limits.maxEntryBytes,
-      '$label entry "$name" uncompressed size',
+      'MXL entry "$name" uncompressed size',
     );
   }
   if (uncompressed > _ratioCheckThreshold) {
@@ -299,7 +201,7 @@ void _checkEntrySize(
         'maxCompressionRatio',
         ratio,
         limits.maxCompressionRatio,
-        '$label entry "$name" compression ratio',
+        'MXL entry "$name" compression ratio',
       );
     }
   }
@@ -376,4 +278,44 @@ String _decodeText(List<int> bytes) {
   }
   final text = utf8.decode(bytes);
   return text.startsWith('\uFEFF') ? text.substring(1) : text;
+}
+
+/// The entry at [path] of the ZIP archive [bytes], inflated under the same
+/// [limits] and zip-bomb guards as a `.mxl` score, or null when the archive
+/// has no such file. [format] names the archive in errors.
+///
+/// The Guitar Pro 7/8 importer reads `Content/score.gpif` through it.
+Uint8List? readZipEntry(
+  List<int> bytes,
+  String path, {
+  ImportLimits limits = ImportLimits.defaults,
+  String format = 'ZIP',
+}) {
+  checkInputLength(bytes.length, format, limits);
+  final Archive archive;
+  try {
+    archive = ZipDecoder().decodeBytes(bytes);
+  } on Object catch (error) {
+    throw FormatException('Invalid $format archive: $error');
+  }
+  if (archive.length > limits.maxArchiveEntries) {
+    throw ImportLimitException(
+      'maxArchiveEntries',
+      archive.length,
+      limits.maxArchiveEntries,
+      '$format archive entry count',
+    );
+  }
+  final wanted = _normalizePath(path).toLowerCase();
+  for (final file in archive) {
+    if (!file.isFile) continue;
+    final String name;
+    try {
+      name = _normalizePath(file.name);
+    } on FormatException {
+      continue; // an entry escaping the archive root is never the one asked
+    }
+    if (name.toLowerCase() == wanted) return _readEntry(file, limits);
+  }
+  return null;
 }

@@ -1,0 +1,16 @@
+%abc-2.1
+% "New Britain" (Virginia Harmony, 1831), words by John Newton (1779),
+% public domain. Transcription written for the notemus_core test suite,
+% CC0-1.0. Two verses, pickup bar, ties.
+X:1
+T:Amazing Grace
+C:Traditional (New Britain)
+M:3/4
+L:1/4
+K:G
+D | G2 B/G/ | B2 A | G2 E | D2 D | G2 B/G/ | B2 A/B/ | d3- | d2
+w:A-maz-ing_ grace, how sweet the sound that saved a_ wretch like_ me!_
+w:'Twas grace that_ taught my heart to fear, and grace my_ fears re-_lieved;_
+B | d2 B/d/ | B2 A | G2 E | D2 D | G2 B/G/ | B2 A | G3- | G2 |]
+w:I once was_ lost, but now am found, was blind, but_ now I see._
+w:How pre-cious_ did that grace ap-pear the hour I_ first be-lieved!_

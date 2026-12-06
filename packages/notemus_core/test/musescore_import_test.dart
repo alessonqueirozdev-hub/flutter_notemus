@@ -425,9 +425,12 @@ void main() {
       expect(MuseScoreParser.scoreFromBytes(bytes).title, 'Suite');
     });
 
-    test('without a container, the first .mscx', () {
+    test('without a container (MuseScore always writes one)', () {
       final bytes = _zip({'a/Song.mscx': _text('small_v2.mscx')});
-      expect(MuseScoreParser.scoreFromBytes(bytes).title, 'Old Song');
+      expect(
+        () => MuseScoreParser.scoreFromBytes(bytes),
+        throwsFormatException,
+      );
     });
 
     test('a container naming a missing file, or no .mscx', () {
@@ -453,6 +456,13 @@ void main() {
 
     test('zip bombs stop at the limit', () {
       final archive = Archive()
+        ..addFile(
+          ArchiveFile.string(
+            'META-INF/container.xml',
+            '<container><rootfiles><rootfile full-path="score.mscx"/>'
+                '</rootfiles></container>',
+          ),
+        )
         ..addFile(ArchiveFile.bytes('score.mscx', Uint8List(8 * 1024 * 1024)));
       final bomb = ZipEncoder().encodeBytes(archive);
       expect(

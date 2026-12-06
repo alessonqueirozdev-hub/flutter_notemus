@@ -1,7 +1,7 @@
 // lib/src/parsers/musescore_parser.dart
 // MuseScore import: `.mscx` (XML) and `.mscz` (ZIP) from MuseScore 2, 3 and 4.
 
-import 'dart:typed_data';
+import 'package:xml/xml.dart';
 
 import '../../core/core.dart';
 import 'import_guard.dart';
@@ -16,7 +16,8 @@ import 'parser_support.dart';
 /// read in full; MuseScore 2 (`"2.06"`) on a best-effort basis; MuseScore 1
 /// is refused with a [FormatException]. A `.mscz` is the ZIP container
 /// MuseScore saves by default: its `META-INF/container.xml` names the
-/// `.mscx` inside, which is read the same way.
+/// `.mscx` inside, which is read the same way (through `readZipEntry`, under
+/// the same zip-bomb limits as `.mxl`).
 ///
 /// ```dart
 /// final score = MuseScoreParser.scoreFromBytes(File('song.mscz').readAsBytesSync());
@@ -110,42 +111,47 @@ class MuseScoreParser {
 
   static String _extract(List<int> input, ImportLimits limits) {
     checkInputLength(input.length, 'MuseScore file', limits);
-    final bytes = input is Uint8List ? input : Uint8List.fromList(input);
-    final archive = GuardedZipArchive.open(
-      bytes,
-      label: 'MSCZ',
+    final container = readZipEntry(
+      input,
+      'META-INF/container.xml',
       limits: limits,
+      format: 'MSCZ',
     );
-    final roots = archive.rootfiles();
-    String? path;
-    if (roots != null) {
-      // MuseScore 3 and 4 list the style sheet, thumbnail and settings too.
-      final named = roots
-          .where((p) => p.toLowerCase().endsWith('.mscx'))
-          .firstOrNull;
-      if (named == null) {
-        throw const FormatException(
-          'MSCZ container.xml names no .mscx rootfile.',
-        );
-      }
-      path = archive.find(named);
-      if (path == null) {
-        throw FormatException(
-          'MSCZ rootfile does not exist in the archive: $named',
-        );
-      }
-    } else {
-      path = archive.paths
-          .where(
-            (p) =>
-                p.toLowerCase().endsWith('.mscx') &&
-                !p.toLowerCase().startsWith('meta-inf/'),
-          )
-          .firstOrNull;
+    if (container == null) {
+      throw const FormatException(
+        'MSCZ archive has no META-INF/container.xml.',
+      );
     }
+    final List<String> roots;
+    try {
+      roots = [
+        for (final rootfile in parseXmlForImport(
+          decodeMusicXmlBytes(container, limits: limits),
+          'MSCZ container.xml',
+          limits,
+        ).findAllElements('rootfile'))
+          ?rootfile.getAttribute('full-path')?.trim(),
+      ];
+    } on ImportLimitException {
+      rethrow;
+    } on FormatException catch (error) {
+      throw FormatException('Invalid MSCZ container.xml: ${error.message}');
+    }
+    // MuseScore 3 and 4 list the style sheet, thumbnail and settings too.
+    final path = roots
+        .where((p) => p.toLowerCase().endsWith('.mscx'))
+        .firstOrNull;
     if (path == null) {
-      throw const FormatException('MSCZ archive does not contain a .mscx.');
+      throw const FormatException(
+        'MSCZ container.xml names no .mscx rootfile.',
+      );
     }
-    return archive.readText(path);
+    final score = readZipEntry(input, path, limits: limits, format: 'MSCZ');
+    if (score == null) {
+      throw FormatException(
+        'MSCZ rootfile does not exist in the archive: $path',
+      );
+    }
+    return decodeMusicXmlBytes(score, limits: limits);
   }
 }

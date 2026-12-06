@@ -405,19 +405,26 @@ String _mutateJsonTree(
   } on FormatException {
     return s;
   }
-  // Collect every container, then mutate one of its children.
+  // Collect every container, then mutate one of its children. The walk is
+  // iterative (pre-order, as the recursive one was): a mutated document can
+  // nest thousands of levels deep, which the importers refuse by
+  // ImportLimits.maxNestingDepth but a recursive walk here overflowed the
+  // harness's own stack first.
+  // jsonEncode below recurses too, so a tree deeper than any importer reads
+  // is returned unmutated.
   final containers = <Object>[];
-  void walk(Object? node) {
+  final pending = <(Object?, int)>[(tree, 0)];
+  while (pending.isNotEmpty) {
+    final (node, depth) = pending.removeLast();
+    if (depth > 1000) return s;
     if (node is Map<String, dynamic>) {
       containers.add(node);
-      node.values.forEach(walk);
+      pending.addAll([for (final v in node.values) (v, depth + 1)].reversed);
     } else if (node is List<dynamic>) {
       containers.add(node);
-      node.forEach(walk);
+      pending.addAll([for (final v in node) (v, depth + 1)].reversed);
     }
   }
-
-  walk(tree);
   if (containers.isEmpty) {
     final result = mutate(tree, r);
     if (identical(result, _delete)) return '';
@@ -504,6 +511,127 @@ Object? _swapType(Object? node, math.Random r) => switch (node) {
   final Map<String, dynamic> m => m.values.toList(),
   _ => pick(r, _jsonExtremes),
 };
+
+/// ABC-specific mutations: music tokens, fields, extreme numbers.
+List<TextMutator> abcMutators() => <TextMutator>[
+  // Insert a burst of music tokens.
+  (s, r) {
+    final at = s.isEmpty ? 0 : r.nextInt(s.length);
+    const tokens = <String>[
+      'a',
+      'B,',
+      "c'",
+      '^f',
+      '__e',
+      '=g',
+      '^/a',
+      'z',
+      'x',
+      'y',
+      'Z',
+      'X3',
+      '2',
+      '/',
+      '//',
+      '3/2',
+      '>',
+      '<<',
+      '-',
+      '(',
+      ')',
+      '(3',
+      '(5:4:7',
+      '{',
+      '{/',
+      '}',
+      '[',
+      ']',
+      '[CEG]',
+      '|',
+      '||',
+      '|]',
+      '[|',
+      '|:',
+      ':|',
+      '::',
+      '|1',
+      ':|2',
+      '[2',
+      '&',
+      r'$',
+      '\\',
+      '!trill!',
+      '!p!',
+      '!<(!',
+      '!xstaff+1!',
+      '+fermata+',
+      '"G7"',
+      '"^text"',
+      '.',
+      '~',
+      'H',
+      'T',
+      'u',
+      '[K:Bb]',
+      '[M:3/4]',
+      '[L:1/16]',
+      '[Q:1/4=90]',
+      '[V:2]',
+      '[I:setbarnb 9]',
+      '[P:A]',
+      ' ',
+      '\n',
+      '\nw:la-la_ * | ~\n',
+    ];
+    final b = StringBuffer();
+    for (var i = 0, n = 1 + r.nextInt(16); i < n; i++) {
+      b.write(tokens[r.nextInt(tokens.length)]);
+    }
+    return _replaceRange(s, at, at, b.toString());
+  },
+  // Insert a field line.
+  (s, r) {
+    final lines = s.split('\n');
+    final at = lines.isEmpty ? 0 : r.nextInt(lines.length + 1);
+    lines.insert(
+      at.clamp(0, lines.length),
+      pick(r, <String>[
+        'X:${r.nextInt(5)}',
+        'K:${pick(r, ['C', 'F#m', 'Bbdor', 'none', 'HP', 'Hp', 'D exp ^c', 'Q', 'clef=bass middle=d', 'G octave=9'])}',
+        'M:${pick(r, ['C', 'C|', 'none', '0/0', '9999/1', '3+2/8', '1/1024', '(2+2)/4'])}',
+        'L:${pick(r, ['1/8', '0/1', '1/9999', '3/7', 'x'])}',
+        'Q:${pick(r, ['1/4=120', '"x"', '0', '99999', '1/0=1', 'C=60'])}',
+        'V:${pick(r, ['1', '2 clef=bass', 'A name="a\\nb"', 'Z transpose=99'])}',
+        '%%score ${pick(r, ['(1 2)', '{1 | 2}', '[1 (2 3)] 4', '(((', '}'])}',
+        'w:${pick(r, ['a-b c', '_ _ _', '* | *', '\\- ~ -- x'])}',
+        'U:${pick(r, ['W=!trill!', 'h=+p+', '~=!none!'])}',
+        'I:linebreak ${pick(r, [r'$', '<none>', '<EOL>'])}',
+        '%%notemus-voice 1 ${r.nextInt(2000)}',
+        '%%notemus-group ${r.nextInt(3)} name="g" bracket=line',
+        '+:more',
+      ]),
+    );
+    return lines.join('\n');
+  },
+  // An extreme number after a note or in a tuplet.
+  (s, r) {
+    final at = s.isEmpty ? 0 : r.nextInt(s.length);
+    final n = pick(r, <String>['0', '999999999', '4096', '-1', '65']);
+    return _replaceRange(
+      s,
+      at,
+      at,
+      pick(r, <String>[
+        'a$n',
+        '($n',
+        '(3:$n:$n',
+        'Z$n',
+        'a/$n',
+        '[I:setbarnb $n]',
+      ]),
+    );
+  },
+];
 
 /// GABC-specific mutations: note alphabet, clefs, brackets.
 List<TextMutator> gabcMutators() => <TextMutator>[
@@ -667,6 +795,8 @@ String mutateText(
       ...jsonMutators(),
     if (kind == InputKind.gabc) ...gabcMutators(),
     if (kind == InputKind.gabc) ...gabcMutators(),
+    if (kind == InputKind.abc) ...abcMutators(),
+    if (kind == InputKind.abc) ...abcMutators(),
   ];
   var out = doc;
   final stack = 1 + r.nextInt(maxStack);

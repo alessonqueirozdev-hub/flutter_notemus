@@ -25,6 +25,7 @@ Professional music notation rendering for Flutter with SMuFL-compliant engraving
 
 - [Current Status](#current-status)
 - [MEI v5 Conformance](#mei-v5-conformance)
+  - [ABC notation](#abc-notation)
 - [Editorial and Professional Features](#editorial-and-professional-features--honest-status)
 - [Open Pending Work](#open-pending-work)
 - [Highlights](#highlights)
@@ -105,10 +106,54 @@ alternate pitches, voice and beaming hints, page layout, and the mensural,
 neume and tablature-only elements (written, not read back). Barlines
 `heavyLight`, `tick` and `short_` have no MEI 5.1 form.
 `NotationConverter.convert(bytes, from, to)` converts between MusicXML,
-`.mxl`, MEI, MuseScore (`.mscx`, `.mscz`) and JSON in both directions, and to
-MIDI. Full analysis:
+`.mxl`, MEI, MuseScore (`.mscx`, `.mscz`), ABC and JSON in both directions,
+and to MIDI. Full analysis:
 [`doc/MEI_V5_AUDIT.md`](doc/MEI_V5_AUDIT.md), which separates *model only* /
 *parsed* / *rendered* / *exported* / *round-trippable* per module.
+
+### ABC notation
+
+ABC 2.1 ([the standard](https://abcnotation.com/wiki/abc:standard:v2.1)) is
+imported and exported by `notemus_core`, written from the standard alone:
+
+```dart
+final tunes = AbcParser.parseTunes(abcFile);          // every X: tune
+final score = AbcParser.scoreFromAbc(abcFile, referenceNumber: 3);
+final abc = AbcExporter.scoreToAbc(score);            // and back
+```
+
+| Format | Import | Export | Through `NotationConverter` |
+| --- | --- | --- | --- |
+| MusicXML (`.musicxml`, `.xml`) | ✅ | ✅ | ✅ |
+| Compressed MusicXML (`.mxl`) | ✅ | ✅ | ✅ |
+| MEI 5 (`.mei`) | ✅ | ✅ | ✅ |
+| ABC 2.1 (`.abc`) | ✅ | ✅ | ✅ (first tune) |
+| MuseScore 2–4 (`.mscx`, `.mscz`) | ✅ (2.x best effort) | ✅ (4.x) | ✅ |
+| Notemus JSON (`.json`) | ✅ | ✅ | ✅ |
+| Guitar Pro 3–8 (`.gp3`–`.gp5`, `.gpx`, `.gp`) | ✅ | ✅ (`.gp`) | ✅ |
+| GABC (Gregorian chant) | ✅ | — | — |
+| MIDI (`.mid`) | — | ✅ | ✅ |
+
+- **ABC → model → ABC → model** gives an identical model for every ABC
+  fixture (public-domain tunes and a kitchen-sink tune), and a second export
+  is identical to the first.
+- **MusicXML → model → ABC → model** on the engraving-bench corpus (570
+  files): **97.57 %** of the model items survive (406 581 of 416 694),
+  **98.93 %** when slur numbers are not compared, 172 of the 570 models come
+  back identical, no file fails. The losses are what ABC has no syntax for:
+  slur numbers (ABC nests slurs and they are numbered again),
+  ties, beams and accidentals that cross voices or bar lines, lyric
+  hyphenation that disagrees with its neighbours, key signatures beyond seven
+  accidentals, and the tablature fields.
+- Every exported file renders without error in Verovio 6.4.1
+  (`tool/verovio_check.py --abc`).
+
+What ABC 2.1 cannot say and the round trip needs (model voice numbers, group
+names, bar numbers and uncounted bars, bar lines without an ABC symbol,
+cross-staff notes) is written as `%%notemus-…` directives,
+`[I:notemus-bar …]` instructions and a few decorations outside the standard
+list; ABC programs ignore what they do not know, as the standard asks. The
+full list is `AbcExporter.notExported`.
 
 ### Coverage by MEI v5 module
 
@@ -650,8 +695,11 @@ each measured:
 - MusicXML parser (`score-partwise` and `score-timewise`), including
   compressed `.mxl` files
 - MEI parser
-- Guitar Pro 3, 4 and 5 (`.gp3`, `.gp4`, `.gp5`) onto tablature staves; see
-  [Guitar Pro](#guitar-pro) below
+- ABC 2.1 parser and exporter (`AbcParser`, `AbcExporter`): every tune of a
+  file, voices and `%%score`, lyrics, decorations, tuplets, grace notes,
+  repeats and endings — see [ABC notation](#abc-notation)
+- Guitar Pro 3 to 8 (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) onto tablature
+  staves, and `.gp` export; see [Guitar Pro](#guitar-pro) below
 - Unified normalization to the same internal model
 
 #### Guitar Pro
@@ -659,7 +707,8 @@ each measured:
 `GuitarProParser.scoreFromBytes(bytes)` reads every track as a tablature staff
 with its tuning, capo and string count; `withNotation: true` adds a notation
 staff per track, linked to its tab staff (`Staff.toTablature`).
-`NotationConverter` reads it as `NotationFileFormat.guitarPro` and
+`GuitarProExporter.scoreToGp(score)` writes a Guitar Pro 7/8 `.gp` file.
+`NotationConverter` reads and writes it as `NotationFileFormat.guitarPro`, and
 `NotationParser.parseStaffBytes` detects it from the header.
 
 | Format | Read | Written |
@@ -667,26 +716,39 @@ staff per track, linked to its tab staff (`Staff.toTablature`).
 | `.gp3` (Guitar Pro 3) | ✅ | — |
 | `.gp4` (Guitar Pro 4) | ✅ | — |
 | `.gp5` (Guitar Pro 5.00, 5.10) | ✅ | — |
-| `.gpx` (Guitar Pro 6) | — | — |
-| `.gp` (Guitar Pro 7, 8) | — | — |
+| `.gpx` (Guitar Pro 6: GPIF in a BCFZ/BCFS container) | ✅ | — |
+| `.gp` (Guitar Pro 7, 8: GPIF in a ZIP) | ✅ | ✅ |
 
 What is read: title, subtitle, artist, album, words, music, copyright, tab
-author, instructions and notices; track lyrics (dispatched over the notes);
-tempo and its name, tempo changes; key and time signatures and their changes,
-repeats with their count, alternate endings, markers, double bars, the GP5
-directions (segno, coda, da capo, ...); per track the name, strings and
-tuning, capo, MIDI channel and program, percussion; per beat the duration,
-dots, tuplets, rests, empty beats, voice 2 (GP5), chord diagrams (name and
-frets), text and tempo changes; per note the string and fret, ties, dead and
-ghost notes, accents, dynamics, and the effects: bends (amount, release,
-pre-bend), hammer-on and pull-off, every slide kind, harmonics, vibrato, palm
-mute, let ring, grace notes, tremolo picking, trills, tapping, slap, pop and
-pick strokes.
+author, instructions and notices; track and beat lyrics (dispatched over the
+notes); tempo and its name, tempo changes anywhere in a bar; key and time
+signatures and their changes, repeats with their count, alternate endings,
+sections, double bars, anacrusis, directions (segno, coda, da capo, ...); per
+track the name and short name, strings and tuning, capo, MIDI channel and
+program, percussion; per beat the duration, dots, tuplets, rests, empty beats,
+up to four voices, grace notes, chord diagrams (name and frets), text,
+dynamics, tremolo picking, pick strokes; per note the string and fret, the
+spelling (GP6/7), ties, dead and ghost notes, accent, heavy accent, staccato,
+tenuto, and the effects: bends (amount, release, pre-bend), hammer-on and
+pull-off, every slide kind, harmonics, vibrato, palm mute, let ring, trills,
+tapping, slap and pop.
 
-What is not kept: page setup, RSE and mix-table sound settings other than
-tempo, tremolo bar, fade-in, strokes (rasgueado), fingering, triplet feel,
-beaming groups and the second-voice placeholders of GP5. Tapped and semi
-harmonics are kept as artificial and pinch harmonics.
+What is written to `.gp`: all of the above. Model → `.gp` → model gives the
+same model for every one of the 123 Guitar Pro test files read (with and
+without notation staves) and for a score that uses every feature at once.
+A notation-only staff becomes a track on a tuning that reaches its lowest
+note, its notes placed by `TabFretting`.
+
+What is not kept: page setup, RSE sounds and mix-table settings other than
+tempo, tremolo bar, fade-in, rasgueado and brush strokes, fingering, triplet
+feel, beaming groups. Tapped and semi harmonics are read as artificial and
+pinch harmonics. Written to `.gp` with a loss: empty beats (`Space`) become
+rests (GPIF has no invisible beat); free text of any type becomes beat text;
+the common-time symbol, slurs, beams, staff-group brackets and ornaments
+other than the trill are not written; and, reported through `warnings`,
+dynamics other than ppp–fff and hairpins, repeat marks without a Guitar Pro
+direction, more than four voices and values longer than a whole note. The `.gp` writer follows the files Guitar Pro 7 saves;
+it is checked against our reader, not yet in Guitar Pro itself.
 
 ### MIDI pipeline
 
@@ -715,7 +777,7 @@ flutter pub get
 
 ### Without Flutter: `notemus_core`
 
-The music model, the MusicXML, MEI, JSON and GABC importers and exporters, and
+The music model, the MusicXML, MEI, ABC, JSON and GABC importers and exporters, and
 the MIDI mapping are a pure-Dart package of their own,
 [`notemus_core`](packages/notemus_core), for servers, command-line tools and
 WasmGC. `flutter_notemus` re-exports all of it, so a Flutter app needs only
@@ -1221,21 +1283,13 @@ final song = MuseScoreParser.scoreFromBytes(await mscz.readAsBytes());
 final mscz4 = MuseScoreExporter.scoreToMscz(song); // MuseScore 4 file
 ```
 
-| Format | Read | Write | API |
-| --- | --- | --- | --- |
-| MusicXML (`.musicxml`, `.xml`, `.mxl`) | yes | yes | `MusicXMLParser` |
-| MEI 5 | yes | yes (5.1) | `MEIParser`, `MeiExporter` |
-| MuseScore (`.mscx`, `.mscz`) | 3.x and 4.x; 2.x best effort | 4.x | `MuseScoreParser`, `MuseScoreExporter` |
-| Notemus JSON | yes | yes | `JsonMusicParser`, `JsonMusicExporter` |
-| GABC (Gregorian chant) | yes | no | `GabcParser` |
-| MIDI | no | yes | `MidiMapper`, `MidiFileWriter` |
-
-`NotationConverter` converts between every pair. MuseScore support is written
-from the file format as MuseScore saves it, not from MuseScore's (GPL) source;
-on the 320 songs of the OpenScore Lieder corpus every `.mscx` and `.mscz`
-reads, and what `MuseScoreExporter` writes reads back to the same model (see
-`MuseScoreExporter.notExported` and the notemus_core changelog for the
-numbers and what is not kept).
+`MuseScoreParser` reads MuseScore 3 and 4 in full and MuseScore 2 on a
+best-effort basis; `MuseScoreExporter` writes MuseScore 4. Both are written
+from the file format as MuseScore saves it, not from MuseScore's (GPL)
+source. On the 320 songs of the OpenScore Lieder corpus every `.mscx` and
+`.mscz` reads, and what `MuseScoreExporter` writes reads back to the same model
+(see `MuseScoreExporter.notExported` and the notemus_core changelog for what
+is not kept).
 
 ### MIDI Mapping and Export
 

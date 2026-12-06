@@ -13,6 +13,7 @@ import 'package:notemus_core/notemus_core.dart'
     show MuseScoreExporter, MusicXMLParser;
 
 import 'generators.dart';
+import '../../guitarpro/support/gpx_builder.dart';
 import 'gp_generator.dart';
 import 'mutators.dart';
 import 'targets.dart';
@@ -51,7 +52,10 @@ class Corpus {
     if (lower.endsWith('.mei')) return InputKind.mei;
     if (lower.endsWith('.gabc')) return InputKind.gabc;
     if (lower.endsWith('.mxl')) return InputKind.mxl;
+    if (lower.endsWith('.abc')) return InputKind.abc;
     if (RegExp(r'\.gp[345]$').hasMatch(lower)) return InputKind.guitarPro;
+    if (lower.endsWith('.gpx')) return InputKind.gpx;
+    if (lower.endsWith('.gp')) return InputKind.gp;
     if (lower.endsWith('.mscx')) return InputKind.museScore;
     if (lower.endsWith('.mscz')) return InputKind.mscz;
     return null;
@@ -77,6 +81,7 @@ class Corpus {
     final dirs = <String>[
       '${root.path}/test/fuzz/corpus',
       '${root.path}/test/fuzz/regressions',
+      '${root.path}/test/fixtures/abc',
       '${root.path}/test/fixtures/guitarpro',
       '${root.path}/../../test/parsers/fixtures',
       '${root.path}/../../example/assets',
@@ -267,8 +272,18 @@ Object nextInput(InputKind kind, Corpus corpus, math.Random r) {
       return mutateText(base, kind, r, dict, seeds);
     case InputKind.mxl:
       return _nextMxl(corpus, r);
+    case InputKind.abc:
+      final seeds = corpus.textSeeds(kind);
+      final base = r.nextInt(5) < 2 || seeds.isEmpty
+          ? generateAbc(r)
+          : pick(r, seeds);
+      if (r.nextInt(4) == 0) return base;
+      return mutateText(base, kind, r, dict, seeds);
     case InputKind.guitarPro:
       return _nextGuitarPro(corpus, r);
+    case InputKind.gpx:
+    case InputKind.gp:
+      return _nextGpif(kind, corpus, r);
     case InputKind.museScore:
       final seeds = corpus.textSeeds(kind);
       final base = seeds.isEmpty || r.nextInt(3) == 0
@@ -340,6 +355,46 @@ Object _nextMscz(Corpus corpus, math.Random r) {
     return out;
   }
   return textToBytes(document(), r);
+}
+
+/// A GPIF document: a generated song written by the exporter, sometimes
+/// mutated as XML.
+String _gpifText(Corpus corpus, math.Random r) {
+  var text = generateGpif(r);
+  if (r.nextBool()) {
+    text = mutateText(text, InputKind.musicXml, r, corpus.dictionary, const []);
+  }
+  return text;
+}
+
+Object _nextGpif(InputKind kind, Corpus corpus, math.Random r) {
+  final seeds = corpus.seeds[kind]!;
+  final roll = r.nextInt(100);
+  if (roll < 40 || seeds.isEmpty) {
+    final text = _gpifText(corpus, r);
+    if (kind == InputKind.gp) return buildGp(text);
+    return buildGpx(text, compress: r.nextInt(4) != 0);
+  }
+  if (roll < 50 && kind == InputKind.gp) {
+    // Odd archives: no score, a decoy, a padded entry.
+    return switch (r.nextInt(3)) {
+      0 => buildGp('<GPIF/>'),
+      1 => buildMxl(_gpifText(corpus, r), scorePath: 'Content/score.gpif'),
+      _ => buildGp(
+        _gpifText(corpus, r),
+        extra: [
+          ArchiveFile.bytes(
+            'Content/pad.bin',
+            Uint8List(pick(r, <int>[1 << 10, 1 << 20])),
+          ),
+        ],
+      ),
+    };
+  }
+  final base = pick(r, seeds) as Uint8List;
+  var out = mutateBytes(base, r);
+  if (r.nextBool()) out = mutateBytes(out, r);
+  return out;
 }
 
 Object _nextGuitarPro(Corpus corpus, math.Random r) {
