@@ -19,6 +19,7 @@ enum InputKind {
   simpleJson('simple.json'),
   gabc('gabc'),
   mxl('mxl'),
+  guitarPro('gp5'),
   museScore('mscx'),
   mscz('mscz');
 
@@ -28,7 +29,10 @@ enum InputKind {
   final String extension;
 
   /// Whether inputs of this kind are bytes rather than text.
-  bool get isBinary => this == InputKind.mxl || this == InputKind.mscz;
+  bool get isBinary =>
+      this == InputKind.mxl ||
+      this == InputKind.guitarPro ||
+      this == InputKind.mscz;
 
   /// Whether inputs of this kind are XML text.
   bool get isXml =>
@@ -239,6 +243,29 @@ final List<FuzzTarget> allTargets = <FuzzTarget>[
     (i) => TargetOutput(
       SimpleJsonParser.parseSingleElement(_text(i)) == null ? 0 : 1,
     ),
+  ),
+
+  // Guitar Pro (bytes: GP3, GP4, GP5).
+  FuzzTarget(
+    'guitarpro.scoreFromBytes',
+    InputKind.guitarPro,
+    (i) => _score(GuitarProParser.scoreFromBytes(_bytes(i))),
+  ),
+  FuzzTarget(
+    'guitarpro.scoreFromBytes[notation]',
+    InputKind.guitarPro,
+    (i) =>
+        _score(GuitarProParser.scoreFromBytes(_bytes(i), withNotation: true)),
+  ),
+  FuzzTarget(
+    'guitarpro.parseStaff[track=1]',
+    InputKind.guitarPro,
+    (i) => _staff(GuitarProParser.parseStaff(_bytes(i), trackIndex: 1)),
+  ),
+  FuzzTarget(
+    'notation.parseStaffBytes(gp)',
+    InputKind.guitarPro,
+    (i) => _staff(NotationParser.parseStaffBytes(_bytes(i))),
   ),
 
   // GABC.

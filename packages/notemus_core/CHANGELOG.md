@@ -35,6 +35,27 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   MuseScore -> model round trip on the OpenScore Lieder corpus
   (`tool/musescore_lieder.py fetch` downloads it, pinned).
 
+### Added — Guitar Pro 3, 4 and 5 import
+
+- `GuitarProParser.scoreFromBytes` / `parseStaff` / `detectFormat` and
+  `GuitarProFormat`: `.gp3`, `.gp4` and `.gp5` onto tablature staves (tuning,
+  capo, string count), with an optional linked notation staff per track.
+  Read: header and notices, track lyrics, tempo and tempo changes, key and
+  time signatures, repeats with their count, alternate endings, markers,
+  double bars, GP5 directions; per beat duration, dots, tuplets, rests, empty
+  beats, voice 2, chord diagrams, text; per note string, fret, ties, dead and
+  ghost notes, accents, dynamics, bends, hammer-on/pull-off, slides,
+  harmonics, vibrato, palm mute, let ring, grace notes, tremolo picking,
+  trills, tapping, slap, pop and pick strokes.
+- The binary reader bounds-checks every read and caps every count; it runs
+  under `guardImport` like every importer and throws only `FormatException`.
+  The Guitar Pro formats are fuzz targets (seed files, byte mutation and a
+  structured binary generator).
+- `NotationFormat.guitarPro`, `NotationFileFormat.guitarPro` (read only) and
+  `NotationParser.parseStaffBytes`.
+- Model: `TabTechniques.slap` and `pop`, `Barline.repeatTimes`,
+  `MusicText.chordShape`.
+
 ### Added — pages
 
 - `PageFormat`, `PaperSize`, `PageOrientation`, `PageMargins`, `StaffSize`

@@ -488,6 +488,12 @@ class TabTechniques {
   /// Right-hand tapping, printed `T` above the staff. MusicXML `<tap/>`.
   final bool tap;
 
+  /// Slap (bass), printed `S`. Guitar Pro "slap".
+  final bool slap;
+
+  /// Pop (bass), printed `P`. Guitar Pro "pop".
+  final bool pop;
+
   const TabTechniques({
     this.legato,
     this.slide,
@@ -499,6 +505,8 @@ class TabTechniques {
     this.deadNote = false,
     this.ghostNote = false,
     this.tap = false,
+    this.slap = false,
+    this.pop = false,
   });
 
   /// True when no technique is set.
@@ -512,7 +520,9 @@ class TabTechniques {
       !letRing &&
       !deadNote &&
       !ghostNote &&
-      !tap;
+      !tap &&
+      !slap &&
+      !pop;
 
   /// A copy with the given fields replaced.
   TabTechniques copyWith({
@@ -526,6 +536,8 @@ class TabTechniques {
     bool? deadNote,
     bool? ghostNote,
     bool? tap,
+    bool? slap,
+    bool? pop,
   }) => TabTechniques(
     legato: legato ?? this.legato,
     slide: slide ?? this.slide,
@@ -537,6 +549,8 @@ class TabTechniques {
     deadNote: deadNote ?? this.deadNote,
     ghostNote: ghostNote ?? this.ghostNote,
     tap: tap ?? this.tap,
+    slap: slap ?? this.slap,
+    pop: pop ?? this.pop,
   );
 
   @override
@@ -551,7 +565,9 @@ class TabTechniques {
       other.letRing == letRing &&
       other.deadNote == deadNote &&
       other.ghostNote == ghostNote &&
-      other.tap == tap;
+      other.tap == tap &&
+      other.slap == slap &&
+      other.pop == pop;
 
   @override
   int get hashCode => Object.hash(
@@ -565,6 +581,8 @@ class TabTechniques {
     deadNote,
     ghostNote,
     tap,
+    slap,
+    pop,
   );
 
   @override
@@ -580,6 +598,8 @@ class TabTechniques {
       if (deadNote) 'dead',
       if (ghostNote) 'ghost',
       if (tap) 'tap',
+      if (slap) 'slap',
+      if (pop) 'pop',
     ];
     return 'TabTechniques(${parts.join(', ')})';
   }

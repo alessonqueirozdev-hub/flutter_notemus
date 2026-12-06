@@ -70,6 +70,8 @@ void main() {
         case NotationFileFormat.json:
           final back = NotationConverter.read(bytes, NotationFileFormat.json);
           expect(back.allStaves.length, reference.allStaves.length);
+        case NotationFileFormat.guitarPro:
+          fail('Guitar Pro is not writable yet');
         case NotationFileFormat.musicXml:
           final back = NotationConverter.read(
             bytes,
