@@ -66,6 +66,8 @@ void main() {
         case NotationFileFormat.abc:
           final back = NotationConverter.read(bytes, NotationFileFormat.abc);
           expect(SigDiff(reference, back).agreement, greaterThan(0.95));
+        case NotationFileFormat.guitarPro:
+          fail('Guitar Pro is not writable yet');
         case NotationFileFormat.musicXml:
           final back = NotationConverter.read(
             bytes,

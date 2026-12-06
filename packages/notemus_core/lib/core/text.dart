@@ -1,6 +1,7 @@
 // lib/core/text.dart
 
 import 'musical_element.dart';
+import 'tablature.dart';
 
 /// Tipos de text musical
 enum TextType {
@@ -110,6 +111,10 @@ class MusicText extends MusicalElement {
   final bool? bold;
   final bool? italic;
 
+  /// The fretted shape of a chord symbol ([TextType.chord]), when the source
+  /// gives one (a Guitar Pro chord diagram, a MusicXML `<frame>`).
+  final ChordShape? chordShape;
+
   MusicText({
     required this.text,
     required this.type,
@@ -118,5 +123,6 @@ class MusicText extends MusicalElement {
     this.fontSize,
     this.bold,
     this.italic,
+    this.chordShape,
   });
 }

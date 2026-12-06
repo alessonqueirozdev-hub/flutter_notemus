@@ -135,8 +135,10 @@ final abc = AbcExporter.scoreToAbc(score);            // and back
   fixture (public-domain tunes and a kitchen-sink tune), and a second export
   is identical to the first.
 - **MusicXML → model → ABC → model** on the engraving-bench corpus (570
-  files): **ABC_AGREEMENT** of the model items survive, no file fails. The
-  losses are what ABC has no syntax for: slur numbers (ABC nests slurs),
+  files): **97.57 %** of the model items survive (406 581 of 416 694),
+  **98.93 %** when slur numbers are not compared, 172 of the 570 models come
+  back identical, no file fails. The losses are what ABC has no syntax for:
+  slur numbers (ABC nests slurs and they are numbered again),
   ties, beams and accidentals that cross voices or bar lines, lyric
   hyphenation that disagrees with its neighbours, key signatures beyond seven
   accidentals, and the tablature fields.
@@ -693,7 +695,43 @@ each measured:
 - ABC 2.1 parser and exporter (`AbcParser`, `AbcExporter`): every tune of a
   file, voices and `%%score`, lyrics, decorations, tuplets, grace notes,
   repeats and endings — see [ABC notation](#abc-notation)
+- Guitar Pro 3, 4 and 5 (`.gp3`, `.gp4`, `.gp5`) onto tablature staves; see
+  [Guitar Pro](#guitar-pro) below
 - Unified normalization to the same internal model
+
+#### Guitar Pro
+
+`GuitarProParser.scoreFromBytes(bytes)` reads every track as a tablature staff
+with its tuning, capo and string count; `withNotation: true` adds a notation
+staff per track, linked to its tab staff (`Staff.toTablature`).
+`NotationConverter` reads it as `NotationFileFormat.guitarPro` and
+`NotationParser.parseStaffBytes` detects it from the header.
+
+| Format | Read | Written |
+| --- | --- | --- |
+| `.gp3` (Guitar Pro 3) | ✅ | — |
+| `.gp4` (Guitar Pro 4) | ✅ | — |
+| `.gp5` (Guitar Pro 5.00, 5.10) | ✅ | — |
+| `.gpx` (Guitar Pro 6) | — | — |
+| `.gp` (Guitar Pro 7, 8) | — | — |
+
+What is read: title, subtitle, artist, album, words, music, copyright, tab
+author, instructions and notices; track lyrics (dispatched over the notes);
+tempo and its name, tempo changes; key and time signatures and their changes,
+repeats with their count, alternate endings, markers, double bars, the GP5
+directions (segno, coda, da capo, ...); per track the name, strings and
+tuning, capo, MIDI channel and program, percussion; per beat the duration,
+dots, tuplets, rests, empty beats, voice 2 (GP5), chord diagrams (name and
+frets), text and tempo changes; per note the string and fret, ties, dead and
+ghost notes, accents, dynamics, and the effects: bends (amount, release,
+pre-bend), hammer-on and pull-off, every slide kind, harmonics, vibrato, palm
+mute, let ring, grace notes, tremolo picking, trills, tapping, slap, pop and
+pick strokes.
+
+What is not kept: page setup, RSE and mix-table sound settings other than
+tempo, tremolo bar, fade-in, strokes (rasgueado), fingering, triplet feel,
+beaming groups and the second-voice placeholders of GP5. Tapped and semi
+harmonics are kept as artificial and pinch harmonics.
 
 ### MIDI pipeline
 

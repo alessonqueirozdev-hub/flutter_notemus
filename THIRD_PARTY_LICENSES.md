@@ -52,3 +52,18 @@ The ABC 2.1 standard (abcnotation.com/wiki/abc:standard:v2.1) was the only
 source for the importer and exporter; no code from any ABC program (abcm2ps,
 abc2midi, abcjs, ...) was used. Verovio, listed above, is also used as an
 external tool to check that exported ABC renders.
+
+## alphaTab Guitar Pro test files (tests only)
+
+`packages/notemus_core/test/fixtures/guitarpro/alphatab/` holds small Guitar
+Pro feature files (`.gp3`, `.gp4`, `.gp5`) copied unmodified from the test data
+of [alphaTab](https://github.com/CoderLine/alphaTab) (commit `9dc087c`,
+`packages/alphatab/test-data/`). They are licensed under the Mozilla Public
+License, v. 2.0 (https://mozilla.org/MPL/2.0/), Copyright © Daniel Kuschny and
+Contributors. Only alphaTab's synthetic one-technique files are used, no song
+transcriptions. No alphaTab source code was read, copied or ported: the Guitar
+Pro reader in `lib/src/parsers/guitarpro/` was written from the public
+description of the file format. The README in that directory lists the files.
+
+The other Guitar Pro test inputs (`test/guitarpro/`) are built by the tests
+themselves, byte by byte, and are covered by this repository's license.
