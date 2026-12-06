@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — ABC notation import and export
+
+- ABC 2.1 is read and written through `notemus_core`: `AbcParser` (every tune
+  of a file, or one by its `X:` number) and `AbcExporter`, plus
+  `NotationFormat.abc` and `NotationFileFormat.abc` in `NotationConverter`.
+  See the `notemus_core` changelog for the features covered.
+
 ### Added — Guitar Pro 6, 7 and 8 import, `.gp` export
 
 - `GuitarProParser` also reads `.gpx` (Guitar Pro 6) and `.gp` (Guitar Pro 7

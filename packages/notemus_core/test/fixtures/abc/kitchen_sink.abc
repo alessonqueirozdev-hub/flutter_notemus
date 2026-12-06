@@ -1,0 +1,22 @@
+%abc-2.1
+% Every construct the importer reads, once. Written for the notemus_core
+% test suite, CC0-1.0.
+X:7
+T:Kitchen Sink
+T:Every construct, once
+C:A. Composer
+C:B. Composer
+O:Nowhere
+R:reel
+Z:the notemus test suite
+%%abc-copyright CC0
+M:4/4
+L:1/8
+Q:"Moderato" 1/4=100
+K:Bb mix clef=treble
+P:A
+|: .A~B HC Ld Me Pf Tg ub | va !trill!b !wedge!c !tenuto!d e4 |
+!p!c4 !<(!de!<)!f!f!g | !segno!g4 !coda!a4 | "Gm7/D"G2"^above""_below"A2 "@1,2 free"B2 z2 |
+(3abc (3:2:2d2e (5:4:5f/g/a/b/c/ z2 | {g}a2 {/ag}b2 {(ab)}c'2 z2 | [CEG]2 [C2E2G2] [CE]-[CE] [c-e]c |
+(a b c d) (a(b) c d) | a>b c<d a>>b c<<d | ^a=a_a ^^b__b =B,,C,c'' z |1 x4 z4 :|2 Z ||
+[K:Ebm][M:3/4][L:1/4][Q:1/2=60] a b c | [M:C]d e f g | [K:clef=bass] C,, D,, E,, F,, |]

@@ -9,6 +9,8 @@ import 'package:archive/archive.dart';
 import '../../core/core.dart';
 import '../midi/midi_file_writer.dart';
 import '../midi/midi_mapper.dart';
+import 'abc_exporter.dart';
+import 'abc_parser.dart';
 import 'guitarpro/guitar_pro_exporter.dart';
 import 'guitarpro/guitar_pro_parser.dart';
 import 'json_parser.dart';
@@ -29,6 +31,9 @@ enum NotationFileFormat {
 
   /// The Notemus JSON format (`.json`). Read and written.
   json(canRead: true, canWrite: true, extensions: ['json']),
+
+  /// ABC 2.1 (`.abc`). Read (the first tune) and written.
+  abc(canRead: true, canWrite: true, extensions: ['abc']),
 
   /// Standard MIDI file (`.mid`, `.midi`). Written only.
   midi(canRead: false, canWrite: true, extensions: ['mid', 'midi']),
@@ -71,7 +76,7 @@ enum NotationFileFormat {
 }
 
 /// Converts scores between the formats the core reads and writes: MusicXML,
-/// `.mxl`, MEI, JSON and Guitar Pro in both directions, and MIDI out.
+/// `.mxl`, MEI, ABC, JSON and Guitar Pro in both directions, and MIDI out.
 ///
 /// Pure Dart and byte based, with no file system access, so the same call
 /// backs a command-line tool, a server or a web worker:
@@ -118,6 +123,8 @@ class NotationConverter {
         return MEIParser.scoreFromMei(_text(bytes), warnings: warnings);
       case NotationFileFormat.json:
         return _scoreFromJson(_text(bytes), warnings);
+      case NotationFileFormat.abc:
+        return AbcParser.scoreFromAbc(_text(bytes), warnings: warnings);
       case NotationFileFormat.midi:
         throw UnsupportedError('MIDI files cannot be read, only written.');
       case NotationFileFormat.guitarPro:
@@ -140,6 +147,8 @@ class NotationConverter {
         return _utf8(MeiExporter.scoreToMei(score, warnings: warnings));
       case NotationFileFormat.json:
         return _utf8(JsonMusicParser.scoreToJson(score));
+      case NotationFileFormat.abc:
+        return _utf8(AbcExporter.scoreToAbc(score, warnings: warnings));
       case NotationFileFormat.midi:
         final sequence = MidiMapper.fromScore(score);
         warnings?.addAll(sequence.warnings);

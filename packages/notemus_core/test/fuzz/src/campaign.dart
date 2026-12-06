@@ -50,6 +50,7 @@ class Corpus {
     if (lower.endsWith('.mei')) return InputKind.mei;
     if (lower.endsWith('.gabc')) return InputKind.gabc;
     if (lower.endsWith('.mxl')) return InputKind.mxl;
+    if (lower.endsWith('.abc')) return InputKind.abc;
     if (RegExp(r'\.gp[345]$').hasMatch(lower)) return InputKind.guitarPro;
     if (lower.endsWith('.gpx')) return InputKind.gpx;
     if (lower.endsWith('.gp')) return InputKind.gp;
@@ -78,6 +79,7 @@ class Corpus {
     final dirs = <String>[
       '${root.path}/test/fuzz/corpus',
       '${root.path}/test/fuzz/regressions',
+      '${root.path}/test/fixtures/abc',
       '${root.path}/test/fixtures/guitarpro',
       '${root.path}/../../test/parsers/fixtures',
       '${root.path}/../../example/assets',
@@ -262,6 +264,13 @@ Object nextInput(InputKind kind, Corpus corpus, math.Random r) {
       return mutateText(base, kind, r, dict, seeds);
     case InputKind.mxl:
       return _nextMxl(corpus, r);
+    case InputKind.abc:
+      final seeds = corpus.textSeeds(kind);
+      final base = r.nextInt(5) < 2 || seeds.isEmpty
+          ? generateAbc(r)
+          : pick(r, seeds);
+      if (r.nextInt(4) == 0) return base;
+      return mutateText(base, kind, r, dict, seeds);
     case InputKind.guitarPro:
       return _nextGuitarPro(corpus, r);
     case InputKind.gpx:

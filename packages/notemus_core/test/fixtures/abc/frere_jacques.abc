@@ -1,0 +1,24 @@
+%abc-2.1
+% Traditional French round, public domain.
+% Transcription written for the notemus_core test suite, CC0-1.0.
+% Two voices on two staves, entering as a round.
+X:1
+T:Frère Jacques
+T:Round in two voices
+C:Traditional
+M:4/4
+L:1/8
+%%score [V1 | V2]
+V:V1 clef=treble name="Voice 1" snm="V.1"
+V:V2 clef=treble name="Voice 2" snm="V.2"
+K:F
+V:V1
+F2G2 A2F2 | F2G2 A2F2 | A2B2 c4 | A2B2 c4 |
+w:Frè-re Jac-ques, frè-re Jac-ques, dor-mez-vous? Dor-mez-vous?
+cdcB A2F2 | cdcB A2F2 | F2C2 F4 | F2C2 F4 |]
+w:Son-nez les ma-ti-nes, son-nez les ma-ti-nes, din, dan, don! Din, dan, don!
+V:V2
+z8 | z8 | F2G2 A2F2 | F2G2 A2F2 |
+w:Frè-re Jac-ques, frè-re Jac-ques,
+A2B2 c4 | A2B2 c4 | cdcB A2F2 | cdcB A2F2 |]
+w:dor-mez-vous? Dor-mez-vous? Son-nez les ma-ti-nes, son-nez les ma-ti-nes,

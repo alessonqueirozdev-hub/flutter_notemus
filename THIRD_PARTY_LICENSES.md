@@ -31,6 +31,28 @@ licensed under the Educational Community License, Version 2.0 (ECL-2.0).
 copied, ported or linked into this package.
 
 
+## ABC test fixtures (test data, written for this project)
+
+`packages/notemus_core/test/fixtures/abc/` (also the seed corpus of the ABC
+fuzz targets) holds ABC transcriptions written for the test suite and
+released under CC0-1.0. The melodies are in the public domain:
+
+| File | Melody | Status |
+| --- | --- | --- |
+| `twinkle.abc` | *Ah ! vous dirai-je, maman* ("Twinkle, Twinkle, Little Star"), French, 18th century | public domain |
+| `ode_to_joy.abc` | theme of the finale of Beethoven's Symphony No. 9 (1824) | public domain |
+| `frere_jacques.abc` | *Frère Jacques*, French round, 18th century | public domain |
+| `amazing_grace.abc` | *New Britain* (1831), words by John Newton (1779) | public domain |
+| `drunken_sailor.abc` | *Drunken Sailor*, sea shanty, 19th century | public domain |
+| `greensleeves.abc` | *Greensleeves*, English, 16th century | public domain |
+| `old_hundredth.abc` | *Old Hundredth*, Louis Bourgeois (Genevan Psalter, 1551); four-part setting written for the suite | public domain / CC0-1.0 |
+| `kitchen_sink.abc` | no melody: one of every construct the importer reads | CC0-1.0 |
+
+The ABC 2.1 standard (abcnotation.com/wiki/abc:standard:v2.1) was the only
+source for the importer and exporter; no code from any ABC program (abcm2ps,
+abc2midi, abcjs, ...) was used. Verovio, listed above, is also used as an
+external tool to check that exported ABC renders.
+
 ## alphaTab Guitar Pro test files (tests only)
 
 `packages/notemus_core/test/fixtures/guitarpro/alphatab/` holds small Guitar

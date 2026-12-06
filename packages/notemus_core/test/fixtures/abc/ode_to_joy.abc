@@ -1,0 +1,15 @@
+%abc-2.1
+% Theme of the finale of Symphony No. 9 by Ludwig van Beethoven (1824),
+% public domain. Transcription written for the notemus_core test suite,
+% CC0-1.0.
+X:1
+T:Ode to Joy
+C:Ludwig van Beethoven
+M:4/4
+L:1/4
+Q:"Allegro assai" 1/4=120
+K:D
+|: F F G A | A G F E | D D E F | F3/2 E/ E2 |
+F F G A | A G F E | D D E F | E3/2 D/ D2 :|
+E E F D | E F/G/ F D | E F/G/ F E | D E A,2 |
+F F G A | A G F E | D D E F | E3/2 D/ D2 |]

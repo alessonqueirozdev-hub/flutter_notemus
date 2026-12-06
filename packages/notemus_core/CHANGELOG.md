@@ -6,6 +6,31 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — ABC notation import and export
+
+- `AbcParser` reads ABC 2.1 (abcnotation.com/wiki/abc:standard:v2.1):
+  `parseTunes` (every tune of a file), `scoreFromAbc`/`tuneFromAbc` (one tune,
+  picked by its `X:` number), `tuneNumbers`, `parseStaff`. Header fields
+  (`X T C L M K Q V P W`, the rest into `Score.metadata` as `abc.*`), meters
+  (`C`, `C|`, `none`, additive), keys with modes, explicit accidentals,
+  `clef=`, `middle=`, `octave=`, `transpose=`, voices with names and clefs,
+  `%%score`/`%%staves` (voices on one staff, braces, brackets, joined bar
+  lines), lengths and broken rhythm, rests `z x Z X`, spacer `y`, chords,
+  ties, nested slurs, grace notes and acciaccaturas, tuplets `(p:q:r`,
+  decorations (`!…!` and `.~HLMOPSTuv`, redefinable with `U:`), chord
+  symbols (`HarmonicLabel`) and annotations, every bar line, repeats and
+  endings, line breaks (`\`, `$`, `I:linebreak`), voice overlay `&`, inline
+  fields and `w:` lyrics with verses.
+- `AbcExporter.scoreToAbc`, `staffToAbc` and `scoresToAbc` write ABC 2.1 that
+  `AbcParser` reads back to the same model; what ABC cannot hold is listed in
+  `AbcExporter.notExported`.
+- `NotationFormat.abc` (detected by `NotationParser`) and
+  `NotationFileFormat.abc` (`.abc`) in `NotationConverter`.
+- Every ABC entry point runs inside the import guard and throws only
+  `FormatException`; the ABC targets join the fuzz suite (mutation and a
+  grammar generator), and `tool/abc_round_trip.dart` measures MusicXML →
+  ABC → model on a corpus.
+
 ### Added — Guitar Pro 6, 7 and 8 import, `.gp` export
 
 - `.gpx` (Guitar Pro 6): a pure-Dart BCFZ decompressor and BCFS file-system

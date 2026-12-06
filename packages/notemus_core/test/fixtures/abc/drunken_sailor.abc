@@ -1,0 +1,13 @@
+%abc-2.1
+% Traditional sea shanty, public domain.
+% Transcription written for the notemus_core test suite, CC0-1.0.
+% Dorian mode, accents, staccato, a fermata and first and second endings.
+X:1
+T:Drunken Sailor
+C:Traditional
+M:4/4
+L:1/8
+Q:1/4=132
+K:Ddor
+|: "Dm"A2 AA A2 AA | A2 D2 F2 A2 | "C"G2 GG G2 GG | G2 C2 E2 G2 |
+"Dm"A2 AA A2 AA | A2 B2 c2 d2 |1 "C"c2 A2 "Am"G2 E2 | "Dm"D4 D4 :|2 "C"c2 A2 G2 E2 | "Dm"!fermata!D8 |]

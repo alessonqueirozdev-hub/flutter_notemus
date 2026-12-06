@@ -25,6 +25,7 @@ Professional music notation rendering for Flutter with SMuFL-compliant engraving
 
 - [Current Status](#current-status)
 - [MEI v5 Conformance](#mei-v5-conformance)
+  - [ABC notation](#abc-notation)
 - [Editorial and Professional Features](#editorial-and-professional-features--honest-status)
 - [Open Pending Work](#open-pending-work)
 - [Highlights](#highlights)
@@ -105,9 +106,52 @@ alternate pitches, voice and beaming hints, page layout, and the mensural,
 neume and tablature-only elements (written, not read back). Barlines
 `heavyLight`, `tick` and `short_` have no MEI 5.1 form.
 `NotationConverter.convert(bytes, from, to)` converts between MusicXML,
-`.mxl`, MEI and JSON in both directions, and to MIDI. Full analysis:
+`.mxl`, MEI, ABC and JSON in both directions, and to MIDI. Full analysis:
 [`doc/MEI_V5_AUDIT.md`](doc/MEI_V5_AUDIT.md), which separates *model only* /
 *parsed* / *rendered* / *exported* / *round-trippable* per module.
+
+### ABC notation
+
+ABC 2.1 ([the standard](https://abcnotation.com/wiki/abc:standard:v2.1)) is
+imported and exported by `notemus_core`, written from the standard alone:
+
+```dart
+final tunes = AbcParser.parseTunes(abcFile);          // every X: tune
+final score = AbcParser.scoreFromAbc(abcFile, referenceNumber: 3);
+final abc = AbcExporter.scoreToAbc(score);            // and back
+```
+
+| Format | Import | Export | Through `NotationConverter` |
+| --- | --- | --- | --- |
+| MusicXML (`.musicxml`, `.xml`) | ✅ | ✅ | ✅ |
+| Compressed MusicXML (`.mxl`) | ✅ | ✅ | ✅ |
+| MEI 5 (`.mei`) | ✅ | ✅ | ✅ |
+| ABC 2.1 (`.abc`) | ✅ | ✅ | ✅ (first tune) |
+| Notemus JSON (`.json`) | ✅ | ✅ | ✅ |
+| Guitar Pro 3–8 (`.gp3`–`.gp5`, `.gpx`, `.gp`) | ✅ | ✅ (`.gp`) | ✅ |
+| GABC (Gregorian chant) | ✅ | — | — |
+| MIDI (`.mid`) | — | ✅ | ✅ |
+
+- **ABC → model → ABC → model** gives an identical model for every ABC
+  fixture (public-domain tunes and a kitchen-sink tune), and a second export
+  is identical to the first.
+- **MusicXML → model → ABC → model** on the engraving-bench corpus (570
+  files): **97.57 %** of the model items survive (406 581 of 416 694),
+  **98.93 %** when slur numbers are not compared, 172 of the 570 models come
+  back identical, no file fails. The losses are what ABC has no syntax for:
+  slur numbers (ABC nests slurs and they are numbered again),
+  ties, beams and accidentals that cross voices or bar lines, lyric
+  hyphenation that disagrees with its neighbours, key signatures beyond seven
+  accidentals, and the tablature fields.
+- Every exported file renders without error in Verovio 6.4.1
+  (`tool/verovio_check.py --abc`).
+
+What ABC 2.1 cannot say and the round trip needs (model voice numbers, group
+names, bar numbers and uncounted bars, bar lines without an ABC symbol,
+cross-staff notes) is written as `%%notemus-…` directives,
+`[I:notemus-bar …]` instructions and a few decorations outside the standard
+list; ABC programs ignore what they do not know, as the standard asks. The
+full list is `AbcExporter.notExported`.
 
 ### Coverage by MEI v5 module
 
@@ -649,6 +693,9 @@ each measured:
 - MusicXML parser (`score-partwise` and `score-timewise`), including
   compressed `.mxl` files
 - MEI parser
+- ABC 2.1 parser and exporter (`AbcParser`, `AbcExporter`): every tune of a
+  file, voices and `%%score`, lyrics, decorations, tuplets, grace notes,
+  repeats and endings — see [ABC notation](#abc-notation)
 - Guitar Pro 3 to 8 (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) onto tablature
   staves, and `.gp` export; see [Guitar Pro](#guitar-pro) below
 - Unified normalization to the same internal model
@@ -728,7 +775,7 @@ flutter pub get
 
 ### Without Flutter: `notemus_core`
 
-The music model, the MusicXML, MEI, JSON and GABC importers and exporters, and
+The music model, the MusicXML, MEI, ABC, JSON and GABC importers and exporters, and
 the MIDI mapping are a pure-Dart package of their own,
 [`notemus_core`](packages/notemus_core), for servers, command-line tools and
 WasmGC. `flutter_notemus` re-exports all of it, so a Flutter app needs only

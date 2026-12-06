@@ -1,0 +1,14 @@
+%abc-2.1
+% Traditional English melody (16th century), public domain.
+% Transcription written for the notemus_core test suite, CC0-1.0.
+% 6/8, dotted rhythms, accidentals that last to the bar line, a pickup.
+X:1
+T:Greensleeves
+C:Traditional
+M:6/8
+L:1/8
+K:Am
+A | c2 d e>fe | d2 B G>AB | c2 A A>^GA | B2 ^G E2 A |
+c2 d e>fe | d2 B G>AB | c>BA ^G>FG | A3- A2 :|
+g | g3 g>fe | d2 B G>AB | c2 A A>^GA | B2 ^G E3 |
+g3 g>fe | d2 B G>AB | c>BA ^G>FG | A3- A2 |]
