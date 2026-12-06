@@ -659,10 +659,8 @@ String mutateText(
 }) {
   final pool = <TextMutator>[
     ...textMutators(dict, sameKindSeeds),
-    if (kind == InputKind.musicXml || kind == InputKind.mei)
-      ...xmlMutators(dict),
-    if (kind == InputKind.musicXml || kind == InputKind.mei)
-      ...xmlMutators(dict),
+    if (kind.isXml) ...xmlMutators(dict),
+    if (kind.isXml) ...xmlMutators(dict),
     if (kind == InputKind.json || kind == InputKind.simpleJson)
       ...jsonMutators(),
     if (kind == InputKind.json || kind == InputKind.simpleJson)

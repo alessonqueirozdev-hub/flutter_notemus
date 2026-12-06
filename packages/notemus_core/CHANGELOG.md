@@ -6,6 +6,35 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — MuseScore import and export
+
+- `MuseScoreParser` reads MuseScore files: `.mscx` (XML) and `.mscz` (the
+  ZIP MuseScore saves by default), from MuseScore 3 and 4 in full and
+  MuseScore 2 on a best-effort basis; MuseScore 1 is refused with a
+  `FormatException`. It reads the metadata and title frame; parts, staves,
+  instrument names, transposition (MuseScore stores concert pitch, the model
+  keeps the written pitch, spelled with `tpc2`), brackets, barline spans and
+  tablature tuning; pickups and irregular bars, repeats, voltas, jumps,
+  markers and line/page breaks; up to four voices per staff; chords, rests,
+  grace notes, nested tuplets, ties, slurs, hand-set beams, articulations,
+  ornaments, fermatas, arpeggios, single-chord tremolos, cross-staff notes,
+  fret and string; clef, key and meter changes; dynamics, hairpins, tempo,
+  staff, system and expression text, rehearsal marks, chord symbols, octave
+  lines, breath marks and caesuras; lyrics with syllables and verses.
+- `MuseScoreExporter` writes MuseScore 4.60 `.mscx` and `.mscz`; what it
+  writes reads back to the same model (`MuseScoreExporter.notExported` lists
+  what does not survive).
+- `NotationFormat.museScore`, detected by `NotationParser`, and
+  `NotationFileFormat.mscx` / `.mscz` in `NotationConverter`.
+- `GuardedZipArchive`: the `.mxl` reader's size- and ratio-capped inflater,
+  opened up for every container format (`.mscz` uses it).
+- Fuzz targets for `.mscx` and `.mscz` (including an export round trip) and
+  MuseScore seeds in the fixed-seed run.
+- `tool/musescore_corpus.dart` measures import, the MuseScore 3/4 agreement,
+  the cross-check against MusicXML of the same songs and the MusicXML ->
+  MuseScore -> model round trip on the OpenScore Lieder corpus
+  (`tool/musescore_lieder.py fetch` downloads it, pinned).
+
 ### Added — pages
 
 - `PageFormat`, `PaperSize`, `PageOrientation`, `PageMargins`, `StaffSize`

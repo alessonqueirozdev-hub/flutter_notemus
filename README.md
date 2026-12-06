@@ -105,7 +105,8 @@ alternate pitches, voice and beaming hints, page layout, and the mensural,
 neume and tablature-only elements (written, not read back). Barlines
 `heavyLight`, `tick` and `short_` have no MEI 5.1 form.
 `NotationConverter.convert(bytes, from, to)` converts between MusicXML,
-`.mxl`, MEI and JSON in both directions, and to MIDI. Full analysis:
+`.mxl`, MEI, MuseScore (`.mscx`, `.mscz`) and JSON in both directions, and to
+MIDI. Full analysis:
 [`doc/MEI_V5_AUDIT.md`](doc/MEI_V5_AUDIT.md), which separates *model only* /
 *parsed* / *rendered* / *exported* / *round-trippable* per module.
 
@@ -1178,7 +1179,27 @@ final autoDetected = NotationParser.parseStaff(sourceString);
 // A MusicXML FILE as bytes: compressed .mxl (MuseScore, Finale, Sibelius and
 // Dorico save this by default) or plain .musicxml/.xml, told apart by content.
 final score = MusicXMLParser.scoreFromBytes(await file.readAsBytes());
+
+// A MuseScore file: .mscz (zipped, MuseScore's default) or .mscx.
+final song = MuseScoreParser.scoreFromBytes(await mscz.readAsBytes());
+final mscz4 = MuseScoreExporter.scoreToMscz(song); // MuseScore 4 file
 ```
+
+| Format | Read | Write | API |
+| --- | --- | --- | --- |
+| MusicXML (`.musicxml`, `.xml`, `.mxl`) | yes | yes | `MusicXMLParser` |
+| MEI 5 | yes | yes (5.1) | `MEIParser`, `MeiExporter` |
+| MuseScore (`.mscx`, `.mscz`) | 3.x and 4.x; 2.x best effort | 4.x | `MuseScoreParser`, `MuseScoreExporter` |
+| Notemus JSON | yes | yes | `JsonMusicParser`, `JsonMusicExporter` |
+| GABC (Gregorian chant) | yes | no | `GabcParser` |
+| MIDI | no | yes | `MidiMapper`, `MidiFileWriter` |
+
+`NotationConverter` converts between every pair. MuseScore support is written
+from the file format as MuseScore saves it, not from MuseScore's (GPL) source;
+on the 320 songs of the OpenScore Lieder corpus every `.mscx` and `.mscz`
+reads, and what `MuseScoreExporter` writes reads back to the same model (see
+`MuseScoreExporter.notExported` and the notemus_core changelog for the
+numbers and what is not kept).
 
 ### MIDI Mapping and Export
 

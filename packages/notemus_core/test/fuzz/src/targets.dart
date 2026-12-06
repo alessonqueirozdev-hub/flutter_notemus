@@ -18,7 +18,9 @@ enum InputKind {
   json('json'),
   simpleJson('simple.json'),
   gabc('gabc'),
-  mxl('mxl');
+  mxl('mxl'),
+  museScore('mscx'),
+  mscz('mscz');
 
   const InputKind(this.extension);
 
@@ -26,7 +28,13 @@ enum InputKind {
   final String extension;
 
   /// Whether inputs of this kind are bytes rather than text.
-  bool get isBinary => this == InputKind.mxl;
+  bool get isBinary => this == InputKind.mxl || this == InputKind.mscz;
+
+  /// Whether inputs of this kind are XML text.
+  bool get isXml =>
+      this == InputKind.musicXml ||
+      this == InputKind.mei ||
+      this == InputKind.museScore;
 }
 
 /// What one run of a target built.
@@ -167,6 +175,39 @@ final List<FuzzTarget> allTargets = <FuzzTarget>[
     'notation.parseStaff(mei)',
     InputKind.mei,
     (i) => _staff(NotationParser.parseStaff(_text(i))),
+  ),
+
+  // MuseScore (text).
+  FuzzTarget(
+    'musescore.scoreFromMscx',
+    InputKind.museScore,
+    (i) => _score(MuseScoreParser.scoreFromMscx(_text(i))),
+  ),
+  FuzzTarget(
+    'notation.parseStaff(mscx)',
+    InputKind.museScore,
+    (i) => _staff(NotationParser.parseStaff(_text(i))),
+  ),
+  // Whatever the importer accepts, the exporter writes and the importer
+  // reads back.
+  FuzzTarget('musescore.export', InputKind.museScore, (i) {
+    final score = MuseScoreParser.scoreFromMscx(_text(i));
+    final back = MuseScoreParser.scoreFromMscx(
+      MuseScoreExporter.scoreToMscx(score),
+    );
+    return TargetOutput(scoreSize(score) + scoreSize(back));
+  }),
+
+  // MuseScore (bytes: `.mscz` container or plain text).
+  FuzzTarget(
+    'mscz.scoreFromBytes',
+    InputKind.mscz,
+    (i) => _score(MuseScoreParser.scoreFromBytes(_bytes(i))),
+  ),
+  FuzzTarget(
+    'mscz.decodeBytes',
+    InputKind.mscz,
+    (i) => TargetOutput(MuseScoreParser.decodeBytes(_bytes(i)).length ~/ 64),
   ),
 
   // JSON.
