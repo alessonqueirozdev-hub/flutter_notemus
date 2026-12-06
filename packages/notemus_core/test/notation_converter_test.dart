@@ -63,6 +63,12 @@ void main() {
         case NotationFileFormat.json:
           final back = NotationConverter.read(bytes, NotationFileFormat.json);
           expect(back.allStaves.length, reference.allStaves.length);
+        case NotationFileFormat.humdrum:
+          final back = NotationConverter.read(
+            bytes,
+            NotationFileFormat.humdrum,
+          );
+          expect(SigDiff(reference, back).agreement, greaterThan(0.99));
         case NotationFileFormat.musicXml:
           final back = NotationConverter.read(
             bytes,

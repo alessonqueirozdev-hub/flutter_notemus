@@ -734,7 +734,14 @@ List<TextMutator> kernMutators() => <TextMutator>[
       s,
       hit.start,
       hit.end,
-      pick(r, <String>['0', '000', '99999999999999999999', '65536', '3%0', '1%9']),
+      pick(r, <String>[
+        '0',
+        '000',
+        '99999999999999999999',
+        '65536',
+        '3%0',
+        '1%9',
+      ]),
     );
   },
   (s, r) => s.replaceAll('\t', r.nextBool() ? ' ' : '\t\t'),

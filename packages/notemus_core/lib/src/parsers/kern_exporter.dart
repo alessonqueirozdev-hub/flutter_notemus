@@ -62,7 +62,9 @@ class _Item {
   bool get isGrace {
     final e = element;
     if (e is Note) return e.isGraceNote;
-    if (e is Chord) return e.notes.isNotEmpty && e.notes.every((n) => n.isGraceNote);
+    if (e is Chord) {
+      return e.notes.isNotEmpty && e.notes.every((n) => n.isGraceNote);
+    }
     return false;
   }
 
@@ -73,6 +75,15 @@ class _Item {
 bool _isEvent(MusicalElement e) =>
     e is Note || e is Rest || e is Chord || e is Space;
 
+/// An invisible rest that fills a voice to the end of its bar: Humdrum wants
+/// every spine's rhythm complete, the model does not. Written with the
+/// padding signifier, so the importer drops it again.
+class _Padding extends MusicalElement {
+  _Padding(this.duration);
+
+  final HumRational duration;
+}
+
 /// One voice of one bar of one staff.
 class _VoiceBar {
   _VoiceBar(this.number);
@@ -81,7 +92,10 @@ class _VoiceBar {
   final List<_Item> items = [];
   HumRational length = HumRational.zero;
 
-  List<_Item> get events => [for (final i in items) if (i.isEvent) i];
+  List<_Item> get events => [
+    for (final i in items)
+      if (i.isEvent) i,
+  ];
 }
 
 /// What one staff needs beside its **kern spine.
@@ -160,6 +174,7 @@ class _KernWriter {
 
   final List<_Line> lines = [];
   bool _usesParen = false;
+  bool _usesPadding = false;
   bool _usesBracket = false;
 
   String write() {
@@ -176,6 +191,11 @@ class _KernWriter {
     if (_usesParen) {
       out.writeln(
         '!!!RDF**kern: $kernParenSignifier = editorial accidental, paren',
+      );
+    }
+    if (_usesPadding) {
+      out.writeln(
+        '!!!RDF**kern: $kernPaddingSignifier = padding rest, not in the score',
       );
     }
     if (_usesBracket) {
@@ -293,7 +313,12 @@ class _KernWriter {
     void flush() {
       if (current != null && first != null && last >= first!) {
         wanted.add(
-          KernTupletRun(first!, last + 1, current!.actualNotes, current!.normalNotes),
+          KernTupletRun(
+            first!,
+            last + 1,
+            current!.actualNotes,
+            current!.normalNotes,
+          ),
         );
       }
       current = null;
@@ -337,8 +362,7 @@ class _KernWriter {
         base: old.base,
         hint: (actual: run.actual, normal: run.normal, events: events),
       );
-      items[run.start].tupletHint =
-          'r=${run.actual}/${run.normal}:e=$events';
+      items[run.start].tupletHint = 'r=${run.actual}/${run.normal}:e=$events';
     }
   }
 
@@ -386,9 +410,7 @@ class _KernWriter {
     return columns;
   }
 
-  late List<_Column> columns = _layout(
-    List.filled(staves.length, 1),
-  );
+  late List<_Column> columns = _layout(List.filled(staves.length, 1));
 
   void _header(StringBuffer out) {
     void ref(String key, String? value) {
@@ -439,59 +461,83 @@ class _KernWriter {
       return l;
     }
 
-    lines.add(line((c) => switch (c.kind) {
-      'kern' => '**kern',
-      'dynam' => '**dynam',
-      'text' => '**text',
-      _ => '**harm',
-    }));
+    lines.add(
+      line(
+        (c) => switch (c.kind) {
+          'kern' => '**kern',
+          'dynam' => '**dynam',
+          'text' => '**text',
+          _ => '**harm',
+        },
+      ),
+    );
     final parts = _partNumbers();
     lines.add(line((c) => '*part${parts[c.staff]}'));
     lines.add(line((c) => '*staff${c.staff + 1}'));
     final names = _names();
     if (names.any((n) => n.name != null)) {
-      lines.add(line((c) {
-        final n = names[c.staff].name;
-        return c.kind == 'kern' && n != null ? '*I"${kernRecordText(n)}' : '*';
-      }));
+      lines.add(
+        line((c) {
+          final n = names[c.staff].name;
+          return c.kind == 'kern' && n != null
+              ? '*I"${kernRecordText(n)}'
+              : '*';
+        }),
+      );
     }
     // A group label the part grouping cannot carry (a bracket over several
     // instruments): `*IG"` on the group's first staff.
     final groupLabels = _groupLabels();
     if (groupLabels.any((g) => g.name != null)) {
-      lines.add(line((c) {
-        final n = groupLabels[c.staff].name;
-        return c.kind == 'kern' && n != null ? '*IG"${kernRecordText(n)}' : '*';
-      }));
+      lines.add(
+        line((c) {
+          final n = groupLabels[c.staff].name;
+          return c.kind == 'kern' && n != null
+              ? '*IG"${kernRecordText(n)}'
+              : '*';
+        }),
+      );
     }
     if (groupLabels.any((g) => g.abbreviation != null)) {
-      lines.add(line((c) {
-        final n = groupLabels[c.staff].abbreviation;
-        return c.kind == 'kern' && n != null ? "*IG'${kernRecordText(n)}" : '*';
-      }));
+      lines.add(
+        line((c) {
+          final n = groupLabels[c.staff].abbreviation;
+          return c.kind == 'kern' && n != null
+              ? "*IG'${kernRecordText(n)}"
+              : '*';
+        }),
+      );
     }
     if (names.any((n) => n.abbreviation != null)) {
-      lines.add(line((c) {
-        final n = names[c.staff].abbreviation;
-        return c.kind == 'kern' && n != null ? "*I'${kernRecordText(n)}" : '*';
-      }));
+      lines.add(
+        line((c) {
+          final n = names[c.staff].abbreviation;
+          return c.kind == 'kern' && n != null
+              ? "*I'${kernRecordText(n)}"
+              : '*';
+        }),
+      );
     }
     if (staves.any((s) => s.transposition != null)) {
-      lines.add(line((c) {
-        final t = staves[c.staff].transposition;
-        if (c.kind != 'kern' || t == null) return '*';
-        final d = -(t.diatonic + 7 * t.octaveChange);
-        final semis = -(t.chromatic + 12 * t.octaveChange);
-        return '*ITrd${d}c$semis';
-      }));
+      lines.add(
+        line((c) {
+          final t = staves[c.staff].transposition;
+          if (c.kind != 'kern' || t == null) return '*';
+          final d = -(t.diatonic + 7 * t.octaveChange);
+          final semis = -(t.chromatic + 12 * t.octaveChange);
+          return '*ITrd${d}c$semis';
+        }),
+      );
     }
     if (staves.any((s) => s.lineCount != 5 && !s.isTablature)) {
-      lines.add(line((c) {
-        final s = staves[c.staff];
-        return c.kind == 'kern' && s.lineCount != 5 && !s.isTablature
-            ? '*stria${s.lineCount}'
-            : '*';
-      }));
+      lines.add(
+        line((c) {
+          final s = staves[c.staff];
+          return c.kind == 'kern' && s.lineCount != 5 && !s.isTablature
+              ? '*stria${s.lineCount}'
+              : '*';
+        }),
+      );
     }
     for (final s in staves) {
       if (s.tabTuning != null || s.capo != 0) {
@@ -507,7 +553,8 @@ class _KernWriter {
     var part = 0;
     var index = 0;
     for (final g in score.staffGroups) {
-      final shared = g.staves.length > 1 &&
+      final shared =
+          g.staves.length > 1 &&
           g.name != null &&
           g.staves.every((s) => s.name == null && s.abbreviation == null);
       if (shared) part++;
@@ -523,7 +570,8 @@ class _KernWriter {
   List<({String? name, String? abbreviation})> _groupLabels() {
     final result = <({String? name, String? abbreviation})>[];
     for (final g in score.staffGroups) {
-      final shared = g.staves.length > 1 &&
+      final shared =
+          g.staves.length > 1 &&
           g.name != null &&
           g.staves.every((s) => s.name == null && s.abbreviation == null);
       for (var i = 0; i < g.staves.length; i++) {
@@ -540,7 +588,8 @@ class _KernWriter {
   List<({String? name, String? abbreviation})> _names() {
     final result = <({String? name, String? abbreviation})>[];
     for (final g in score.staffGroups) {
-      final shared = g.staves.length > 1 &&
+      final shared =
+          g.staves.length > 1 &&
           g.name != null &&
           g.staves.every((s) => s.name == null && s.abbreviation == null);
       for (final s in g.staves) {
@@ -561,7 +610,9 @@ class _KernWriter {
     var index = 0;
     var needed = false;
     for (final g in score.staffGroups) {
-      final names = [for (var i = 0; i < g.staves.length; i++) 's${index + i + 1}'];
+      final names = [
+        for (var i = 0; i < g.staves.length; i++) 's${index + i + 1}',
+      ];
       index += g.staves.length;
       var inner = names.join(',');
       if (g.connectBarlines) inner = '($inner)';
@@ -588,7 +639,9 @@ class _KernWriter {
       // Anything but the part grouping's default needs the record.
       final partDefault = g.staves.length == 1
           ? g.bracket == BracketType.none && !g.connectBarlines
-          : g.bracket == BracketType.brace && g.connectBarlines && g.name != null;
+          : g.bracket == BracketType.brace &&
+                g.connectBarlines &&
+                g.name != null;
       if (!partDefault) needed = true;
       items.add(inner);
     }
@@ -638,9 +691,9 @@ class _KernWriter {
       }
       lines.add(line);
     } else if (!_isPickup(m) ||
-        [for (var s = 0; s < staves.length; s++) s].any(
-          (s) => _startsWithRepeat(s, 0),
-        )) {
+        [
+          for (var s = 0; s < staves.length; s++) s,
+        ].any((s) => _startsWithRepeat(s, 0))) {
       // A pickup that opens a repeat needs its barline too (`=0!|:`).
       _deferredBarline = true;
     }
@@ -694,7 +747,8 @@ class _KernWriter {
     for (final s in staves) {
       if (m < s.measures.length) {
         final measure = s.measures[m];
-        return measure.isImplicit && (measure.number == null || measure.number == 0);
+        return measure.isImplicit &&
+            (measure.number == null || measure.number == 0);
       }
     }
     return false;
@@ -711,7 +765,9 @@ class _KernWriter {
       final next = <int>[];
       for (var s = 0; s < staves.length; s++) {
         final diff = counts[s] - current[s];
-        next.add(diff > 0 ? current[s] + 1 : (diff < 0 ? current[s] - 1 : current[s]));
+        next.add(
+          diff > 0 ? current[s] + 1 : (diff < 0 ? current[s] - 1 : current[s]),
+        );
       }
       for (var c = 0; c < columns.length; c++) {
         final col = columns[c];
@@ -797,16 +853,22 @@ class _KernWriter {
 
   /// The barline between bar m-1 and bar m, for staff [s].
   String _barlineToken(int s, int m) {
-    final measure = m < staves[s].measures.length ? staves[s].measures[m] : null;
+    final measure = m < staves[s].measures.length
+        ? staves[s].measures[m]
+        : null;
     final number = measure?.number;
-    final numberText = number == null || (measure!.isImplicit && number == 0 && m > 0)
+    final numberText =
+        number == null || (measure!.isImplicit && number == 0 && m > 0)
         ? ''
         : '$number';
     final end = m > 0 ? _endBarline(s, m - 1) : null;
     final start = _startsWithRepeat(s, m);
     final style = end == null
         ? (start ? '!|:' : '')
-        : _barStyle(end == BarlineType.repeatForward ? BarlineType.single : end, start);
+        : _barStyle(
+            end == BarlineType.repeatForward ? BarlineType.single : end,
+            start,
+          );
     return '=$numberText$style';
   }
 
@@ -866,6 +928,25 @@ class _KernWriter {
         }
       }
     }
+    // Voices that end before the bar does are padded to its end.
+    final paddings = <(int, int, _Item)>[];
+    for (var s = 0; s < staves.length; s++) {
+      final bars = voices[s][m];
+      for (var v = 0; v < bars.length; v++) {
+        final end = bars[v].length;
+        if (end < length) {
+          paddings.add((
+            s,
+            v,
+            _Item(_Padding(length - end), end, HumRational(1), null),
+          ));
+          times.add(end);
+        }
+      }
+    }
+    for (final (_, _, item) in paddings) {
+      item.row = graceRows[item.time] ?? 0;
+    }
     final sorted = times.toList()..sort();
     // Slots: (time, row). The end slot is (length, 1 << 20).
     const endRow = 1 << 20;
@@ -882,7 +963,10 @@ class _KernWriter {
     // Non-events attach to the slot of the event they precede; the ones
     // after a voice's last event go where that voice ends.
     final before =
-        <String, List<(int staff, int voiceIndex, MusicalElement e, bool trailing)>>{};
+        <
+          String,
+          List<(int staff, int voiceIndex, MusicalElement e, bool trailing)>
+        >{};
     String key(HumRational t, int row) => '$t@$row';
     for (var s = 0; s < staves.length; s++) {
       final bars = voices[s][m];
@@ -906,7 +990,12 @@ class _KernWriter {
           // ending's start is told from its stop by order.
           final seen = <int>{};
           var closed = false;
-          final list = (before[key(HumRational.zero, graceRows[HumRational.zero] ?? 0)] ??= []);
+          final list =
+              (before[key(
+                    HumRational.zero,
+                    graceRows[HumRational.zero] ?? 0,
+                  )] ??=
+                  []);
           for (final e in pending) {
             // After a closing barline, or a second time: the ending's end.
             if (e is Barline &&
@@ -926,12 +1015,10 @@ class _KernWriter {
           // the end of the bar (a line of its own there would split a held
           // note in the time it takes).
           final t = bars[v].length;
-          final k = t < length && _hasMainAt(m, t)
+          final k = t < length
               ? key(t, graceRows[t] ?? 0)
               : key(length, endRow);
-          (before[k] ??= []).addAll([
-            for (final e in pending) (s, v, e, true),
-          ]);
+          (before[k] ??= []).addAll([for (final e in pending) (s, v, e, true)]);
         }
       }
     }
@@ -947,6 +1034,10 @@ class _KernWriter {
       }
     }
 
+    for (final (s, v, item) in paddings) {
+      (at[key(item.time, item.row)] ??= []).add((s, v, item));
+    }
+
     // Breath marks ride on the event before them.
     final breathAfter = Set<MusicalElement>.identity();
     for (var s = 0; s < staves.length; s++) {
@@ -959,8 +1050,10 @@ class _KernWriter {
             if (previous != null) {
               breathAfter.add(previous);
             } else {
-              _warn('A breath mark at the start of a bar has no **kern note '
-                  'to ride on; dropped.');
+              _warn(
+                'A breath mark at the start of a bar has no **kern note '
+                'to ride on; dropped.',
+              );
             }
           }
         }
@@ -969,8 +1062,13 @@ class _KernWriter {
 
     for (final (t, row) in slots) {
       final k = key(t, row);
-      _slot(m, before[k] ?? const [], at[k] ?? const [], breathAfter,
-          end: row == endRow);
+      _slot(
+        m,
+        before[k] ?? const [],
+        at[k] ?? const [],
+        breathAfter,
+        end: row == endRow,
+      );
     }
     // Octave marks end with their bar.
     _closeOctaves(m);
@@ -1015,7 +1113,9 @@ class _KernWriter {
   int _annotationColumn(int staff, String kind, [int verse = 0]) {
     for (var c = 0; c < columns.length; c++) {
       final col = columns[c];
-      if (col.staff == staff && col.kind == kind && col.verse == verse) return c;
+      if (col.staff == staff && col.kind == kind && col.verse == verse) {
+        return c;
+      }
     }
     return -1;
   }
@@ -1061,14 +1161,18 @@ class _KernWriter {
             // Words only: written below.
           } else if (e.bpm != null && e.bpm! > 0) {
             if (e.beatUnit != DurationType.quarter) {
-              _warn('A tempo mark on a beat other than the quarter is '
-                  'written as quarter notes per minute.');
+              _warn(
+                'A tempo mark on a beat other than the quarter is '
+                'written as quarter notes per minute.',
+              );
             }
             final perQuarter = durationTypeValue(e.beatUnit).toDouble() * 4;
             interp('*MM${(e.bpm! / perQuarter).round()}');
           } else {
-            _warn('A tempo mark with no beats per minute has no **kern '
-                'spelling; dropped.');
+            _warn(
+              'A tempo mark with no beats per minute has no **kern '
+              'spelling; dropped.',
+            );
           }
           if (e.text != null && e.text!.isNotEmpty) {
             // `mm`: these words belong to the tempo mark.
@@ -1111,7 +1215,8 @@ class _KernWriter {
             final place = e.placement == TextPlacement.below ? 'b' : 'a';
             // Only an expression is a plain text direction; any other kind
             // is named, so it comes back as itself.
-            final readsAsRepeat = e.text == kernSegnoText ||
+            final readsAsRepeat =
+                e.text == kernSegnoText ||
                 e.text == kernCodaText ||
                 RepeatType.values.asNameMap()[e.text] != null ||
                 repeatTypeFromText(e.text) != null;
@@ -1143,12 +1248,16 @@ class _KernWriter {
     }
     // Ending labels: a bar after a closed ending starts a new section.
     if (!end && _closeEndingAfter.isNotEmpty && events.isNotEmpty) {
-      final opening = interps.values.any((l) => l.any((t) => t.startsWith('*>')));
+      final opening = interps.values.any(
+        (l) => l.any((t) => t.startsWith('*>')),
+      );
       if (!opening) {
         sectionIndex++;
         for (final s in _closeEndingAfter.keys) {
           final c = _column(s, 0);
-          if (c >= 0) (interps[c] ??= []).add('*>${_sectionName(sectionIndex)}');
+          if (c >= 0) {
+            (interps[c] ??= []).add('*>${_sectionName(sectionIndex)}');
+          }
         }
       } else {
         // A new ending starts right away: its label closes the last one.
@@ -1177,7 +1286,10 @@ class _KernWriter {
     }
 
     // Interpretation lines.
-    final depth = interps.values.fold<int>(0, (a, l) => l.length > a ? l.length : a);
+    final depth = interps.values.fold<int>(
+      0,
+      (a, l) => l.length > a ? l.length : a,
+    );
     for (var i = 0; i < depth; i++) {
       final line = _Line('interp', width, columns);
       for (var c = 0; c < width; c++) {
@@ -1187,13 +1299,17 @@ class _KernWriter {
       lines.add(line);
     }
     // Everything after the opening clef, key and meter is inside bar 1.
-    final emitsLine = events.isNotEmpty ||
+    final emitsLine =
+        events.isNotEmpty ||
         dynam.isNotEmpty ||
         harm.isNotEmpty ||
         comments.isNotEmpty;
     if (emitsLine) _openingBarline();
     // Comment lines.
-    final cdepth = comments.values.fold<int>(0, (a, l) => l.length > a ? l.length : a);
+    final cdepth = comments.values.fold<int>(
+      0,
+      (a, l) => l.length > a ? l.length : a,
+    );
     for (var i = 0; i < cdepth; i++) {
       final line = _Line('comment', width, columns);
       for (var c = 0; c < width; c++) {
@@ -1203,10 +1319,8 @@ class _KernWriter {
       lines.add(line);
     }
     // The data line.
-    final needLine = events.isNotEmpty ||
-        dynam.isNotEmpty ||
-        harm.isNotEmpty ||
-        cdepth > 0;
+    final needLine =
+        events.isNotEmpty || dynam.isNotEmpty || harm.isNotEmpty || cdepth > 0;
     if (!needLine) return;
     final data = _Line('data', width, columns);
     for (var c = 0; c < width; c++) {
@@ -1218,8 +1332,13 @@ class _KernWriter {
     for (final (s, v, item) in events) {
       final c = _column(s, v);
       if (c < 0) continue;
-      data.tokens[c] = _eventToken(s, v, item, breathAfter.contains(item.element));
-      data.onsets.add(s);
+      data.tokens[c] = _eventToken(
+        s,
+        v,
+        item,
+        breathAfter.contains(item.element),
+      );
+      if (item.element is! _Padding) data.onsets.add(s);
       // Lyrics.
       final e = item.element;
       final note = e is Chord ? e.notes.firstOrNull : (e is Note ? e : null);
@@ -1229,8 +1348,10 @@ class _KernWriter {
           final tc = _annotationColumn(s, 'text', j);
           if (tc < 0) continue;
           if (!lyricsTaken.add(tc)) {
-            _warn('Two voices of one staff sing at the same moment; only '
-                "the first voice's lyrics were kept.");
+            _warn(
+              'Two voices of one staff sing at the same moment; only '
+              "the first voice's lyrics were kept.",
+            );
             continue;
           }
           data.tokens[tc] = _syllable(syllables[j]);
@@ -1255,8 +1376,23 @@ class _KernWriter {
   String? _keyDesignation(KeySignature key) {
     final mode = key.mode;
     if (mode == null || mode == KeyMode.none) return null;
-    const majors = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'Cb', 'Gb',
-      'Db', 'Ab', 'Eb', 'Bb', 'F'];
+    const majors = [
+      'C',
+      'G',
+      'D',
+      'A',
+      'E',
+      'B',
+      'F#',
+      'C#',
+      'Cb',
+      'Gb',
+      'Db',
+      'Ab',
+      'Eb',
+      'Bb',
+      'F',
+    ];
     String major(int count) {
       final c = count.clamp(-7, 7);
       return c >= 0 ? majors[c] : majors[15 + c];
@@ -1273,8 +1409,9 @@ class _KernWriter {
       KeyMode.aeolian: 3,
       KeyMode.locrian: 5,
     };
-    final tonic = major(key.count + (degreeShift[mode] ?? 0))
-        .replaceAll('b', '-');
+    final tonic = major(
+      key.count + (degreeShift[mode] ?? 0),
+    ).replaceAll('b', '-');
     final suffix = switch (mode) {
       KeyMode.dorian => 'dor',
       KeyMode.phrygian => 'phr',
@@ -1284,7 +1421,9 @@ class _KernWriter {
       KeyMode.locrian => 'loc',
       _ => '',
     };
-    final lower = mode != KeyMode.major && mode != KeyMode.lydian &&
+    final lower =
+        mode != KeyMode.major &&
+        mode != KeyMode.lydian &&
         mode != KeyMode.mixolydian;
     final name = lower ? tonic.toLowerCase() : tonic;
     return '*$name:$suffix';
@@ -1330,8 +1469,18 @@ class _KernWriter {
         return '${_duration(e.duration, item.scale)}r$ornaments${breath ? ',' : ''}';
       case Space():
         return '${_duration(e.duration, item.scale)}ryy';
+      case _Padding():
+        _usesPadding = true;
+        return '${kernReciprocal(e.duration)}ryy$kernPaddingSignifier';
       case Note():
-        return _noteToken(e, e.duration, item.scale, s, voiceNumber, breath: breath);
+        return _noteToken(
+          e,
+          e.duration,
+          item.scale,
+          s,
+          voiceNumber,
+          breath: breath,
+        );
       case Chord():
         final parts = <String>[];
         for (var i = 0; i < e.notes.length; i++) {
@@ -1356,7 +1505,8 @@ class _KernWriter {
               extraOrnaments: i == 0
                   ? [
                       for (final o in e.ornaments)
-                        if (!e.notes[0].ornaments.any((x) => x.type == o.type)) o,
+                        if (!e.notes[0].ornaments.any((x) => x.type == o.type))
+                          o,
                     ]
                   : const [],
             ),
@@ -1395,8 +1545,15 @@ class _KernWriter {
     for (final ev in slurs) {
       if (ev.type == SlurType.inner) continue;
       final phrase = ev.number >= kernPhraseSlurBase;
-      final depth = phrase ? ev.number - kernPhraseSlurBase : ev.number - 1;
-      out.write('&' * depth.clamp(0, 8));
+      final depth = _slurDepth(staff, ev, phrase);
+      if (depth == null) {
+        _warn(
+          'More than $_maxSlurDepth overlapping slurs on one staff; the '
+          'extra ones were dropped.',
+        );
+        continue;
+      }
+      out.write('&' * depth);
       out.write(switch ((phrase, ev.type)) {
         (false, SlurType.start) => '(',
         (false, _) => ')',
@@ -1404,7 +1561,12 @@ class _KernWriter {
         (true, _) => '}',
       });
     }
-    out.write(_duration(n.isGraceNote ? duration : duration, n.isGraceNote ? HumRational(1) : scale));
+    out.write(
+      _duration(
+        n.isGraceNote ? duration : duration,
+        n.isGraceNote ? HumRational(1) : scale,
+      ),
+    );
     final p = n.pitch;
     if (p.alter != p.alter.roundToDouble()) {
       _warn('Microtonal alterations have no **kern spelling; rounded.');
@@ -1466,6 +1628,45 @@ class _KernWriter {
     if (b == BeamType.end) out.write('J');
     if (breath) out.write(',');
     return out.toString();
+  }
+
+  /// Deepest `&` elision written. Slur number n is written at depth n-1 so
+  /// it reads back as itself; Verovio's Humdrum reader crashes past three
+  /// marks, so a higher number takes the shallowest depth free on its staff.
+  static const _maxSlurDepth = 3;
+
+  /// Open slurs by staff: depth -> model number.
+  final Map<int, Map<int, int>> _openSlurs = {};
+
+  int? _slurDepth(int staff, SlurEvent ev, bool phrase) {
+    final base = phrase ? kernPhraseSlurBase : 1;
+    final open = _openSlurs.putIfAbsent(staff * 2 + (phrase ? 1 : 0), () => {});
+    final natural = ev.number - base;
+    if (ev.type == SlurType.start) {
+      int? depth;
+      if (natural >= 0 &&
+          natural <= _maxSlurDepth &&
+          !open.containsKey(natural)) {
+        depth = natural;
+      } else {
+        for (var d = 0; d <= _maxSlurDepth; d++) {
+          if (!open.containsKey(d)) {
+            depth = d;
+            break;
+          }
+        }
+      }
+      if (depth != null) open[depth] = ev.number;
+      return depth;
+    }
+    // An end closes the depth its start took.
+    for (final entry in open.entries) {
+      if (entry.value == ev.number) {
+        open.remove(entry.key);
+        return entry.key;
+      }
+    }
+    return natural >= 0 && natural <= _maxSlurDepth ? natural : 0;
   }
 
   // -------------------------------------------------------------- hairpins

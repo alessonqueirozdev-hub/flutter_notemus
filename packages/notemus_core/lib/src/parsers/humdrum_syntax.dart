@@ -59,13 +59,11 @@ class HumRational implements Comparable<HumRational> {
     final ad = denominator ~/ g;
     final bd = o.denominator ~/ g;
     _check(ad, o.denominator);
-    return HumRational(
-      numerator * bd + o.numerator * ad,
-      ad * o.denominator,
-    );
+    return HumRational(numerator * bd + o.numerator * ad, ad * o.denominator);
   }
 
-  HumRational operator -(HumRational o) => this + HumRational._(-o.numerator, o.denominator);
+  HumRational operator -(HumRational o) =>
+      this + HumRational._(-o.numerator, o.denominator);
 
   HumRational operator *(HumRational o) {
     final g1 = _gcd(numerator.abs(), o.denominator);

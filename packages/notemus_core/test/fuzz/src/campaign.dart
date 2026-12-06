@@ -260,7 +260,9 @@ Object nextInput(InputKind kind, Corpus corpus, math.Random r) {
     case InputKind.kern:
       final seeds = corpus.textSeeds(kind);
       final roll = r.nextInt(100);
-      final base = roll < 50 || seeds.isEmpty ? generateKern(r) : pick(r, seeds);
+      final base = roll < 50 || seeds.isEmpty
+          ? generateKern(r)
+          : pick(r, seeds);
       if (roll < 25) return base;
       return mutateText(base, kind, r, dict, seeds);
   }

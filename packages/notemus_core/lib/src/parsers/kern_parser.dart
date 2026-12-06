@@ -125,7 +125,8 @@ class _MeasureDraft {
 
   bool get hasEvents => voices.values.any((v) => v.any(_isEvent));
 
-  List<MusicalElement> voice(int number) => voices.putIfAbsent(number, () => []);
+  List<MusicalElement> voice(int number) =>
+      voices.putIfAbsent(number, () => []);
 }
 
 bool _isEvent(MusicalElement e) =>
@@ -181,13 +182,13 @@ class _KernReader {
   /// Non-kern track -> the kern track it annotates.
   final Map<int, int> annotates = {};
 
-  /// Editorial-accidental signifiers declared by `!!!RDF**kern` records.
-  late final KernEditorialAccidentals _editorial = () {
-    final map = <String, AccidentalParenthesis>{};
+  /// User signifiers declared by `!!!RDF**kern` records.
+  late final KernUserSignifiers _user = () {
+    final user = KernUserSignifiers();
     for (final entry in doc.references) {
-      if (entry.key == 'RDF**kern') readKernRdf(entry.value, map);
+      if (entry.key == 'RDF**kern') user.read(entry.value);
     }
-    return map;
+    return user;
   }();
 
   bool numberedBarlines = false;
@@ -200,7 +201,8 @@ class _KernReader {
       if (record.kind == HumRecordKind.barline) return false;
       if (record.kind != HumRecordKind.data) continue;
       for (var c = 0; c < record.fields.length; c++) {
-        if (record.fields[c].exclusive == '**kern' && _tokenAt(record, c) != null) {
+        if (record.fields[c].exclusive == '**kern' &&
+            _tokenAt(record, c) != null) {
           return true;
         }
       }
@@ -341,7 +343,7 @@ class _KernReader {
     if (cached != null) return cached;
     final token = record.fields[column].token;
     if (token == '.' || token.isEmpty) return null;
-    final parsed = parseKernToken(token, _editorial);
+    final parsed = parseKernToken(token, _user);
     if (parsed.notes.isEmpty) return null;
     byColumn[column] = parsed;
     return parsed;
@@ -387,7 +389,8 @@ class _KernReader {
     for (final staff in staves.values) {
       _closeEnding(staff);
       final m = staff.current;
-      if (m != null && (m.hasEvents || m.lead.isNotEmpty || staff.measures.isEmpty)) {
+      if (m != null &&
+          (m.hasEvents || m.lead.isNotEmpty || staff.measures.isEmpty)) {
         _flushPendingAtEnd(staff, m, null);
         staff.measures.add(m);
       }
@@ -421,14 +424,17 @@ class _KernReader {
     return null;
   }();
 
-  int _voiceOf(_Column column, HumField field) => column.voice ?? field.subtrack;
+  int _voiceOf(_Column column, HumField field) =>
+      column.voice ?? field.subtrack;
 
   void _interpretations(HumRecord record, List<_Column> columns) {
     // Tempo written identically in every **kern spine is one mark, kept on
     // the top staff only.
     final mm = <int, String>{};
     for (final f in record.fields) {
-      if (f.exclusive == '**kern' && f.subtrack == 1 && f.token.startsWith('*MM')) {
+      if (f.exclusive == '**kern' &&
+          f.subtrack == 1 &&
+          f.token.startsWith('*MM')) {
         mm[f.track] = f.token;
       }
     }
@@ -482,8 +488,13 @@ class _KernReader {
     String token,
     bool tempoEverywhere,
   ) {
-    if (token == '*' || token == '*^' || token == '*v' || token == '*x' ||
-        token == '*+' || token == '*-' || token.startsWith('**')) {
+    if (token == '*' ||
+        token == '*^' ||
+        token == '*v' ||
+        token == '*x' ||
+        token == '*+' ||
+        token == '*-' ||
+        token.startsWith('**')) {
       return;
     }
     final m = _measureOf(staff, record);
@@ -517,8 +528,8 @@ class _KernReader {
       r'^\*([A-Ga-g])([#-]?):(dor|phr|lyd|mix|aeo|loc|ion)?$',
     ).firstMatch(token);
     if (keyDesignation != null) {
-      final upper = keyDesignation.group(1)!.toUpperCase() ==
-          keyDesignation.group(1);
+      final upper =
+          keyDesignation.group(1)!.toUpperCase() == keyDesignation.group(1);
       final mode = switch (keyDesignation.group(3)) {
         'dor' => KeyMode.dorian,
         'phr' => KeyMode.phrygian,
@@ -546,9 +557,9 @@ class _KernReader {
       if (tempoEverywhere && staff.track != _topTrack) return;
       final bpm = double.tryParse(token.substring(3));
       if (bpm != null && bpm.isFinite && bpm > 0 && bpm < 100000) {
-        m.voice(voice).add(
-          TempoMark(beatUnit: DurationType.quarter, bpm: bpm.round()),
-        );
+        m
+            .voice(voice)
+            .add(TempoMark(beatUnit: DurationType.quarter, bpm: bpm.round()));
       }
       return;
     }
@@ -607,9 +618,11 @@ class _KernReader {
       _ => null,
     };
     if (octave != null) {
-      m.voice(voice).add(
-        OctaveMark(type: octave, startMeasure: 0, endMeasure: 0, length: 0),
-      );
+      m
+          .voice(voice)
+          .add(
+            OctaveMark(type: octave, startMeasure: 0, endMeasure: 0, length: 0),
+          );
       return;
     }
     if (token.startsWith('*>') && !token.startsWith('*>[')) {
@@ -643,7 +656,8 @@ class _KernReader {
       for (var i = list.length - 1; i >= 0; i--) {
         final e = list[i];
         if (e is TimeSignature) {
-          final common = (symbol == 'c' && e.numerator == 4 && e.denominator == 4) ||
+          final common =
+              (symbol == 'c' && e.numerator == 4 && e.denominator == 4) ||
               (symbol == 'c|' && e.numerator == 2 && e.denominator == 2);
           list[i] = TimeSignature(
             numerator: e.numerator,
@@ -668,8 +682,9 @@ class _KernReader {
         displayCommonTimeSignatureGlyphs: false,
       );
     }
-    final m = RegExp(r'^(\d{1,3}(?:\+\d{1,3})*)/(\d{1,3})(?:%\d+)?$')
-        .firstMatch(body);
+    final m = RegExp(
+      r'^(\d{1,3}(?:\+\d{1,3})*)/(\d{1,3})(?:%\d+)?$',
+    ).firstMatch(body);
     if (m == null) return null;
     final groups = m.group(1)!.split('+').map(int.parse).toList();
     final denominator = int.parse(m.group(2)!);
@@ -752,7 +767,9 @@ class _KernReader {
       final token = f.token;
       if (token.startsWith('!LO:TUP')) {
         final params = _layoutParams(token);
-        final r = RegExp(r'^(\d{1,4})/(\d{1,4})$').firstMatch(params['r'] ?? '');
+        final r = RegExp(
+          r'^(\d{1,4})/(\d{1,4})$',
+        ).firstMatch(params['r'] ?? '');
         final e = int.tryParse(params['e'] ?? '');
         if (r != null && e != null && e > 0 && e < 10000) {
           columns[c].tupletHint = (
@@ -794,7 +811,8 @@ class _KernReader {
       list.add(
         MusicText(
           text: text,
-          type: TextType.values.asNameMap()[params['type']] ??
+          type:
+              TextType.values.asNameMap()[params['type']] ??
               TextType.expression,
           placement: params.containsKey('b')
               ? TextPlacement.below
@@ -902,11 +920,17 @@ class _KernReader {
         if (end != null) {
           m.trailing.add(Barline(type: end));
         }
-        _flushPendingAtEnd(staff, m, _firstSubspineVoice(record, columns, staff.track));
+        _flushPendingAtEnd(
+          staff,
+          m,
+          _firstSubspineVoice(record, columns, staff.track),
+        );
         staff.measures.add(m);
         staff.current = null;
       }
-      final carried = m != null && staff.current == m ? m.lead : const <MusicalElement>[];
+      final carried = m != null && staff.current == m
+          ? m.lead
+          : const <MusicalElement>[];
       final next = _MeasureDraft(
         number,
         (number == null && numberedBarlines) || number == 0,
@@ -1102,7 +1126,11 @@ class _KernReader {
     staff.firstEventThisRecord = newEvent;
   }
 
-  bool _replaceIn(List<MusicalElement> list, MusicalElement from, MusicalElement to) {
+  bool _replaceIn(
+    List<MusicalElement> list,
+    MusicalElement from,
+    MusicalElement to,
+  ) {
     for (var i = list.length - 1; i >= 0; i--) {
       final e = list[i];
       if (identical(e, from)) {
@@ -1114,8 +1142,11 @@ class _KernReader {
     return false;
   }
 
-  Note _copyNote(Note n, {List<Syllable>? syllables, MusicDuration? duration}) =>
-      Note(
+  Note _copyNote(
+    Note n, {
+    List<Syllable>? syllables,
+    MusicDuration? duration,
+  }) => Note(
     pitch: n.pitch,
     duration: duration ?? n.duration,
     beam: n.beam,
@@ -1148,6 +1179,8 @@ class _KernReader {
     final m = _measureOf(staff, record);
     final voice = _voiceOf(column, field);
     final list = m.voice(voice);
+    // A padding rest only completes the spine's rhythm.
+    if (event.isRest && event.first!.padding) return;
     final onset = record.time - m.start;
     final grace = event.isGrace;
     // A voice that starts late (after a split, say) is silent until then.
@@ -1412,8 +1445,12 @@ class _KernReader {
     final voices = {
       for (final v in voiceNumbers) v: _groupTuplets(draft.voices[v]!),
     };
-    if (voiceNumbers.isEmpty || (voiceNumbers.length == 1 && voiceNumbers.first == 1)) {
-      final measure = Measure(number: draft.number, isImplicit: draft.isImplicit);
+    if (voiceNumbers.isEmpty ||
+        (voiceNumbers.length == 1 && voiceNumbers.first == 1)) {
+      final measure = Measure(
+        number: draft.number,
+        isImplicit: draft.isImplicit,
+      );
       measure.elements.addAll(draft.lead);
       if (voiceNumbers.isNotEmpty) measure.elements.addAll(voices[1]!);
       return measure;
@@ -1436,7 +1473,8 @@ class _KernReader {
       for (final e in elements)
         KernTupletCandidate(
           isEvent: _isEvent(e),
-          grace: (e is Note && e.isGraceNote) ||
+          grace:
+              (e is Note && e.isGraceNote) ||
               (e is Chord && e.notes.every((n) => n.isGraceNote)),
           ratio: _tupletInfo[e],
           written: _writtenValue(e),
@@ -1574,9 +1612,9 @@ class _KernReader {
     }
     final all = [...groups, ...byPart];
     all.sort(
-      (a, b) => ordered.indexOf(a.tracks.first).compareTo(
-        ordered.indexOf(b.tracks.first),
-      ),
+      (a, b) => ordered
+          .indexOf(a.tracks.first)
+          .compareTo(ordered.indexOf(b.tracks.first)),
     );
     final result = <StaffGroup>[];
     for (final g in all) {
@@ -1585,7 +1623,8 @@ class _KernReader {
       // the name labels the group.
       String? groupName;
       String? groupAbbreviation;
-      final samePart = builders.length > 1 &&
+      final samePart =
+          builders.length > 1 &&
           builders.first.partNumber != null &&
           builders.every((b) => b.partNumber == builders.first.partNumber);
       if (samePart &&

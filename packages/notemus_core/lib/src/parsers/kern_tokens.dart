@@ -37,6 +37,9 @@ class KernNoteToken {
   /// `ryy`: a rest nobody sees, i.e. a [Space].
   bool invisible = false;
 
+  /// A padding rest (see [KernUserSignifiers.padding]).
+  bool padding = false;
+
   /// Reciprocal duration (4 = quarter), 0 = breve, -1 = long, -2 = maxima;
   /// null when the token has none (a grace note, or a chord tone after the
   /// first).
@@ -78,33 +81,47 @@ class KernNoteToken {
   }
 }
 
-/// User signifiers the document declares as editorial accidentals with
-/// `!!!RDF**kern: i = editorial accidental, paren` (Humdrum RDF records):
-/// signifier -> enclosure.
-typedef KernEditorialAccidentals = Map<String, AccidentalParenthesis>;
+/// User signifiers a document declares with Humdrum RDF records
+/// (`!!!RDF**kern: i = editorial accidental, paren`).
+class KernUserSignifiers {
+  /// Signifier -> enclosure of an editorial accidental.
+  final Map<String, AccidentalParenthesis> editorial = {};
 
-/// The RDF signifiers the exporter declares for editorial accidentals.
+  /// Signifiers of padding rests: invisible rests an exporter wrote only to
+  /// keep every spine's rhythm complete, which are not part of the music.
+  final Set<String> padding = {};
+
+  bool get isEmpty => editorial.isEmpty && padding.isEmpty;
+
+  /// Reads one `RDF**kern` reference value.
+  void read(String value) {
+    final m = RegExp(r'^\s*(\S)\s*=\s*(.*)$').firstMatch(value);
+    if (m == null) return;
+    final meaning = m.group(2)!.toLowerCase();
+    final signifier = m.group(1)!;
+    if (meaning.contains('editorial') && meaning.contains('accidental')) {
+      editorial[signifier] = meaning.contains('brack')
+          ? AccidentalParenthesis.brackets
+          : AccidentalParenthesis.parentheses;
+    } else if (meaning.contains('padding')) {
+      padding.add(signifier);
+    }
+  }
+}
+
+/// The RDF signifiers the exporter declares for editorial accidentals and
+/// padding rests.
 const kernParenSignifier = 'i';
 const kernBracketSignifier = 'j';
+const kernPaddingSignifier = 'Z';
 
-/// Reads one `RDF**kern` reference value (`i = editorial accidental, paren`)
-/// into [into] when it declares an editorial accidental.
-void readKernRdf(String value, KernEditorialAccidentals into) {
-  final m = RegExp(r'^\s*(\S)\s*=\s*(.*)$').firstMatch(value);
-  if (m == null) return;
-  final meaning = m.group(2)!.toLowerCase();
-  if (!meaning.contains('editorial') || !meaning.contains('accidental')) return;
-  into[m.group(1)!] = meaning.contains('brack')
-      ? AccidentalParenthesis.brackets
-      : AccidentalParenthesis.parentheses;
-}
+final _noSignifiers = KernUserSignifiers();
 
 /// Parses one space-free **kern subtoken. Unknown signifiers are skipped:
 /// a layout or user-defined mark must not cost the note.
-KernNoteToken parseKernSubtoken(
-  String token, [
-  KernEditorialAccidentals editorial = const {},
-]) {
+KernNoteToken parseKernSubtoken(String token, [KernUserSignifiers? user]) {
+  final editorial = (user ?? _noSignifiers).editorial;
+  final padding = (user ?? _noSignifiers).padding;
   final note = KernNoteToken();
   var i = 0;
   var slurDepth = 0; // pending `&` elision marks
@@ -119,7 +136,9 @@ KernNoteToken parseKernSubtoken(
     // Digits: the reciprocal duration, then an optional `%` ratio.
     if (code >= 0x30 && code <= 0x39) {
       var j = i;
-      while (j < n && token.codeUnitAt(j) >= 0x30 && token.codeUnitAt(j) <= 0x39) {
+      while (j < n &&
+          token.codeUnitAt(j) >= 0x30 &&
+          token.codeUnitAt(j) <= 0x39) {
         j++;
       }
       final digits = token.substring(i, j);
@@ -214,7 +233,10 @@ KernNoteToken parseKernSubtoken(
         slurDepth = 0;
       case '{':
         note.slurs.add(
-          SlurEvent(number: kernPhraseSlurBase + slurDepth, type: SlurType.start),
+          SlurEvent(
+            number: kernPhraseSlurBase + slurDepth,
+            type: SlurType.start,
+          ),
         );
         slurDepth = 0;
       case '}':
@@ -300,6 +322,8 @@ KernNoteToken parseKernSubtoken(
         if (enclosure != null) {
           note.parenthesis = enclosure;
           note.explicitAccidental = true;
+        } else if (padding.contains(ch)) {
+          note.padding = true;
         }
         // Stems (`/`, `\`), partial beams (`K`, `k`), editorial marks
         // (`x`), user signifiers and layout marks: not modelled here.
@@ -350,13 +374,11 @@ class KernEventToken {
 }
 
 /// Splits a **kern data token into subtokens and parses each.
-KernEventToken parseKernToken(
-  String token, [
-  KernEditorialAccidentals editorial = const {},
-]) => KernEventToken([
-  for (final part in token.split(' '))
-    if (part.isNotEmpty) parseKernSubtoken(part, editorial),
-]);
+KernEventToken parseKernToken(String token, [KernUserSignifiers? user]) =>
+    KernEventToken([
+      for (final part in token.split(' '))
+        if (part.isNotEmpty) parseKernSubtoken(part, user),
+    ]);
 
 // ------------------------------------------------------------------ writing
 
@@ -524,7 +546,9 @@ Clef? clefFromKern(String body) {
   if (m == null) return null;
   final shape = m.group(1)!;
   final octave = m.group(2)!;
-  final line = int.tryParse(m.group(3) ?? '') ?? (shape == 'G' ? 2 : (shape == 'F' ? 4 : 3));
+  final line =
+      int.tryParse(m.group(3) ?? '') ??
+      (shape == 'G' ? 2 : (shape == 'F' ? 4 : 3));
   final down = 'v'.allMatches(octave).length;
   final up = '^'.allMatches(octave).length;
   final shift = up - down;
@@ -612,9 +636,10 @@ String? kernDynamic(Dynamic d) {
     DynamicType.rinforzando => 'rfz',
     DynamicType.fortePiano => 'fp',
     DynamicType.niente => 'n',
-    _ => d.customText == null || d.customText!.isEmpty
-        ? null
-        : d.customText!.replaceAll(RegExp(r'\s'), '_'),
+    _ =>
+      d.customText == null || d.customText!.isEmpty
+          ? null
+          : d.customText!.replaceAll(RegExp(r'\s'), '_'),
   };
 }
 
@@ -679,10 +704,8 @@ String kernLayoutTextDecode(String text) => text
 
 /// Escapes a value written into an interpretation or reference record
 /// (instrument names, titles): no tabs, line breaks as `\n`.
-String kernRecordText(String text) => text
-    .replaceAll('\t', ' ')
-    .replaceAll('\r\n', '\n')
-    .replaceAll('\n', r'\n');
+String kernRecordText(String text) =>
+    text.replaceAll('\t', ' ').replaceAll('\r\n', '\n').replaceAll('\n', r'\n');
 
 /// The inverse of [kernRecordText].
 String kernRecordTextDecode(String text) => text.replaceAll(r'\n', '\n');
@@ -808,7 +831,8 @@ List<KernTupletRun> groupKernTuplets(List<KernTupletCandidate> items) {
       close();
       continue;
     }
-    if (start != null && (ratio!.actual != r.actual || ratio!.normal != r.normal)) {
+    if (start != null &&
+        (ratio!.actual != r.actual || ratio!.normal != r.normal)) {
       close();
     }
     start ??= i;

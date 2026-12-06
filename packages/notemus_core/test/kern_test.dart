@@ -19,7 +19,9 @@ Score _kern(String source, {List<String>? warnings}) =>
     KernParser.scoreFromKern(source, warnings: warnings);
 
 Score _reimport(Score score, {List<String>? warnings}) =>
-    KernParser.scoreFromKern(KernExporter.scoreToKern(score, warnings: warnings));
+    KernParser.scoreFromKern(
+      KernExporter.scoreToKern(score, warnings: warnings),
+    );
 
 /// The elements of voice [number] of a bar (the bar's own leading elements
 /// with the first voice).
@@ -38,15 +40,15 @@ List<MusicalElement> _voice(Measure m, [int number = 1]) {
 
 List<MusicalElement> _events(List<MusicalElement> list) => [
   for (final e in list)
-    if (e is Tuplet) ..._events(e.elements) else if (e is Note || e is Rest || e is Chord || e is Space) e,
+    if (e is Tuplet)
+      ..._events(e.elements)
+    else if (e is Note || e is Rest || e is Chord || e is Space)
+      e,
 ];
 
 /// A one-staff **kern document around [body] records.
 String _doc(String body, {String head = '*clefG2\n*M4/4\n'}) =>
     '**kern\n$head$body\n==\n*-\n';
-
-Note _firstNote(Score score) =>
-    _events(_voice(score.allStaves.first.measures.first)).whereType<Note>().first;
 
 void main() {
   setUp(() {
@@ -75,8 +77,14 @@ void main() {
       // Bar 2 swapped the spines; the pitches still land on their staves.
       final upper = _events(_voice(treble.measures[1])).cast<Note>();
       final lower = _events(_voice(bass.measures[1])).cast<Note>();
-      expect(upper.map((n) => '${n.pitch.step}${n.pitch.octave}'), ['E4', 'F4']);
-      expect(lower.map((n) => '${n.pitch.step}${n.pitch.octave}'), ['E3', 'F3']);
+      expect(upper.map((n) => '${n.pitch.step}${n.pitch.octave}'), [
+        'E4',
+        'F4',
+      ]);
+      expect(lower.map((n) => '${n.pitch.step}${n.pitch.octave}'), [
+        'E3',
+        'F3',
+      ]);
       // The **text spine added with *+ belongs to the spine on its left.
       final sung = _events(_voice(treble.measures[2])).cast<Note>();
       expect(sung.first.syllables!.single.text, 'la');
@@ -89,20 +97,26 @@ void main() {
       expect(bass.measures[2], isNot(isA<MultiVoiceMeasure>()));
     });
 
-    test('a record with the wrong number of fields is padded, with a warning', () {
-      final warnings = <String>[];
-      final score = _kern(
-        '**kern\t**kern\n*clefF4\t*clefG2\n4c\n4d\t4e\n*-\t*-\n',
-        warnings: warnings,
-      );
-      expect(score.allStaves, hasLength(2));
-      expect(warnings.single, contains('fields'));
-    });
+    test(
+      'a record with the wrong number of fields is padded, with a warning',
+      () {
+        final warnings = <String>[];
+        final score = _kern(
+          '**kern\t**kern\n*clefF4\t*clefG2\n4c\n4d\t4e\n*-\t*-\n',
+          warnings: warnings,
+        );
+        expect(score.allStaves, hasLength(2));
+        expect(warnings.single, contains('fields'));
+      },
+    );
 
     test('a lone *v is ignored with a warning', () {
       final warnings = <String>[];
       final score = _kern(_doc('*v\n4c\n4d\n2e'), warnings: warnings);
-      expect(_events(_voice(score.allStaves.first.measures.first)), hasLength(3));
+      expect(
+        _events(_voice(score.allStaves.first.measures.first)),
+        hasLength(3),
+      );
       expect(warnings.single, contains('*v'));
     });
 
@@ -114,7 +128,10 @@ void main() {
     });
 
     test('the converter reads and writes .krn', () {
-      expect(NotationFileFormat.fromExtension('song.krn'), NotationFileFormat.humdrum);
+      expect(
+        NotationFileFormat.fromExtension('song.krn'),
+        NotationFileFormat.humdrum,
+      );
       final bytes = NotationConverter.convert(
         File('test/fixtures/kern/piano.krn').readAsBytesSync(),
         NotationFileFormat.humdrum,
@@ -133,13 +150,17 @@ void main() {
   group('**kern tokens', () {
     test('pitch letters, case and repetition give the octave', () {
       final score = _kern(_doc('4C\n4CC\n4c\n4cc'));
-      final notes = _events(_voice(score.allStaves.first.measures.first)).cast<Note>();
+      final notes = _events(
+        _voice(score.allStaves.first.measures.first),
+      ).cast<Note>();
       expect(notes.map((n) => n.pitch.octave), [3, 2, 4, 5]);
     });
 
     test('accidentals: #, -, n, ## and --; X shows the accidental', () {
       final score = _kern(_doc('4c#\n4d-\n4en\n8f##\n8g--\n4a#X'));
-      final notes = _events(_voice(score.allStaves.first.measures.first)).cast<Note>();
+      final notes = _events(
+        _voice(score.allStaves.first.measures.first),
+      ).cast<Note>();
       expect(notes.map((n) => n.pitch.alter), [1, -1, 0, 2, -2, 1]);
       expect(notes[0].pitch.accidentalType, isNull);
       expect(notes[2].pitch.accidentalType, AccidentalType.natural);
@@ -152,7 +173,9 @@ void main() {
         '!!!RDF**kern: j = editorial accidental, bracket\n'
         '${_doc('2c#i\n2dnj')}',
       );
-      final notes = _events(_voice(score.allStaves.first.measures.first)).cast<Note>();
+      final notes = _events(
+        _voice(score.allStaves.first.measures.first),
+      ).cast<Note>();
       expect(notes[0].accidentalParenthesis, AccidentalParenthesis.parentheses);
       expect(notes[1].accidentalParenthesis, AccidentalParenthesis.brackets);
       expect(notes[1].pitch.accidentalType, AccidentalType.natural);
@@ -165,20 +188,32 @@ void main() {
       final events = _events(_voice(score.allStaves.first.measures.first));
       final notes = events.cast<Note>();
       expect(notes[0].duration, const MusicDuration(DurationType.breve));
-      expect(notes[1].duration, const MusicDuration(DurationType.whole, dots: 1));
-      expect(notes[2].duration, const MusicDuration(DurationType.half, dots: 2));
+      expect(
+        notes[1].duration,
+        const MusicDuration(DurationType.whole, dots: 1),
+      );
+      expect(
+        notes[2].duration,
+        const MusicDuration(DurationType.half, dots: 2),
+      );
       // 3%2 = two thirds of a whole: a whole note of a 3:2 triplet.
       expect(notes[3].duration, const MusicDuration(DurationType.whole));
-      final tuplet = _voice(score.allStaves.first.measures.first).whereType<Tuplet>().single;
+      final tuplet = _voice(
+        score.allStaves.first.measures.first,
+      ).whereType<Tuplet>().single;
       expect((tuplet.actualNotes, tuplet.normalNotes), (3, 2));
     });
 
     test('reciprocal tuplet values group into tuplets', () {
-      final score = _kern(_doc('12c\n12d\n12e\n6f\n6g\n6a\n20c\n20d\n20e\n20f\n20g\n4r'));
+      final score = _kern(
+        _doc('12c\n12d\n12e\n6f\n6g\n6a\n20c\n20d\n20e\n20f\n20g\n4r'),
+      );
       final voice = _voice(score.allStaves.first.measures.first);
       final tuplets = voice.whereType<Tuplet>().toList();
       expect(
-        tuplets.map((t) => '${t.actualNotes}:${t.normalNotes}/${t.elements.length}'),
+        tuplets.map(
+          (t) => '${t.actualNotes}:${t.normalNotes}/${t.elements.length}',
+        ),
         ['3:2/3', '3:2/3', '5:4/5'],
       );
       final eighth = tuplets.first.elements.first as Note;
@@ -191,12 +226,16 @@ void main() {
       final score = _kern(
         _doc('!LO:TUP:r=6/4:e=6\n12cL\n12d\n12eJ\n12fL\n12g\n12aJ\n2r'),
       );
-      final tuplet = _voice(score.allStaves.first.measures.first).whereType<Tuplet>().single;
+      final tuplet = _voice(
+        score.allStaves.first.measures.first,
+      ).whereType<Tuplet>().single;
       expect((tuplet.actualNotes, tuplet.normalNotes), (6, 4));
       expect(tuplet.elements, hasLength(6));
       // 2:1 of halves sounds like quarters; the hint keeps the halves.
       final tremolo = _kern(_doc('!LO:TUP:r=2/1:e=2\n4c\n4e\n2r'));
-      final t = _voice(tremolo.allStaves.first.measures.first).whereType<Tuplet>().single;
+      final t = _voice(
+        tremolo.allStaves.first.measures.first,
+      ).whereType<Tuplet>().single;
       expect((t.elements.first as Note).duration.type, DurationType.half);
     });
 
@@ -211,18 +250,42 @@ void main() {
 
     test('ties, slurs with elision, phrases and beams', () {
       final score = _kern(_doc('(8c[L\n&(8c]\n&)8d_\n8d)J\n{8eL\n8f}J\n4g'));
-      final notes = _events(_voice(score.allStaves.first.measures.first)).cast<Note>();
-      expect(notes.map((n) => n.tie), [TieType.start, TieType.end, TieType.inner, null, null, null, null]);
+      final notes = _events(
+        _voice(score.allStaves.first.measures.first),
+      ).cast<Note>();
+      expect(notes.map((n) => n.tie), [
+        TieType.start,
+        TieType.end,
+        TieType.inner,
+        null,
+        null,
+        null,
+        null,
+      ]);
       expect(notes[0].slurs.single.number, 1);
       expect(notes[1].slurs.single.number, 2);
       expect(notes[2].slurs.single.type, SlurType.end);
       expect(notes[4].slurs.single.number, greaterThanOrEqualTo(100));
-      expect(notes.map((n) => n.beam), [BeamType.start, BeamType.inner, BeamType.inner, BeamType.end, BeamType.start, BeamType.end, null]);
+      expect(notes.map((n) => n.beam), [
+        BeamType.start,
+        BeamType.inner,
+        BeamType.inner,
+        BeamType.end,
+        BeamType.start,
+        BeamType.end,
+        null,
+      ]);
     });
 
     test('articulations and ornaments', () {
-      final score = _kern(_doc("8c'\n8d`\n8e~\n8f^\n8g^^\n8aT\n8bM\n8ccW\n8dd;\n8ee;<\n8ffS\n8gg\$\n2r"));
-      final notes = _events(_voice(score.allStaves.first.measures.first)).whereType<Note>().toList();
+      final score = _kern(
+        _doc(
+          "8c'\n8d`\n8e~\n8f^\n8g^^\n8aT\n8bM\n8ccW\n8dd;\n8ee;<\n8ffS\n8gg\$\n2r",
+        ),
+      );
+      final notes = _events(
+        _voice(score.allStaves.first.measures.first),
+      ).whereType<Note>().toList();
       expect(notes.take(5).map((n) => n.articulations.single), [
         ArticulationType.staccato,
         ArticulationType.staccatissimo,
@@ -243,7 +306,10 @@ void main() {
 
     test('stems, layout and unknown signifiers are skipped', () {
       final score = _kern(_doc('4c/\n4d\\\n4eK@\n4f%%'));
-      expect(_events(_voice(score.allStaves.first.measures.first)), hasLength(4));
+      expect(
+        _events(_voice(score.allStaves.first.measures.first)),
+        hasLength(4),
+      );
     });
   });
 
@@ -277,8 +343,18 @@ void main() {
 
     test('*staff and *part map spines to staves and instruments', () {
       final chorale = _kern(_fixture('chorale.krn'));
-      expect(chorale.allStaves.map((s) => s.name), ['Soprano', 'Alto', 'Tenor', 'Bass']);
-      expect(chorale.allStaves.map((s) => s.abbreviation), ['S.', 'A.', 'T.', 'B.']);
+      expect(chorale.allStaves.map((s) => s.name), [
+        'Soprano',
+        'Alto',
+        'Tenor',
+        'Bass',
+      ]);
+      expect(chorale.allStaves.map((s) => s.abbreviation), [
+        'S.',
+        'A.',
+        'T.',
+        'B.',
+      ]);
       expect(chorale.staffGroups, hasLength(4));
       final piano = _kern(_fixture('piano.krn'));
       final group = piano.staffGroups.single;
@@ -293,21 +369,32 @@ void main() {
       final bars = score.allStaves.single.measures;
       List<String> marks(Measure m) => [
         for (final e in _voice(m))
-          if (e is Barline) e.type.name else if (e is VoltaBracket) 'volta${e.number}',
+          if (e is Barline)
+            e.type.name
+          else if (e is VoltaBracket)
+            'volta${e.number}',
       ];
       expect(marks(bars[2]), ['repeatForward']);
       expect(marks(bars[3]), ['single', 'volta1', 'repeatBackward', 'volta1']);
       expect(marks(bars[4]), ['single', 'volta2', 'double', 'volta2']);
       expect(marks(bars[6]), ['final_']);
-      expect(_voice(bars[5]).whereType<OctaveMark>().single.type, OctaveType.va8);
+      expect(
+        _voice(bars[5]).whereType<OctaveMark>().single.type,
+        OctaveType.va8,
+      );
     });
 
     test('numbered, unnumbered and invisible barlines', () {
-      final score = _kern('**kern\n*M1/4\n=1-\n4c\n=2\n4c\n=\n4c\n=3-\n4c\n==\n*-\n');
+      final score = _kern(
+        '**kern\n*M1/4\n=1-\n4c\n=2\n4c\n=\n4c\n=3-\n4c\n==\n*-\n',
+      );
       final bars = score.allStaves.single.measures;
       expect(bars.map((m) => m.number), [1, 2, null, 3]);
       expect(bars.map((m) => m.isImplicit), [false, false, true, false]);
-      expect(_voice(bars[2]).whereType<Barline>().single.type, BarlineType.none);
+      expect(
+        _voice(bars[2]).whereType<Barline>().single.type,
+        BarlineType.none,
+      );
     });
 
     test('**dynam, **text and **mxhm spines', () {
@@ -316,8 +403,14 @@ void main() {
         '4c\tp\tA-\tC\n4d\t<\t-ve\t.\n4e\t[\tMa-\tG7\n==\t==\t==\t==\n*-\t*-\t*-\t*-\n',
       );
       final voice = _voice(score.allStaves.single.measures.single);
-      expect(voice.whereType<Dynamic>().map((d) => d.type), [DynamicType.p, DynamicType.crescendo]);
-      expect(voice.whereType<HarmonicLabel>().map((h) => h.symbol), ['C', 'G7']);
+      expect(voice.whereType<Dynamic>().map((d) => d.type), [
+        DynamicType.p,
+        DynamicType.crescendo,
+      ]);
+      expect(voice.whereType<HarmonicLabel>().map((h) => h.symbol), [
+        'C',
+        'G7',
+      ]);
       final notes = _events(voice).cast<Note>();
       expect(notes.map((n) => n.syllables!.single.type), [
         SyllableType.initial,
@@ -327,7 +420,9 @@ void main() {
     });
 
     test('layout text directions and repeat words', () {
-      final score = _kern(_doc('!LO:TX:b:t=dolce&colon; espr.\n2c\n!LO:TX:a:t=Fine\n2d'));
+      final score = _kern(
+        _doc('!LO:TX:b:t=dolce&colon; espr.\n2c\n!LO:TX:a:t=Fine\n2d'),
+      );
       final voice = _voice(score.allStaves.single.measures.first);
       final text = voice.whereType<MusicText>().single;
       expect(text.text, 'dolce: espr.');
@@ -362,7 +457,11 @@ void main() {
       }
     });
 
-    for (final name in ['minimal.musicxml', 'piano_two_staves.musicxml', 'timewise.musicxml']) {
+    for (final name in [
+      'minimal.musicxml',
+      'piano_two_staves.musicxml',
+      'timewise.musicxml',
+    ]) {
       test('MusicXML $name', () {
         final source = File('test/fuzz/corpus/$name').readAsStringSync();
         final first = MusicXMLParser.scoreFromMusicXML(source);
@@ -397,7 +496,15 @@ void main() {
     });
 
     test('a hand-built score with voices, tuplets, lyrics and dynamics', () {
-      Note n(String step, int octave, DurationType type, {int? voice, BeamType? beam, TieType? tie, List<Syllable>? lyr}) => Note(
+      Note n(
+        String step,
+        int octave,
+        DurationType type, {
+        int? voice,
+        BeamType? beam,
+        TieType? tie,
+        List<Syllable>? lyr,
+      }) => Note(
         pitch: Pitch(step: step, octave: octave),
         duration: MusicDuration(type),
         voice: voice,
@@ -406,31 +513,71 @@ void main() {
         syllables: lyr,
       );
       final m1 = MultiVoiceMeasure()..number = 1;
-      m1.elements.addAll([Clef(), KeySignature(-2), TimeSignature(numerator: 3, denominator: 4, displayCommonTimeSignatureGlyphs: false)]);
-      m1.addVoice(Voice(number: 1, elements: [
-        Dynamic(type: DynamicType.mf),
-        n('B', 4, DurationType.quarter, voice: 1, lyr: const [Syllable(text: 'Hal', type: SyllableType.initial)]),
-        Tuplet(actualNotes: 3, normalNotes: 2, elements: [
-          n('C', 5, DurationType.eighth, voice: 1, beam: BeamType.start),
-          n('D', 5, DurationType.eighth, voice: 1, beam: BeamType.inner),
-          n('E', 5, DurationType.eighth, voice: 1, beam: BeamType.end),
-        ]),
-        n('F', 5, DurationType.quarter, voice: 1, tie: TieType.start),
-      ]));
-      m1.addVoice(Voice(number: 2, elements: [
-        Rest(duration: const MusicDuration(DurationType.half)),
-        n('A', 4, DurationType.quarter, voice: 2),
-      ]));
+      m1.elements.addAll([
+        Clef(),
+        KeySignature(-2),
+        TimeSignature(
+          numerator: 3,
+          denominator: 4,
+          displayCommonTimeSignatureGlyphs: false,
+        ),
+      ]);
+      m1.addVoice(
+        Voice(
+          number: 1,
+          elements: [
+            Dynamic(type: DynamicType.mf),
+            n(
+              'B',
+              4,
+              DurationType.quarter,
+              voice: 1,
+              lyr: const [Syllable(text: 'Hal', type: SyllableType.initial)],
+            ),
+            Tuplet(
+              actualNotes: 3,
+              normalNotes: 2,
+              elements: [
+                n('C', 5, DurationType.eighth, voice: 1, beam: BeamType.start),
+                n('D', 5, DurationType.eighth, voice: 1, beam: BeamType.inner),
+                n('E', 5, DurationType.eighth, voice: 1, beam: BeamType.end),
+              ],
+            ),
+            n('F', 5, DurationType.quarter, voice: 1, tie: TieType.start),
+          ],
+        ),
+      );
+      m1.addVoice(
+        Voice(
+          number: 2,
+          elements: [
+            Rest(duration: const MusicDuration(DurationType.half)),
+            n('A', 4, DurationType.quarter, voice: 2),
+          ],
+        ),
+      );
       final m2 = Measure(number: 2)
         ..elements.addAll([
-          n('F', 5, DurationType.half, tie: TieType.end, lyr: const [Syllable(text: 'le', type: SyllableType.terminal)]),
+          n(
+            'F',
+            5,
+            DurationType.half,
+            tie: TieType.end,
+            lyr: const [Syllable(text: 'le', type: SyllableType.terminal)],
+          ),
           Rest(duration: const MusicDuration(DurationType.quarter)),
           Barline(type: BarlineType.final_),
         ]);
       final score = Score(
         title: 'Hand built',
         composer: 'Test',
-        staffGroups: [StaffGroup(staves: [Staff(measures: [m1, m2], name: 'Flute')])],
+        staffGroups: [
+          StaffGroup(
+            staves: [
+              Staff(measures: [m1, m2], name: 'Flute'),
+            ],
+          ),
+        ],
       );
       final diff = SigDiff(score, _reimport(score));
       expect(diff.isEqual, isTrue, reason: diff.toString());

@@ -1007,10 +1007,59 @@ Object generateSimpleJsonTree(math.Random r) {
 // ------------------------------------------------------------------- kern
 
 const _kernSignifiers = <String>[
-  '#', '-', 'n', '##', '--', 'X', 'y', 'yy', 'q', 'qq', '[', ']', '_', '(',
-  ')', '&(', '&)', '{', '}', 'L', 'J', 'K', 'k', '/', '\\', "'", '`', '~',
-  '^', '^^', '"', 'v', 'u', 'o', 'z', ',', ';', ';<', ':', 'T', 't', 'M',
-  'm', 'W', 'w', 'S', r'$', 'i', 'j', '<', '>', 'x', '@',
+  '#',
+  '-',
+  'n',
+  '##',
+  '--',
+  'X',
+  'y',
+  'yy',
+  'q',
+  'qq',
+  '[',
+  ']',
+  '_',
+  '(',
+  ')',
+  '&(',
+  '&)',
+  '{',
+  '}',
+  'L',
+  'J',
+  'K',
+  'k',
+  '/',
+  '\\',
+  "'",
+  '`',
+  '~',
+  '^',
+  '^^',
+  '"',
+  'v',
+  'u',
+  'o',
+  'z',
+  ',',
+  ';',
+  ';<',
+  ':',
+  'T',
+  't',
+  'M',
+  'm',
+  'W',
+  'w',
+  'S',
+  r'$',
+  'i',
+  'j',
+  '<',
+  '>',
+  'x',
+  '@',
 ];
 
 String _kernToken(math.Random r) {
@@ -1047,19 +1096,75 @@ String _kernToken(math.Random r) {
 }
 
 String _kernInterpretation(math.Random r) => pick(r, <String>[
-  '*clefG2', '*clefF4', '*clefC3', '*clefGv2', '*clefX', '*clefTAB',
-  '*clefQ9', '*k[f#c#]', '*k[b-e-a-d-g-c-f-]', '*k[]', '*k[f#c#g#d#a#e#b#x]',
-  '*G:', '*e-:', '*d:dor', '*M4/4', '*M3/8', '*M2+3/8', '*M0/0', '*MX',
-  '*M99999/1', '*met(c)', '*met(c|)', '*MM120', '*MM0', '*MMNaN',
-  '*MM1e308', '*I"Piano', "*I'Pno.", '*Ipiano', '*ITrd1c2', '*ITrd-99c999',
-  '*staff1', '*staff2', '*staff99999', '*part1', '*part2', '*>A', '*>A1',
-  '*>B2', '*>[A,A1,A,A2]', '*8va', '*X8va', '*8ba', '*15ma', '*above',
-  '*below', '*Xbelow', '*voice2', '*voice999', '*stria6', '*', '*tuplet',
+  '*clefG2',
+  '*clefF4',
+  '*clefC3',
+  '*clefGv2',
+  '*clefX',
+  '*clefTAB',
+  '*clefQ9',
+  '*k[f#c#]',
+  '*k[b-e-a-d-g-c-f-]',
+  '*k[]',
+  '*k[f#c#g#d#a#e#b#x]',
+  '*G:',
+  '*e-:',
+  '*d:dor',
+  '*M4/4',
+  '*M3/8',
+  '*M2+3/8',
+  '*M0/0',
+  '*MX',
+  '*M99999/1',
+  '*met(c)',
+  '*met(c|)',
+  '*MM120',
+  '*MM0',
+  '*MMNaN',
+  '*MM1e308',
+  '*I"Piano',
+  "*I'Pno.",
+  '*Ipiano',
+  '*ITrd1c2',
+  '*ITrd-99c999',
+  '*staff1',
+  '*staff2',
+  '*staff99999',
+  '*part1',
+  '*part2',
+  '*>A',
+  '*>A1',
+  '*>B2',
+  '*>[A,A1,A,A2]',
+  '*8va',
+  '*X8va',
+  '*8ba',
+  '*15ma',
+  '*above',
+  '*below',
+  '*Xbelow',
+  '*voice2',
+  '*voice999',
+  '*stria6',
+  '*',
+  '*tuplet',
 ]);
 
 String _kernBarline(math.Random r, int n) => pick(r, <String>[
-  '=$n', '=$n-', '=', '==', '=$n||', '=$n:|!', '=$n!|:', '=$n:|!|:',
-  '=$n.', "=$n'", '=-', '=99999999999', '=:!!:', '=$n|',
+  '=$n',
+  '=$n-',
+  '=',
+  '==',
+  '=$n||',
+  '=$n:|!',
+  '=$n!|:',
+  '=$n:|!|:',
+  '=$n.',
+  "=$n'",
+  '=-',
+  '=99999999999',
+  '=:!!:',
+  '=$n|',
 ]);
 
 /// A random Humdrum document: **kern spines with annotation spines, and a
@@ -1073,16 +1178,22 @@ String generateKern(math.Random r) {
     b.writeln('!!!OTL: ${pick(r, ['T', '', 'x\\ny', ':::'])}');
   }
   if (r.nextInt(4) == 0) {
-    b.writeln('!!!system-decoration: ${pick(r, ['[(s1,s2)]', '{s1}s2', 's9[', '((((s1', ''])}');
+    b.writeln(
+      '!!!system-decoration: ${pick(r, ['[(s1,s2)]', '{s1}s2', 's9[', '((((s1', ''])}',
+    );
   }
-  if (r.nextInt(6) == 0) b.writeln('!!!RDF**kern: i = editorial accidental, paren');
+  if (r.nextInt(6) == 0) {
+    b.writeln('!!!RDF**kern: i = editorial accidental, paren');
+  }
   // Spines: each kern spine maybe followed by annotation spines.
   final ex = <String>[];
   for (var k = 0, n = 1 + r.nextInt(3); k < n; k++) {
     ex.add('**kern');
     if (r.nextInt(3) == 0) ex.add('**dynam');
     if (r.nextInt(3) == 0) ex.add(pick(r, ['**text', '**silbe']));
-    if (r.nextInt(8) == 0) ex.add(pick(r, ['**mxhm', '**harm', '**recip', '**foo']));
+    if (r.nextInt(8) == 0) {
+      ex.add(pick(r, ['**mxhm', '**harm', '**recip', '**foo']));
+    }
   }
   var columns = List<String>.of(ex);
   b.writeln(columns.join('\t'));
@@ -1136,35 +1247,46 @@ String generateKern(math.Random r) {
       b.writeln(tokens.join('\t'));
       columns = next;
       if (op == '*+' && r.nextInt(4) > 0) {
-        b.writeln([
-          for (var i = 0; i < columns.length; i++)
-            i == c + 1 ? pick(r, ['**kern', '**dynam', '**text']) : '*',
-        ].join('\t'));
+        b.writeln(
+          [
+            for (var i = 0; i < columns.length; i++)
+              i == c + 1 ? pick(r, ['**kern', '**dynam', '**text']) : '*',
+          ].join('\t'),
+        );
       }
     } else if (roll < 28) {
       b.writeln(line((c, e) => e == '**kern' ? _kernInterpretation(r) : '*'));
     } else if (roll < 33) {
-      b.writeln(line((c, e) => pick(r, [
-        '!',
-        '!LO:TX:a:t=dolce',
-        '!LO:TUP:r=${_v(r, [3, 6], [0], [999999])}/2:e=${_v(r, [3], [0], [99999999])}',
-        '!LO:TX:t=',
-      ])));
+      b.writeln(
+        line(
+          (c, e) => pick(r, [
+            '!',
+            '!LO:TX:a:t=dolce',
+            '!LO:TUP:r=${_v(r, [3, 6], [0], [999999])}/2:e=${_v(r, [3], [0], [99999999])}',
+            '!LO:TX:t=',
+          ]),
+        ),
+      );
     } else if (roll < 35) {
       b.writeln(pick(r, ['!! comment', '!!!OPR: x', '!!!:', '']));
     } else {
-      b.writeln(line((c, e) {
-        if (r.nextInt(3) == 0) return '.';
-        return switch (e) {
-          '**kern' => _kernToken(r),
-          '**dynam' => pick(r, ['p', 'ff', '<', '>', '[', ']', 'sfz', 'x y']),
-          '**text' || '**silbe' => pick(r, ['la', 'la-', '-la', '-la-', '_', '\\*']),
-          _ => pick(r, ['C', 'I', 'V7', '.']),
-        };
-      }));
+      b.writeln(
+        line((c, e) {
+          if (r.nextInt(3) == 0) return '.';
+          return switch (e) {
+            '**kern' => _kernToken(r),
+            '**dynam' => pick(r, ['p', 'ff', '<', '>', '[', ']', 'sfz', 'x y']),
+            '**text' ||
+            '**silbe' => pick(r, ['la', 'la-', '-la', '-la-', '_', '\\*']),
+            _ => pick(r, ['C', 'I', 'V7', '.']),
+          };
+        }),
+      );
     }
     // Sometimes a record with the wrong number of fields.
-    if (r.nextInt(40) == 0) b.writeln(['.', '.', '.', '.', '.'].take(1 + r.nextInt(5)).join('\t'));
+    if (r.nextInt(40) == 0) {
+      b.writeln(['.', '.', '.', '.', '.'].take(1 + r.nextInt(5)).join('\t'));
+    }
   }
   if (r.nextInt(4) > 0) {
     b.writeln(line((c, e) => '=='));
