@@ -735,7 +735,7 @@ class KernTupletCandidate {
   final HumRational written;
   final HumRational base;
 
-  /// A `!LO:TUP:r=A/N:e=E` hint opening a group of E events at this event.
+  /// A `!LO:NM:tup=A/N:e=E` hint opening a group of E events at this event.
   final ({int actual, int normal, int events})? hint;
 }
 
@@ -761,7 +761,7 @@ class KernTupletRun {
 /// one ratio closes as soon as its sounding length is a plain value again
 /// (three `12` make a quarter), and its ratio is counted in its smallest
 /// written value (6:4 for six sixteenths of a sextuplet spelled as one
-/// run). A `!LO:TUP` hint overrides the rule for one group: the exporter
+/// run). A `!LO:NM:tup=` hint overrides the rule for one group: the exporter
 /// writes it only where the rule would read the model's tuplet differently.
 List<KernTupletRun> groupKernTuplets(List<KernTupletCandidate> items) {
   final runs = <KernTupletRun>[];

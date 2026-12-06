@@ -96,7 +96,7 @@ class _Column {
   /// The same for grace notes.
   int openGraceBeams = 0;
 
-  /// A `!LO:TUP` hint for the next event.
+  /// A `!LO:NM:tup=` hint for the next event.
   ({int actual, int normal, int events})? tupletHint;
 }
 
@@ -765,11 +765,12 @@ class _KernReader {
       final f = record.fields[c];
       if (f.exclusive != '**kern') continue;
       final token = f.token;
-      if (token.startsWith('!LO:TUP')) {
+      if (token.startsWith('!LO:NM:')) {
+        // Notemus layout parameters: `tup=6/4:e=6` opens a tuplet group.
         final params = _layoutParams(token);
         final r = RegExp(
           r'^(\d{1,4})/(\d{1,4})$',
-        ).firstMatch(params['r'] ?? '');
+        ).firstMatch(params['tup'] ?? '');
         final e = int.tryParse(params['e'] ?? '');
         if (r != null && e != null && e > 0 && e < 10000) {
           columns[c].tupletHint = (
@@ -1346,7 +1347,7 @@ class _KernReader {
   /// Tempo marks an `mm` text has already completed.
   final Set<TempoMark> _tempoDone = Set.identity();
 
-  /// `!LO:TUP` hints, by the event they open.
+  /// `!LO:NM:tup=` hints, by the event they open.
   final Map<MusicalElement, ({int actual, int normal, int events})> _hints =
       Map.identity();
 
@@ -1503,7 +1504,7 @@ class _KernReader {
   }
 
   /// Wraps runs of tuplet-valued events into [Tuplet]s; see
-  /// [groupKernTuplets] for the rule and the `!LO:TUP` hints.
+  /// [groupKernTuplets] for the rule and the `!LO:NM:tup=` hints.
   List<MusicalElement> _groupTuplets(List<MusicalElement> elements) {
     final candidates = [
       for (final e in elements)

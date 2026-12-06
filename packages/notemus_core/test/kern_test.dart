@@ -222,9 +222,9 @@ void main() {
       expect(sixteenth.duration.type, DurationType.sixteenth);
     });
 
-    test('a !LO:TUP hint spells a group the durations cannot', () {
+    test('a !LO:NM:tup= hint spells a group the durations cannot', () {
       final score = _kern(
-        _doc('!LO:TUP:r=6/4:e=6\n12cL\n12d\n12eJ\n12fL\n12g\n12aJ\n2r'),
+        _doc('!LO:NM:tup=6/4:e=6\n12cL\n12d\n12eJ\n12fL\n12g\n12aJ\n2r'),
       );
       final tuplet = _voice(
         score.allStaves.first.measures.first,
@@ -232,7 +232,7 @@ void main() {
       expect((tuplet.actualNotes, tuplet.normalNotes), (6, 4));
       expect(tuplet.elements, hasLength(6));
       // 2:1 of halves sounds like quarters; the hint keeps the halves.
-      final tremolo = _kern(_doc('!LO:TUP:r=2/1:e=2\n4c\n4e\n2r'));
+      final tremolo = _kern(_doc('!LO:NM:tup=2/1:e=2\n4c\n4e\n2r'));
       final t = _voice(
         tremolo.allStaves.first.measures.first,
       ).whereType<Tuplet>().single;
@@ -629,7 +629,7 @@ void main() {
       '**kern\n4c##########\n*-',
       '**kern\nccccccccccccccccc\n*-',
       '**kern\n1%65537c\n*-',
-      '**kern\n!LO:TUP:r=0/0:e=999999999999\n4c\n*-',
+      '**kern\n!LO:NM:tup=0/0:e=999999999999\n4c\n*-',
       '**kern\n=99999999999999999999\n4c\n*-',
       '**kern\n*M99999/0\n*k[########]\n4c\n*-',
       '!!!system-decoration: [[[[(s1\n**kern\n4c\n*-',

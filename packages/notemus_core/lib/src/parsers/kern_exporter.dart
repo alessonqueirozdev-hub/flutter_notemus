@@ -46,7 +46,7 @@ class _Item {
   /// The outermost [Tuplet] of the voice that holds the element, or null.
   final Tuplet? tuplet;
 
-  /// A `!LO:TUP` hint to write before the element.
+  /// A `!LO:NM:tup=` hint to write before the element.
   String? tupletHint;
 
   final MusicalElement element;
@@ -268,7 +268,8 @@ class _KernWriter {
   }
 
   /// Marks the tuplets that the importer's grouping rule would read back
-  /// differently with a `!LO:TUP` hint.
+  /// differently with a `!LO:NM:tup=` hint (`!LO:TUP` is Verovio's own
+  /// namespace, which reads such a comment and then fails on the group).
   void _tupletHints(_VoiceBar bar) {
     final items = bar.items;
     if (!items.any((i) => i.tuplet != null)) return;
@@ -361,7 +362,7 @@ class _KernWriter {
         base: old.base,
         hint: (actual: run.actual, normal: run.normal, events: events),
       );
-      items[run.start].tupletHint = 'r=${run.actual}/${run.normal}:e=$events';
+      items[run.start].tupletHint = 'tup=${run.actual}/${run.normal}:e=$events';
     }
   }
 
@@ -955,12 +956,10 @@ class _KernWriter {
       for (var v = 0; v < bars.length; v++) {
         final end = bars[v].length;
         if (end < length) {
-          paddings.add((
-            s,
-            v,
-            _Item(_Padding(length - end), end, HumRational(1), null),
-          ));
-          times.add(end);
+          for (final (at, d) in _paddingPieces(end, length)) {
+            paddings.add((s, v, _Item(_Padding(d), at, HumRational(1), null)));
+            times.add(at);
+          }
         }
       }
     }
@@ -1097,6 +1096,41 @@ class _KernWriter {
   /// Onsets of non-grace events in bar m, cached per bar.
   int _mainTimesBar = -1;
   Set<HumRational> _mainTimes = {};
+
+  /// Invisible rests from [from] to [to]: up to the next point a plain
+  /// note value can reach (`24` steps after a sextuplet), then plain values,
+  /// so no padding rest reads as part of a tuplet that runs into the
+  /// barline.
+  List<(HumRational, HumRational)> _paddingPieces(
+    HumRational from,
+    HumRational to,
+  ) {
+    final pieces = <(HumRational, HumRational)>[];
+    var at = from;
+    while (at < to && pieces.length < 64) {
+      final rest = to - at;
+      HumRational piece;
+      if (!at.isDyadic) {
+        piece = HumRational(1, at.denominator);
+      } else if (!rest.isDyadic) {
+        piece = rest; // a bar that itself ends inside a tuplet
+      } else {
+        piece = HumRational(1, 1 << 12);
+        for (final type in DurationType.values) {
+          final value = durationTypeValue(type);
+          if (value <= rest) {
+            piece = value;
+            break;
+          }
+        }
+      }
+      if (piece > rest) piece = rest;
+      pieces.add((at, piece));
+      at = at + piece;
+    }
+    if (at < to) pieces.add((at, to - at));
+    return pieces;
+  }
 
   bool _hasMainAt(int m, HumRational t) {
     if (_mainTimesBar != m) {
@@ -1295,7 +1329,7 @@ class _KernWriter {
       final c = _column(s, v);
       if (c < 0) continue;
       final hint = item.tupletHint;
-      if (hint != null) (comments[c] ??= []).add('!LO:TUP:$hint');
+      if (hint != null) (comments[c] ??= []).add('!LO:NM:$hint');
       final e = item.element;
       final note = e is Chord ? e.notes.firstOrNull : (e is Note ? e : null);
       final want = note?.crossStaffMove ?? cross[s][v];
