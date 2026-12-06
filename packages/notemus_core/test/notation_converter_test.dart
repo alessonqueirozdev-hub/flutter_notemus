@@ -67,7 +67,12 @@ void main() {
           final back = NotationConverter.read(bytes, NotationFileFormat.abc);
           expect(SigDiff(reference, back).agreement, greaterThan(0.95));
         case NotationFileFormat.guitarPro:
-          fail('Guitar Pro is not writable yet');
+          expect(bytes.sublist(0, 2), [0x50, 0x4B]); // "PK"
+          final back = NotationConverter.read(
+            bytes,
+            NotationFileFormat.guitarPro,
+          );
+          expect(back.allStaves.length, reference.allStaves.length);
         case NotationFileFormat.musicXml:
           final back = NotationConverter.read(
             bytes,

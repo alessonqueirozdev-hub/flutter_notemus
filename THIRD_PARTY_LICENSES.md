@@ -56,7 +56,7 @@ external tool to check that exported ABC renders.
 ## alphaTab Guitar Pro test files (tests only)
 
 `packages/notemus_core/test/fixtures/guitarpro/alphatab/` holds small Guitar
-Pro feature files (`.gp3`, `.gp4`, `.gp5`) copied unmodified from the test data
+Pro feature files (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) copied unmodified from the test data
 of [alphaTab](https://github.com/CoderLine/alphaTab) (commit `9dc087c`,
 `packages/alphatab/test-data/`). They are licensed under the Mozilla Public
 License, v. 2.0 (https://mozilla.org/MPL/2.0/), Copyright © Daniel Kuschny and

@@ -3,7 +3,7 @@
 These Guitar Pro files are copied unmodified from the test data of
 [alphaTab](https://github.com/CoderLine/alphaTab), at commit
 `9dc087cab9396fa3ad4982d1c4e87268caeb4588`, from
-`packages/alphatab/test-data/guitarpro3`, `guitarpro4` and `guitarpro5`.
+`packages/alphatab/test-data/guitarpro3` to `guitarpro8`.
 
 They are licensed under the **Mozilla Public License, v. 2.0** (MPL-2.0),
 Copyright © Daniel Kuschny and Contributors. A copy of the MPL is available at
@@ -21,3 +21,6 @@ of the file format.
 | `gp3/` | 18 `.gp3` files |
 | `gp4/` | 22 `.gp4` files |
 | `gp5/` | 35 `.gp5` files |
+| `gpx/` | 22 `.gpx` files (Guitar Pro 6) |
+| `gp7/` | 23 `.gp` files (Guitar Pro 7) |
+| `gp8/` | 3 `.gp` files (Guitar Pro 8) |

@@ -128,7 +128,7 @@ final abc = AbcExporter.scoreToAbc(score);            // and back
 | MEI 5 (`.mei`) | ✅ | ✅ | ✅ |
 | ABC 2.1 (`.abc`) | ✅ | ✅ | ✅ (first tune) |
 | Notemus JSON (`.json`) | ✅ | ✅ | ✅ |
-| Guitar Pro 3–5 (`.gp3`, `.gp4`, `.gp5`) | ✅ | — | ✅ (read) |
+| Guitar Pro 3–8 (`.gp3`–`.gp5`, `.gpx`, `.gp`) | ✅ | ✅ (`.gp`) | ✅ |
 | GABC (Gregorian chant) | ✅ | — | — |
 | MIDI (`.mid`) | — | ✅ | ✅ |
 
@@ -696,8 +696,8 @@ each measured:
 - ABC 2.1 parser and exporter (`AbcParser`, `AbcExporter`): every tune of a
   file, voices and `%%score`, lyrics, decorations, tuplets, grace notes,
   repeats and endings — see [ABC notation](#abc-notation)
-- Guitar Pro 3, 4 and 5 (`.gp3`, `.gp4`, `.gp5`) onto tablature staves; see
-  [Guitar Pro](#guitar-pro) below
+- Guitar Pro 3 to 8 (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) onto tablature
+  staves, and `.gp` export; see [Guitar Pro](#guitar-pro) below
 - Unified normalization to the same internal model
 
 #### Guitar Pro
@@ -705,7 +705,8 @@ each measured:
 `GuitarProParser.scoreFromBytes(bytes)` reads every track as a tablature staff
 with its tuning, capo and string count; `withNotation: true` adds a notation
 staff per track, linked to its tab staff (`Staff.toTablature`).
-`NotationConverter` reads it as `NotationFileFormat.guitarPro` and
+`GuitarProExporter.scoreToGp(score)` writes a Guitar Pro 7/8 `.gp` file.
+`NotationConverter` reads and writes it as `NotationFileFormat.guitarPro`, and
 `NotationParser.parseStaffBytes` detects it from the header.
 
 | Format | Read | Written |
@@ -713,26 +714,39 @@ staff per track, linked to its tab staff (`Staff.toTablature`).
 | `.gp3` (Guitar Pro 3) | ✅ | — |
 | `.gp4` (Guitar Pro 4) | ✅ | — |
 | `.gp5` (Guitar Pro 5.00, 5.10) | ✅ | — |
-| `.gpx` (Guitar Pro 6) | — | — |
-| `.gp` (Guitar Pro 7, 8) | — | — |
+| `.gpx` (Guitar Pro 6: GPIF in a BCFZ/BCFS container) | ✅ | — |
+| `.gp` (Guitar Pro 7, 8: GPIF in a ZIP) | ✅ | ✅ |
 
 What is read: title, subtitle, artist, album, words, music, copyright, tab
-author, instructions and notices; track lyrics (dispatched over the notes);
-tempo and its name, tempo changes; key and time signatures and their changes,
-repeats with their count, alternate endings, markers, double bars, the GP5
-directions (segno, coda, da capo, ...); per track the name, strings and
-tuning, capo, MIDI channel and program, percussion; per beat the duration,
-dots, tuplets, rests, empty beats, voice 2 (GP5), chord diagrams (name and
-frets), text and tempo changes; per note the string and fret, ties, dead and
-ghost notes, accents, dynamics, and the effects: bends (amount, release,
-pre-bend), hammer-on and pull-off, every slide kind, harmonics, vibrato, palm
-mute, let ring, grace notes, tremolo picking, trills, tapping, slap, pop and
-pick strokes.
+author, instructions and notices; track and beat lyrics (dispatched over the
+notes); tempo and its name, tempo changes anywhere in a bar; key and time
+signatures and their changes, repeats with their count, alternate endings,
+sections, double bars, anacrusis, directions (segno, coda, da capo, ...); per
+track the name and short name, strings and tuning, capo, MIDI channel and
+program, percussion; per beat the duration, dots, tuplets, rests, empty beats,
+up to four voices, grace notes, chord diagrams (name and frets), text,
+dynamics, tremolo picking, pick strokes; per note the string and fret, the
+spelling (GP6/7), ties, dead and ghost notes, accent, heavy accent, staccato,
+tenuto, and the effects: bends (amount, release, pre-bend), hammer-on and
+pull-off, every slide kind, harmonics, vibrato, palm mute, let ring, trills,
+tapping, slap and pop.
 
-What is not kept: page setup, RSE and mix-table sound settings other than
-tempo, tremolo bar, fade-in, strokes (rasgueado), fingering, triplet feel,
-beaming groups and the second-voice placeholders of GP5. Tapped and semi
-harmonics are kept as artificial and pinch harmonics.
+What is written to `.gp`: all of the above. Model → `.gp` → model gives the
+same model for every one of the 123 Guitar Pro test files read (with and
+without notation staves) and for a score that uses every feature at once.
+A notation-only staff becomes a track on a tuning that reaches its lowest
+note, its notes placed by `TabFretting`.
+
+What is not kept: page setup, RSE sounds and mix-table settings other than
+tempo, tremolo bar, fade-in, rasgueado and brush strokes, fingering, triplet
+feel, beaming groups. Tapped and semi harmonics are read as artificial and
+pinch harmonics. Written to `.gp` with a loss: empty beats (`Space`) become
+rests (GPIF has no invisible beat); free text of any type becomes beat text;
+the common-time symbol, slurs, beams, staff-group brackets and ornaments
+other than the trill are not written; and, reported through `warnings`,
+dynamics other than ppp–fff and hairpins, repeat marks without a Guitar Pro
+direction, more than four voices and values longer than a whole note. The `.gp` writer follows the files Guitar Pro 7 saves;
+it is checked against our reader, not yet in Guitar Pro itself.
 
 ### MIDI pipeline
 

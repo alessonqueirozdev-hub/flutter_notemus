@@ -20,6 +20,8 @@ enum InputKind {
   gabc('gabc'),
   mxl('mxl'),
   guitarPro('gp5'),
+  gpx('gpx'),
+  gp('gp'),
   abc('abc');
 
   const InputKind(this.extension);
@@ -28,7 +30,11 @@ enum InputKind {
   final String extension;
 
   /// Whether inputs of this kind are bytes rather than text.
-  bool get isBinary => this == InputKind.mxl || this == InputKind.guitarPro;
+  bool get isBinary =>
+      this == InputKind.mxl ||
+      this == InputKind.guitarPro ||
+      this == InputKind.gpx ||
+      this == InputKind.gp;
 }
 
 /// What one run of a target built.
@@ -257,6 +263,38 @@ final List<FuzzTarget> allTargets = <FuzzTarget>[
     InputKind.guitarPro,
     (i) => _staff(NotationParser.parseStaffBytes(_bytes(i))),
   ),
+
+  // Guitar Pro 6 (.gpx: BCFZ/BCFS container) and 7/8 (.gp: ZIP), GPIF.
+  FuzzTarget(
+    'guitarpro.gpx.scoreFromBytes',
+    InputKind.gpx,
+    (i) => _score(GuitarProParser.scoreFromBytes(_bytes(i))),
+  ),
+  FuzzTarget(
+    'guitarpro.gp.scoreFromBytes',
+    InputKind.gp,
+    (i) => _score(GuitarProParser.scoreFromBytes(_bytes(i))),
+  ),
+  FuzzTarget(
+    'guitarpro.gp.scoreFromBytes[notation]',
+    InputKind.gp,
+    (i) =>
+        _score(GuitarProParser.scoreFromBytes(_bytes(i), withNotation: true)),
+  ),
+  // The writer over whatever the reader accepted, and the result read back.
+  FuzzTarget('guitarpro.gp.reexport', InputKind.gp, (i) {
+    final score = GuitarProParser.scoreFromBytes(_bytes(i));
+    final back = GuitarProParser.scoreFromBytes(
+      GuitarProExporter.scoreToGp(score),
+    );
+    return _score(back);
+  }),
+  FuzzTarget('guitarpro.reexport(gp5)', InputKind.guitarPro, (i) {
+    final score = GuitarProParser.scoreFromBytes(_bytes(i));
+    return _score(
+      GuitarProParser.scoreFromBytes(GuitarProExporter.scoreToGp(score)),
+    );
+  }),
 
   // GABC.
   FuzzTarget('gabc.parse', InputKind.gabc, (i) {

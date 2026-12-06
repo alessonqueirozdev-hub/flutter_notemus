@@ -11,6 +11,7 @@ import '../midi/midi_file_writer.dart';
 import '../midi/midi_mapper.dart';
 import 'abc_exporter.dart';
 import 'abc_parser.dart';
+import 'guitarpro/guitar_pro_exporter.dart';
 import 'guitarpro/guitar_pro_parser.dart';
 import 'json_parser.dart';
 import 'mei_exporter.dart';
@@ -37,9 +38,13 @@ enum NotationFileFormat {
   /// Standard MIDI file (`.mid`, `.midi`). Written only.
   midi(canRead: false, canWrite: true, extensions: ['mid', 'midi']),
 
-  /// Guitar Pro (`.gp3`, `.gp4`, `.gp5`). Read only; the version is detected
-  /// from the file header.
-  guitarPro(canRead: true, canWrite: false, extensions: ['gp3', 'gp4', 'gp5']);
+  /// Guitar Pro: `.gp3`, `.gp4`, `.gp5`, `.gpx` and `.gp` are read (the
+  /// version is detected from the file); written as `.gp` (Guitar Pro 7/8).
+  guitarPro(
+    canRead: true,
+    canWrite: true,
+    extensions: ['gp', 'gp3', 'gp4', 'gp5', 'gpx'],
+  );
 
   const NotationFileFormat({
     required this.canRead,
@@ -71,7 +76,7 @@ enum NotationFileFormat {
 }
 
 /// Converts scores between the formats the core reads and writes: MusicXML,
-/// `.mxl`, MEI, ABC and JSON in both directions, Guitar Pro in, and MIDI out.
+/// `.mxl`, MEI, ABC, JSON and Guitar Pro in both directions, and MIDI out.
 ///
 /// Pure Dart and byte based, with no file system access, so the same call
 /// backs a command-line tool, a server or a web worker:
@@ -149,7 +154,7 @@ class NotationConverter {
         warnings?.addAll(sequence.warnings);
         return MidiFileWriter.write(sequence);
       case NotationFileFormat.guitarPro:
-        throw UnsupportedError('Guitar Pro files cannot be written yet.');
+        return GuitarProExporter.scoreToGp(score, warnings: warnings);
     }
   }
 
