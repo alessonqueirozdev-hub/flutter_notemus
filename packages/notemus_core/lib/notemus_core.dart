@@ -47,6 +47,8 @@ export 'src/editing/editing.dart';
 //
 // Every importer either returns a result or throws a FormatException (see
 // `ImportLimits`, `ImportLimitException` and `NotationImportError`).
+export 'src/parsers/abc_exporter.dart' show AbcExporter;
+export 'src/parsers/abc_parser.dart';
 export 'src/parsers/import_guard.dart'
     show ImportGuard, ImportLimitException, ImportLimits, NotationImportError;
 export 'src/parsers/json_parser.dart';

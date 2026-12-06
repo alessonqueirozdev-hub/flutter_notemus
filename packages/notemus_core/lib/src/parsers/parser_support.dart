@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:xml/xml.dart';
 
 import '../../core/core.dart';
+import 'abc_parser.dart';
+import 'abc_reader.dart' show looksLikeAbc;
 import 'import_guard.dart';
 import 'musicxml_tablature.dart';
 import 'notation_format.dart';
@@ -45,8 +47,10 @@ NotationFormat _detectNotationFormat(String source) {
     }
   }
 
+  if (looksLikeAbc(trimmed)) return NotationFormat.abc;
+
   throw const FormatException(
-    'Unable to detect notation format. Expected JSON, MusicXML, or MEI.',
+    'Unable to detect notation format. Expected JSON, MusicXML, MEI or ABC.',
   );
 }
 
@@ -100,6 +104,11 @@ Staff parseNotationStaff(
       warnings: warnings,
     ),
     NotationFormat.mei => parseMeiStaff(
+      source,
+      staffIndex: staffIndex,
+      warnings: warnings,
+    ),
+    NotationFormat.abc => AbcParser.parseStaff(
       source,
       staffIndex: staffIndex,
       warnings: warnings,
