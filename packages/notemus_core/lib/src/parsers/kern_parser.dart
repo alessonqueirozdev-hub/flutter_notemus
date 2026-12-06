@@ -1081,7 +1081,7 @@ class _KernReader {
     _StaffBuilder staff,
   ) {
     var text = token;
-    if (text.startsWith(r'\')) text = text.substring(1);
+    if (text.startsWith('\\')) text = text.substring(1);
     var type = SyllableType.single;
     final starts = text.length > 1 && text.startsWith('-');
     final ends = text.length > 1 && text.endsWith('-');

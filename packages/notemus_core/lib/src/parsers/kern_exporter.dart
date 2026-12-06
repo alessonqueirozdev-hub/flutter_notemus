@@ -761,11 +761,23 @@ class _KernWriter {
       ];
       var changed = false;
       final line = _Line('interp', columns.length, columns);
+      // One staff joins per record: two staves' `*v` pairs side by side
+      // would read as a single join across both spines (Verovio's reader
+      // crashes on it).
+      int? joining;
+      for (final col in columns) {
+        if (col.kind == 'kern' && counts[col.staff] < current[col.staff]) {
+          joining = col.staff;
+          break;
+        }
+      }
       final next = <int>[];
       for (var s = 0; s < staves.length; s++) {
         final diff = counts[s] - current[s];
         next.add(
-          diff > 0 ? current[s] + 1 : (diff < 0 ? current[s] - 1 : current[s]),
+          diff > 0
+              ? current[s] + 1
+              : (diff < 0 && s == joining ? current[s] - 1 : current[s]),
         );
       }
       for (var c = 0; c < columns.length; c++) {
@@ -777,7 +789,7 @@ class _KernWriter {
         if (diff > 0 && col.sub == current[s] - 1) {
           line.tokens[c] = '*^';
           changed = true;
-        } else if (diff < 0 && col.sub >= current[s] - 2) {
+        } else if (diff < 0 && s == joining && col.sub >= current[s] - 2) {
           line.tokens[c] = '*v';
           changed = true;
         }
@@ -1453,7 +1465,7 @@ class _KernWriter {
         text.startsWith('!') ||
         text.startsWith('*') ||
         text.startsWith('=') ||
-        text.startsWith(r'\')) {
+        text.startsWith('\\')) {
       text = '\\$text';
     }
     return text;

@@ -405,26 +405,39 @@ String _mutateJsonTree(
   } on FormatException {
     return s;
   }
-  // Collect every container, then mutate one of its children.
+  // Collect every container, then mutate one of its children. Iterative: a
+  // deeply nested seed must not overflow the harness's own stack.
   final containers = <Object>[];
-  void walk(Object? node) {
+  final pending = <Object?>[tree];
+  while (pending.isNotEmpty) {
+    final node = pending.removeLast();
     if (node is Map<String, dynamic>) {
       containers.add(node);
-      node.values.forEach(walk);
+      pending.addAll(node.values);
     } else if (node is List<dynamic>) {
       containers.add(node);
-      node.forEach(walk);
+      pending.addAll(node);
+    }
+  }
+  // A number like 1e999 decodes to Infinity, which jsonEncode refuses: keep
+  // the input as it was rather than fail the campaign on its own mutator.
+  String encode(Object? value) {
+    try {
+      return jsonEncode(value);
+    } on JsonUnsupportedObjectError {
+      return s;
+    } on StackOverflowError {
+      return s; // the encoder recurses; a very deep tree stays as it was
     }
   }
 
-  walk(tree);
   if (containers.isEmpty) {
     final result = mutate(tree, r);
     if (identical(result, _delete)) return '';
     if (result is _Duplicate) {
-      return jsonEncode(List<dynamic>.filled(result.times, result.item));
+      return encode(List<dynamic>.filled(result.times, result.item));
     }
-    return jsonEncode(result);
+    return encode(result);
   }
   final container = pick(r, containers);
   if (container is Map<String, dynamic> && container.isNotEmpty) {
@@ -451,7 +464,7 @@ String _mutateJsonTree(
       container[index] = result;
     }
   }
-  return jsonEncode(tree);
+  return encode(tree);
 }
 
 const Object _delete = Object();
