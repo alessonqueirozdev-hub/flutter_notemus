@@ -149,31 +149,52 @@ class ValidateCommand extends NotemusCommand {
   /// the matches of a glob; null when it names nothing.
   List<String>? _expand(String arg) {
     if (arg == stdioPath) return [arg];
-    if (File(arg).existsSync()) return [arg];
-    if (Directory(arg).existsSync()) {
-      final files = [
-        for (final entity in Directory(arg).listSync(recursive: true))
-          if (entity is File && formatOfPath(entity.path)?.canRead == true)
-            entity.path,
-      ]..sort();
-      return files.isEmpty ? null : files;
-    }
-    if (arg.contains(RegExp(r'[*?\[{]'))) {
-      // Glob patterns use '/' on every platform.
-      final pattern = Platform.isWindows ? arg.replaceAll(r'\', '/') : arg;
-      final List<String> files;
-      try {
-        files = [
-          for (final entity in Glob(pattern).listSync())
-            if (entity is File) p.normalize(entity.path),
+    final isGlob = arg.contains(RegExp(r'[*?\[{]'));
+    if (!isGlob) {
+      if (File(arg).existsSync()) return [arg];
+      if (Directory(arg).existsSync()) {
+        final files = [
+          for (final entity in Directory(arg).listSync(recursive: true))
+            if (entity is File && formatOfPath(entity.path)?.canRead == true)
+              entity.path,
         ]..sort();
-      } on FileSystemException {
-        return null;
-      } on FormatException catch (e) {
-        throw CliException.usage('Bad glob pattern "$arg": ${e.message}');
+        return files.isEmpty ? null : files;
       }
-      return files.isEmpty ? null : files;
+      return null;
     }
-    return null;
+    // A glob is never handed to File/Directory as a whole: Windows rejects
+    // '*' in a path. The literal leading directories become the root of a
+    // relative pattern, which is how `package:glob` lists on every platform.
+    final (root, pattern) = splitGlob(arg);
+    final List<String> files;
+    try {
+      if (!Directory(root).existsSync()) return null;
+      files = [
+        for (final entity in Glob(pattern).listSync(root: root))
+          if (entity is File) p.normalize(entity.path),
+      ]..sort();
+    } on FileSystemException {
+      return null;
+    } on FormatException catch (e) {
+      throw CliException.usage('Bad glob pattern "$arg": ${e.message}');
+    }
+    return files.isEmpty ? null : files;
   }
+}
+
+/// Splits a glob into the directory its literal leading segments name and
+/// the pattern relative to it: `C:\\x\\*.abc` gives (`C:/x`, `*.abc`),
+/// `scores/**.xml` gives (`scores`, `**.xml`), `*.mei` gives (`.`, `*.mei`).
+(String, String) splitGlob(String glob) {
+  final segments = glob.replaceAll(r'\', '/').split('/');
+  var literal = 0;
+  while (literal < segments.length - 1 &&
+      !segments[literal].contains(RegExp(r'[*?\[{]'))) {
+    literal++;
+  }
+  var root = segments.take(literal).join('/');
+  if (literal > 0 && root.isEmpty) root = '/'; // "/*.abc"
+  if (RegExp(r'^[A-Za-z]:$').hasMatch(root)) root = '$root/'; // "C:"
+  if (root.isEmpty) root = '.';
+  return (root, segments.skip(literal).join('/'));
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:notemus_cli/src/commands/validate.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -112,5 +113,25 @@ void main() {
     ], stdin: File(fixture('tunes.abc')).readAsBytesSync());
     expect(r.exitCode, 0, reason: '$r');
     expect(r.stdout, contains('ok       <stdin>'));
+  });
+
+  test('splitGlob separates the literal root from the pattern', () {
+    expect(splitGlob('*.mei'), ('.', '*.mei'));
+    expect(splitGlob('scores/**.xml'), ('scores', '**.xml'));
+    expect(splitGlob('/tmp/a/*.abc'), ('/tmp/a', '*.abc'));
+    expect(splitGlob('/*.abc'), ('/', '*.abc'));
+    expect(splitGlob(r'C:\Users\x\*.abc'), ('C:/Users/x', '*.abc'));
+    expect(splitGlob('C:/*.abc'), ('C:/', '*.abc'));
+    expect(splitGlob('a/*/b/*.krn'), ('a', '*/b/*.krn'));
+  });
+
+  test('a backslash glob works too (Windows style)', () async {
+    final dir = tempDir();
+    File(
+      p.join(dir.path, 'a.abc'),
+    ).writeAsBytesSync(File(fixture('tunes.abc')).readAsBytesSync());
+    final r = await notemus(['validate', p.join(dir.path, '*.abc')]);
+    expect(r.exitCode, 0, reason: '$r');
+    expect(r.stdout, contains('1 file: 1 ok'));
   });
 }

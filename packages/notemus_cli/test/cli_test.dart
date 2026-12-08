@@ -134,7 +134,10 @@ void main() {
         if (entity is! File || !entity.path.endsWith('.dart')) continue;
         final source = entity.readAsStringSync();
         expect(
-          source.contains('package:flutter') || source.contains('dart:ui'),
+          RegExp(
+            r'''^\s*(import|export)\s+['"](package:flutter[/_]|dart:ui)''',
+            multiLine: true,
+          ).hasMatch(source),
           isFalse,
           reason: '${entity.path} imports Flutter',
         );

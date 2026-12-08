@@ -158,8 +158,26 @@ notemus render score.musicxml score.svg
 `render` is built around a `ScoreRenderer` interface with one renderer per
 output format (`Renderers.all`). The pure-Dart SVG writer is not in
 `notemus_core` yet, so for now `render` says so and exits with code 69. It
-writes no placeholder. PDF and PNG need Flutter's rasterizer: use
-`flutter_notemus`'s `PdfExporter` and `ScoreRasterizer` from a Flutter app.
+writes no placeholder.
+
+PNG and PDF need Flutter's rasterizer. With `--flutter`, `render` draws them
+through the Flutter SDK:
+
+```bash
+notemus render --flutter score.musicxml score.png      # one PNG per page
+notemus render --flutter score.mei score.pdf --page-format letter
+```
+
+`--flutter` needs `flutter` on `PATH` and a checkout of
+[flutter_notemus](https://github.com/alessonqueirozdev-hub/flutter_notemus).
+It runs that checkout's `tool/flutter_render/render_test.dart` with
+`flutter test`; that file is the only Flutter code involved, and the CLI
+itself stays pure Dart. Run the command from inside the checkout, or pass
+`--flutter-root`.
+
+`flutter test` has no system fonts. Titles, numbers and lyrics therefore use
+the font given by `--text-font`, else `$NOTEMUS_TEXT_FONT`, else a common
+system serif such as DejaVu Serif or Times New Roman.
 
 ## Global options and exit codes
 
