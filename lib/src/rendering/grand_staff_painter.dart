@@ -28,6 +28,7 @@ import 'renderers/bracket_renderer.dart';
 import 'staff_coordinate_system.dart';
 import 'staff_position_calculator.dart';
 import 'staff_renderer.dart';
+import 'ink_tracking_canvas.dart';
 import 'tab/tab_staff_renderer.dart';
 import '../export/display_list_canvas.dart';
 
@@ -2061,6 +2062,29 @@ class GrandStaffPainter extends CustomPainter {
       canvas.restore();
     }
 
+    // Cross-staff beam groups, drawn after the staves so the beam sits
+    // between. Their notes, stems and beams live in the gap where the marks
+    // between the staves go, so their ink is recorded into every staff's
+    // profile (in that staff's coordinates) before any mark is placed.
+    final crossInk = InkTrackingCanvas(
+      inner: canvas,
+      metadata: metadata,
+      resolution: staffSpace / 4,
+    );
+    rec?.beginElement('beam', data: {'crossStaff': 'true'});
+    _drawCrossStaffBeams(crossInk, baseline0, layouts, system);
+    rec?.endElement();
+    if (crossInk.boxes.isNotEmpty) {
+      for (var i = 0; i < layouts.length; i++) {
+        final ink = pending[i]?.ink;
+        if (ink == null) continue;
+        final dy = _rowOffset(system, i);
+        for (final b in crossInk.boxes) {
+          ink.addLTRB(b.left, b.top - dy, b.right, b.bottom - dy);
+        }
+      }
+    }
+
     // Top to bottom, so a staff's marks above it see the marks the staff
     // over it has just placed below itself.
     for (var i = 0; i < layouts.length; i++) {
@@ -2088,11 +2112,6 @@ class GrandStaffPainter extends CustomPainter {
       rec?.endElement();
       canvas.restore();
     }
-
-    // Cross-staff beam groups, drawn after the staves so the beam sits between.
-    rec?.beginElement('beam', data: {'crossStaff': 'true'});
-    _drawCrossStaffBeams(canvas, baseline0, layouts, system);
-    rec?.endElement();
 
     // Vertical extent of the system: top line of the first staff to the bottom
     // line of the last staff (staff lines span 4 staff spaces around baseline).
