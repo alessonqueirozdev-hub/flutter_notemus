@@ -6,6 +6,21 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — beam placement
+
+- `BeamAnalyzer` places the primary beam with a scored search on a
+  quarter-space grid (`placeBeam`): slant from `idealSlantSpaces` (Gould's
+  interval table, horizontal for concave, equal-ended and alternating groups,
+  at most `kMaximumBeamSlope` of the width), every stem at least
+  `minimumStemLengthSpaces`, the nearest note at the standard length, notes
+  far outside the staff reaching the middle line, and every beam level that
+  touches the staff quantized (`isQuantizedBeamCentre`: straddle, sit or
+  hang). The rules are in `doc/engraving/beams.md`.
+- `analyzeAdvancedBeamGroup` takes an optional `stemDirection`; the layout
+  passes the voice's direction for groups in polyphonic bars, and tracks open
+  groups per voice.
+- `BeamGrouper` puts chords on the beaming timeline as boundaries.
+
 ### Fixed — `overrideNoteX` moves the beam ends with the note
 
 - `LayoutEngine.overrideNoteX` also moves the end of every

@@ -6,6 +6,7 @@
 import '../../core/core.dart';
 import '../beaming/beam_analyzer.dart';
 import '../beaming/beam_group.dart';
+import '../beaming/beam_types.dart' as beam_types;
 import '../geometry/geometry.dart';
 import '../rendering/accidental_resolver.dart';
 import '../rendering/smufl_positioning_engine.dart';
@@ -1616,20 +1617,51 @@ class LayoutEngine {
     // `where().map().toList()` materialised a second list as long as the score
     // (119 468 elements on the 12 800-bar fixture) only to walk it once and
     // throw it away.
-    List<Note>? currentGroup;
+    //
+    // Groups are tracked PER VOICE: a polyphonic bar lists its voices one
+    // after the other today, but an unbeamed note of one voice must never
+    // close a group still open in another.
+    //
+    // In a bar where more than one voice sounds on this staff the stems of a
+    // beamed group follow the voice, exactly as `NoteRenderer` and
+    // `ChordGeometry.resolveStemDirection` draw an unbeamed note of the same
+    // voice: odd voices up, even voices down. Deciding them by pitch, as a
+    // single-voice group is, sent a low second voice's beam UP through the
+    // first voice's noteheads (measured on Brahms, Op. 3 No. 3, bar 7: sixteen
+    // A3/B3 semiquavers of voice 2 beamed above the voice-1 chord D#4/F#4).
+    final voicesByMeasure = <int, Set<int>>{};
+    for (final positioned in positionedElements) {
+      final voice = positioned.voiceNumber;
+      if (voice == null) continue;
+      final element = positioned.element;
+      if (element is Note || element is Chord || element is Rest) {
+        (voicesByMeasure[positioned.measureIndex] ??= <int>{}).add(voice);
+      }
+    }
+
+    final open = <int?, List<Note>>{};
+    final openVoice = <int?, int?>{};
+    final openMeasure = <int?, int>{};
     for (final positioned in positionedElements) {
       final element = positioned.element;
       if (element is! Note) continue;
       final note = element;
+      final key = positioned.voiceNumber;
       switch (beamOf(note)) {
         case BeamType.start:
-          currentGroup = [note];
+          open[key] = [note];
+          openVoice[key] = positioned.voiceNumber;
+          openMeasure[key] = positioned.measureIndex;
         case BeamType.inner:
-          currentGroup?.add(note);
+          open[key]?.add(note);
         case BeamType.end:
+          final currentGroup = open.remove(key);
           if (currentGroup != null) {
             currentGroup.add(note);
             if (currentGroup.length >= 2) {
+              final voice = openVoice[key];
+              final polyphonic =
+                  (voicesByMeasure[openMeasure[key]]?.length ?? 0) > 1;
               try {
                 final advancedGroup = _beamAnalyzer.analyzeAdvancedBeamGroup(
                   currentGroup,
@@ -1637,16 +1669,20 @@ class LayoutEngine {
                   noteXPositions: _noteXPositions,
                   noteStaffPositions: _noteStaffPositions,
                   noteYPositions: _noteYPositions,
+                  stemDirection: polyphonic && voice != null
+                      ? (voice.isOdd
+                            ? beam_types.StemDirection.up
+                            : beam_types.StemDirection.down)
+                      : null,
                 );
                 _advancedBeamGroups.add(advancedGroup);
               } catch (_) {
                 // Ignore beam analysis errors for individual groups
               }
             }
-            currentGroup = null;
           }
         case null:
-          currentGroup = null;
+          open.remove(key);
       }
     }
   }

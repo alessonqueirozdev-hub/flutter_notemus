@@ -636,12 +636,19 @@ void main() {
       return (group.rightY - group.leftY).abs() / 12;
     }
 
+    // The table's slant, or one quarter space less: inside the staff a beam's
+    // ends are quantized against the lines (doc/engraving/beams.md), and the
+    // slant is reduced, never exaggerated, to fit them.
+    Matcher table(double slant) =>
+        inInclusiveRange(slant - 0.25 - 0.02, slant + 0.02);
     expect(slantOf('G', 4, 'G', 4), closeTo(0.00, 0.02)); // unison
     expect(slantOf('G', 4, 'A', 4), closeTo(0.25, 0.02)); // 2nd
-    expect(slantOf('G', 4, 'B', 4), closeTo(0.50, 0.02)); // 3rd
-    expect(slantOf('G', 4, 'C', 5), closeTo(1.00, 0.02)); // 4th
-    expect(slantOf('G', 4, 'E', 5), closeTo(1.25, 0.02)); // 6th
-    expect(slantOf('G', 4, 'G', 5), closeTo(1.50, 0.02)); // octave
+    expect(slantOf('G', 4, 'B', 4), table(0.50)); // 3rd
+    expect(slantOf('G', 4, 'C', 5), table(1.00)); // 4th
+    expect(slantOf('G', 4, 'E', 5), table(1.25)); // 6th
+    expect(slantOf('G', 4, 'G', 5), table(1.50)); // octave
+    // And they still grow with the interval.
+    expect(slantOf('G', 4, 'G', 5), greaterThan(slantOf('G', 4, 'B', 4)));
   });
 
   // ------------------------------------------------------------------ N-13 --
