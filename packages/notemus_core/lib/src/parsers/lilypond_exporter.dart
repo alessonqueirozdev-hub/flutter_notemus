@@ -1755,7 +1755,15 @@ class _VoiceWriter {
         _emit('s${_duration(e.duration)}${_takePending(_eventAt)}');
         _afterEvent();
       case Clef():
-        _emit('\\clef ${lyString(lyClefName(e.clefType))}');
+        final clef = '\\clef ${lyString(lyClefName(e.clefType))}';
+        // A TabStaff draws its own clef, and LilyPond has no glyph for a
+        // tablature clef written out: the importer reads the comment.
+        final tab = e.clefType == ClefType.tab6 || e.clefType == ClefType.tab4;
+        _emit(
+          tab
+              ? '$lyMagicPrefix\\clef "${e.clefType.name}"$lyMagicSuffix'
+              : clef,
+        );
       case KeySignature():
         _key(e);
       case TimeSignature():

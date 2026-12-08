@@ -15,7 +15,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   `ChordNames` and `FiguredBass` contexts, a `\layout` score and an
   `\unfoldRepeats` `\midi` score. Everything the model holds that LilyPond
   can say is written (see the README); repeats become `\repeat volta` with
-  `\alternative` where they nest. LilyPond 2.24.4 compiles 490 of the
+  `\alternative` where they nest. LilyPond 2.24.4 compiles 497 of the
   570 exports of the engraving-bench corpus with no error and no warning
   (none fails), and on the 382 files whose bars fill their meter its MIDI
   shares 96.30 % of its notes with the model's MIDI.

@@ -445,6 +445,9 @@ ClefType? lyClefType(String name, {int strings = 6}) {
     'baritone' || 'C5' => 'baritone',
     'percussion' || 'varpercussion' => 'percussion',
     'tab' || 'moderntab' => 'tab',
+    // Only in %{notemus:...%} comments: the string count of the model.
+    'tab6' => 'tab6',
+    'tab4' => 'tab4',
     'subbass' => 'bass',
     'GG' => 'treble',
     'tenorG' => 'treble',
@@ -485,6 +488,10 @@ ClefType? lyClefType(String name, {int strings = 6}) {
       return ClefType.percussion;
     case 'tab':
       return strings <= 4 ? ClefType.tab4 : ClefType.tab6;
+    case 'tab6':
+      return ClefType.tab6;
+    case 'tab4':
+      return ClefType.tab4;
   }
   return null;
 }

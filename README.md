@@ -249,10 +249,12 @@ Measured:
   another pitch or voice, slurs and beams that never close (or beams over
   quarter notes), editorial bracket accidentals (written as cautionary
   ones), trill lines, and endings that stop without starting.
-- **LilyPond 2.24.4 compiles 490 of the 570 exports with no error and no
-  warning**; none fails. The remaining messages are layout ones (pages
-  compressed to fit a tall system, colliding rests of three voices, slurs
-  and hairpins across staves).
+- **LilyPond 2.24.4 compiles 497 of the 570 exports with no error and no
+  warning**; none fails. What the other 73 report is layout: a page
+  squeezed to fit a tall system, a beam slope LilyPond would place
+  otherwise, rests of three voices colliding, short hairpins, and
+  LilyPond-internal "programming errors" on slurs and beams that cross
+  staves; no message is a syntax error.
 - **MIDI** (`tool/lilypond_midi_check.dart export`, onset and key): on the
   382 files whose bars all fill their meter, LilyPond's MIDI of the export
   and the model's own MIDI share 96.30 % of LilyPond's notes and 98.75 % of
