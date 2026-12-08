@@ -280,6 +280,32 @@ void main() {
       expect(_onsets(staves[1].measures[1]), ['C5@0.000']);
     });
 
+    // OpenScore Lieder: a triplet whose middle notes are written on the
+    // lower staff left a gap inside the group on the upper one.
+    test('a gap inside a tuplet is padded in written time', () {
+      final t =
+          '<time-modification><actual-notes>3</actual-notes>'
+          '<normal-notes>2</normal-notes></time-modification>';
+      final xml = _doc('''
+<measure number="1">${pianoAttrs.replaceFirst('<divisions>1</divisions>', '<divisions>3</divisions>')}
+  ${_n('C', 5, 1, 'eighth', voice: 1, staff: 1, extra: t, notations: '<tuplet type="start"/>')}
+  ${_n('A', 3, 1, 'eighth', voice: 1, staff: 2, extra: t)}
+  ${_n('F', 3, 1, 'eighth', voice: 1, staff: 2, extra: t, notations: '<tuplet type="stop"/>')}
+  ${_n('D', 5, 1, 'eighth', voice: 1, staff: 1, extra: t, notations: '<tuplet type="start"/>')}
+  ${_n('E', 5, 1, 'eighth', voice: 1, staff: 1, extra: t)}
+  ${_n('F', 5, 1, 'eighth', voice: 1, staff: 1, extra: t, notations: '<tuplet type="stop"/>')}
+</measure>''');
+      final staves = MusicXMLParser.scoreFromMusicXML(xml).allStaves;
+      expect(_onsets(staves[0].measures.single), [
+        'C5@0.000',
+        'D5@1.000',
+        'E5@1.333',
+        'F5@1.667',
+      ]);
+      expect(_onsets(staves[1].measures.single), ['A3@0.333', 'F3@0.667']);
+      expect(_longestVoice(staves[0].measures.single), closeTo(0.5, 1e-9));
+    });
+
     test('a chord tone on the other staff follows its base note', () {
       final xml = _doc('''
 <measure number="1">$pianoAttrs
