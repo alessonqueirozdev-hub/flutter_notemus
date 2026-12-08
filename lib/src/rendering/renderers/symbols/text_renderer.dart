@@ -5,6 +5,7 @@ import '../../../../core/core.dart';
 import '../../../theme/music_score_theme.dart';
 import '../base_glyph_renderer.dart';
 import '../../text_font.dart';
+import '../../../export/display_list_canvas.dart';
 
 /// Renderer especializado Only for textos musicais.
 class TextRenderer extends BaseGlyphRenderer {
@@ -40,8 +41,9 @@ class TextRenderer extends BaseGlyphRenderer {
       textDirection: TextDirection.ltr,
     );
     textPainter.layout();
-    textPainter.paint(
+    paintTextPainter(
       canvas,
+      textPainter,
       Offset(
         basePosition.dx - textPainter.width / 2,
         coordinates.staffBaseline.dy + yOffset - textPainter.height / 2,

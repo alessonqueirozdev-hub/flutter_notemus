@@ -12,6 +12,9 @@
 /// to metadata-only pages and says so in `PdfExporter.warnings`.
 library;
 
+export 'display_list_canvas.dart'
+    show DisplayListCanvas, RecordingPath, newPath, paintTextPainter;
 export 'pdf_exporter.dart';
 export 'pdf_preview_widget.dart';
 export 'score_rasterizer.dart';
+export 'score_svg_exporter.dart';

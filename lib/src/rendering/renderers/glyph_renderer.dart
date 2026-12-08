@@ -2,6 +2,7 @@
 
 import 'package:flutter/widgets.dart';
 import '../../smufl/smufl_metadata_loader.dart';
+import '../../export/display_list_canvas.dart';
 
 /// Central renderer for SMuFL glyphs and text.
 ///
@@ -46,9 +47,11 @@ class GlyphRenderer {
     final yOffset = centerVertically ? -textPainter.height * 0.5 : 0;
     final xOffset = centerHorizontally ? -textPainter.width * 0.5 : 0;
 
-    textPainter.paint(
+    paintTextPainter(
       canvas,
+      textPainter,
       Offset(position.dx + xOffset, position.dy + yOffset),
+      glyphName: glyphName,
     );
   }
 }

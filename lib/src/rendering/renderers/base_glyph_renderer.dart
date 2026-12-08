@@ -11,6 +11,7 @@ import '../performance_optimizer.dart';
 import '../../layout/collision_detector.dart';
 import '../../smufl/smufl_metadata_loader.dart';
 import '../staff_coordinate_system.dart';
+import '../../export/display_list_canvas.dart';
 
 /// Base class for SMuFL glyph renderers.
 ///
@@ -188,7 +189,7 @@ abstract class BaseGlyphRenderer {
       }
 
       // Draw at the origin (we already translated).
-      textPainter.paint(canvas, Offset.zero);
+      paintTextPainter(canvas, textPainter, Offset.zero, glyphName: glyphName);
 
       canvas.restore();
     } else {
@@ -216,7 +217,12 @@ abstract class BaseGlyphRenderer {
 
       final correctedY = finalY + baselineCorrection;
 
-      textPainter.paint(canvas, Offset(finalX, correctedY));
+      paintTextPainter(
+        canvas,
+        textPainter,
+        Offset(finalX, correctedY),
+        glyphName: glyphName,
+      );
     }
 
     // Register the drawn bounds with the collision system (when enabled).

@@ -6,6 +6,27 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — SVG export (ADR-006)
+
+- `ScoreSvgExporter`, `exportScoreToSvg` and `exportScorePagesToSvg` write
+  SVG 1.1 for one staff, a braced group, a whole score, or each page of
+  `ScorePages`. The painters draw onto a recording `DisplayListCanvas`
+  instead of a raster canvas, so the SVG is the screen's engraving. Glyphs
+  keep their identity (`<text>` with the SMuFL code point and `data-glyph`,
+  in an embedded Bravura subset of a few KB), or are `<path>` outlines with
+  `SvgOptions(glyphsAsPaths: true)`; every score element is a
+  `<g id class data-*>` group (`nm-note`, `nm-beam`, `nm-slur`, ...).
+- `DisplayListCanvas`, `RecordingPath`, `paintTextPainter` and `newPath` let
+  any painter be recorded; `SmuflMetadata.glyphNameForCodepoint` names a
+  glyph from its code point; `NotemusVectorFonts` loads the bundled fonts for
+  embedding.
+- On-screen painting and the PNG goldens are unchanged: the helpers call
+  exactly what the call sites called before when the canvas is not recording.
+  Measured on the 39-case golden corpus against `master`: every raster is
+  byte-identical, and the paint time is within run-to-run noise (6.6-6.9 ms
+  per corpus pass against 6.2-7.1 ms). Rasterized by Chrome, the SVG differs
+  from the PNG export by at most 0.10 % of its ink.
+
 ### Added — Humdrum **kern import and export
 
 - `KernParser` reads Humdrum `**kern` (spines and manipulators, voices,
