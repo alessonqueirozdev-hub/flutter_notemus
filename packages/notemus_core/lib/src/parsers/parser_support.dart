@@ -730,6 +730,11 @@ class _MeasureCursor {
     for (final lane in lanes) {
       if ((filled[lane] ?? 0.0) <= onset + _cursorTolerance) return lane;
     }
+    // A bounded number of extra voices per `<voice>`: a hostile bar of
+    // thousands of notes each behind a `<backup>` must not cost a voice (and
+    // a scan of all the others) per note. Past the bound the note is
+    // appended to the last voice, as written, and the bar reads overfull.
+    if (lanes.length >= _maxLanesPerVoice) return lanes.last;
     final fresh = _nextVoice++;
     lanes.add(fresh);
     return fresh;
@@ -826,8 +831,10 @@ class _MeasureCursor {
         return true;
       }
       if (accumulator.value * 4.0 < at) continue;
-      var t = 0.0;
       final elements = accumulator.elements;
+      // Bounded, so a bar of thousands of directions stays linear.
+      if (elements.length > _maxBoundaryScan) continue;
+      var t = 0.0;
       for (var i = 0; i < elements.length; i++) {
         final length = Measure.musicalValueOf(elements[i]) * 4.0;
         if (length > 0 && (t - at).abs() <= _boundaryTolerance) {
@@ -841,6 +848,12 @@ class _MeasureCursor {
     return false;
   }
 }
+
+/// Most voices one `<voice>` number may be split into in one bar.
+const int _maxLanesPerVoice = 8;
+
+/// Longest voice, in elements, searched for an event boundary.
+const int _maxBoundaryScan = 512;
 
 /// How far apart, in quarter notes, a direction and an event boundary may be
 /// and still be the same position: the model's tuplet arithmetic against the
