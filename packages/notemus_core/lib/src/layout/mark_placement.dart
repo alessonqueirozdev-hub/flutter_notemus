@@ -400,11 +400,17 @@ class MarkPlacer {
     return best;
   }
 
-  /// How badly [m] drawn at [dy] overlaps ink: one point per column that
-  /// overlaps this staff's ink or the neighbouring staff's, plus a small
-  /// share of the depth. (Counting runs of columns, i.e. objects hit, was
+  /// How badly [m] drawn at [dy] overlaps ink: one point per column where
+  /// it overlaps this staff's ink or the neighbouring staff's (a tenth where
+  /// it only enters the padding), plus a small share of the depth. (Counting runs of columns, i.e. objects hit, was
   /// measured too: it trades slur overlaps for stem overlaps and is worse
   /// overall on the engraving-bench corpus.)
+  static double _columnCost(double depth, double pad) {
+    if (depth <= 0) return 0.0;
+    if (depth <= pad) return 0.1;
+    return 1 + (depth - pad) * 0.01;
+  }
+
   double _overlap(
     FloatingMark m,
     double dy,
@@ -436,8 +442,10 @@ class MarkPlacer {
           next = n + _aboveOffset + pad - top;
         }
       }
-      if (own > 0) cost += 1 + own * 0.01;
-      if (next > 0) cost += 1 + next * 0.01;
+      // `own` and `next` include the padding: only the part beyond it is
+      // ink on ink. Grazing the padding costs a tenth, so in a tight gap the
+      // mark may touch its neighbours rather than sit on them.
+      cost += _columnCost(own, pad) + _columnCost(next, pad);
     }
     // Never into either staff.
     if (side == MarkSide.below) {
