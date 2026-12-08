@@ -8,11 +8,11 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/core.dart';
 import '../layout/layout_engine.dart';
-import '../rendering/staff_coordinate_system.dart';
 import '../rendering/grand_staff_painter.dart';
 import '../rendering/staff_renderer.dart';
 import '../smufl/smufl_metadata_loader.dart';
 import '../theme/music_score_theme.dart';
+import 'band_painting.dart';
 
 /// Result of laying a [Staff] out for rasterization.
 ///
@@ -767,21 +767,14 @@ class ScoreRasterizer {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     canvas.scale(ratio);
-
-    // Opaque page background: a PDF page under a transparent PNG would show
-    // through, and printers do not like transparency.
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, width, height),
-      Paint()..color = background,
+    paintGroupBand(
+      canvas,
+      layout: layout,
+      topLogicalY: topLogicalY,
+      width: width,
+      height: height,
+      background: background,
     );
-
-    canvas.save();
-    // Systems outside the band must not leak into it even when the recorder is
-    // replayed onto a larger surface.
-    canvas.clipRect(Rect.fromLTWH(0, 0, width, height));
-    canvas.translate(0, -topLogicalY);
-    layout.painter.paint(canvas, Size(width, topLogicalY + height));
-    canvas.restore();
 
     final picture = recorder.endRecording();
     try {
@@ -814,48 +807,18 @@ class ScoreRasterizer {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     canvas.scale(ratio);
-
-    // Opaque page background: a PDF page under a transparent PNG would show
-    // through, and printers do not like transparency.
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, width, height),
-      Paint()..color = background,
+    paintStaffBand(
+      canvas,
+      layout: layout,
+      metadata: metadata,
+      theme: theme,
+      firstSystem: firstSystem,
+      systemCount: systemCount,
+      topLogicalY: topLogicalY,
+      width: width,
+      height: height,
+      background: background,
     );
-
-    // Move the requested band to the top of the image.
-    canvas.translate(0, -topLogicalY);
-
-    final groups = <int, List<PositionedElement>>{};
-    for (final element in layout.elements) {
-      groups
-          .putIfAbsent(element.system, () => <PositionedElement>[])
-          .add(element);
-    }
-
-    final staffSpace = layout.staffSpace;
-    for (var i = 0; i < systemCount; i++) {
-      final systemIndex = firstSystem + i;
-      final elements = groups[systemIndex];
-      if (elements == null || elements.isEmpty) continue;
-
-      final systemY =
-          (systemIndex * staffSpace * systemHeightInStaffSpaces) +
-          (staffSpace * 5.0);
-      final renderer = StaffRenderer(
-        coordinates: StaffCoordinateSystem(
-          staffSpace: staffSpace,
-          staffBaseline: Offset(0, systemY),
-        ),
-        metadata: metadata,
-        theme: theme,
-      );
-      renderer.renderStaff(
-        canvas,
-        elements,
-        Size(width, height),
-        layoutEngine: layout.engine,
-      );
-    }
 
     final picture = recorder.endRecording();
     try {

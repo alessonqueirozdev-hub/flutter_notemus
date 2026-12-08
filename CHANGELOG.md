@@ -17,6 +17,47 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   error and no warning; MusicXML → model → LilyPond → model keeps 99.26 % of
   the items. See the `notemus_core` changelog for details.
 
+### Added — SVG export and vector PDF (ADR-006)
+
+- `ScoreSvgExporter`, `exportScoreToSvg` and `exportScorePagesToSvg` write
+  SVG 1.1 for one staff, a braced group, a whole score, or each page of
+  `ScorePages`. The painters draw onto a recording `DisplayListCanvas`
+  instead of a raster canvas, so the SVG is the screen's engraving. Glyphs
+  keep their identity (`<text>` with the SMuFL code point and `data-glyph`,
+  in an embedded Bravura subset of a few KB), or are `<path>` outlines with
+  `SvgOptions(glyphsAsPaths: true)`; every score element is a
+  `<g id class data-*>` group (`nm-note`, `nm-beam`, `nm-slur`, ...).
+- `PdfExporter.exportPages(vector: true)` writes vector pages: paths for
+  lines, beams and slurs, embedded CFF font subsets for glyphs and words, and
+  a `/ToUnicode` map so titles and lyrics are selectable. Raster stays the
+  default. Rasterized by pdftoppm, a vector page differs from the PNG page by
+  0.06 % of its ink.
+- `DisplayListCanvas`, `RecordingPath`, `paintTextPainter` and `newPath` let
+  any painter be recorded; `SmuflMetadata.glyphNameForCodepoint` names a
+  glyph from its code point; `NotemusVectorFonts` loads the bundled fonts for
+  embedding.
+- The display list's element map (`DisplayList.items`: category, glyph name,
+  owning element, bounding box) is what `tool/engraving_bench` can read
+  instead of painting 11 themed layers (see `doc/vector-output.md`).
+- On-screen painting and the PNG goldens are unchanged: the helpers call
+  exactly what the call sites called before when the canvas is not recording.
+  Measured on the 39-case golden corpus against `master`: every raster is
+  byte-identical, and the paint time is within run-to-run noise (6.6-6.9 ms
+  per corpus pass against 6.2-7.1 ms). Rasterized by Chrome, the SVG differs
+  from the PNG export by at most 0.10 % of its ink.
+
+### Added — `notemus`, the command-line tool (`packages/notemus_cli`)
+
+- A third workspace package, pure Dart, released in lockstep with
+  `notemus_core` and `flutter_notemus`. Its commands are `info`, `convert`
+  (every core format to every other, generic over `NotationFileFormat`),
+  `timeline` (repeats, endings, D.C., D.S., Fine and Coda followed; text,
+  CSV or JSON), `midi`, `validate` (exit 0/1/2 for CI, with globs and
+  directories) and `render`. `render` is an extension point; until the
+  pure-Dart SVG writer lands it reports "not available yet". Prebuilt
+  binaries for Linux, macOS and Windows are attached to GitHub releases by
+  `.github/workflows/cli-release.yml`. See `packages/notemus_cli/CHANGELOG.md`.
+
 ### Added — Humdrum **kern import and export
 
 - `KernParser` reads Humdrum `**kern` (spines and manipulators, voices,

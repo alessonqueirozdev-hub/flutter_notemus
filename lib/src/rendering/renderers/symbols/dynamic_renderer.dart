@@ -5,6 +5,7 @@ import '../../../../core/core.dart';
 import '../../../theme/music_score_theme.dart';
 import '../base_glyph_renderer.dart';
 import '../../text_font.dart';
+import '../../../export/display_list_canvas.dart';
 
 /// Renderer especializado Only for dynamics musicais (p, f, mf, crescendo, etc).
 ///
@@ -140,8 +141,9 @@ class DynamicRenderer extends BaseGlyphRenderer {
       textDirection: TextDirection.ltr,
     );
     textPainter.layout();
-    textPainter.paint(
+    paintTextPainter(
       canvas,
+      textPainter,
       Offset(x - textPainter.width / 2, y - textPainter.height / 2),
     );
   }

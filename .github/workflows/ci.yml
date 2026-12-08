@@ -60,15 +60,17 @@ jobs:
       - name: Analyze (strict — infos are fatal)
         run: flutter analyze
 
-      - name: Test (excluding pixel goldens)
-        run: flutter test --exclude-tags golden --reporter=expanded
-
       # test/mei_schema_test.dart validates exported MEI with xmllint, which the
       # Ubuntu image lacks (macOS ships it; the test is skipped on Windows).
       # On CI a missing xmllint fails that test rather than skipping it.
-      - name: Install xmllint for the MEI schema test
+      # test/export/vector_raster_test.dart rasterizes the vector PDF with
+      # pdftoppm (poppler-utils) and the SVG with the runner's Chrome.
+      - name: Install xmllint and poppler for the MEI schema and vector tests
         if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libxml2-utils
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libxml2-utils poppler-utils
+
+      - name: Test (excluding pixel goldens)
+        run: flutter test --exclude-tags golden --reporter=expanded
 
       # packages/notemus_core is pure Dart. `dart test` runs it on the plain
       # Dart VM, where `dart:ui` does not exist, so a Flutter import anywhere in
@@ -78,6 +80,21 @@ jobs:
       - name: Test notemus_core (dart test, no Flutter)
         working-directory: packages/notemus_core
         run: dart test --exclude-tags fuzz --reporter=expanded
+
+      # packages/notemus_cli is pure Dart as well. Its tests run on all three
+      # platforms because a CLI is where path separators, line endings and
+      # glob expansion differ; the smoke test then runs every command on the
+      # compiled executable, the same binary the release workflow ships.
+      - name: Test notemus_cli (dart test, no Flutter)
+        working-directory: packages/notemus_cli
+        run: dart test --reporter=expanded
+
+      - name: Smoke-test the compiled notemus executable
+        working-directory: packages/notemus_cli
+        shell: bash
+        run: |
+          dart compile exe bin/notemus.dart -o "$RUNNER_TEMP/notemus.exe"
+          tool/smoke_test.sh "$RUNNER_TEMP/notemus.exe"
 
   # ---------------------------------------------------------------------------
   # Goldens run only on the platform they were recorded on. If you re-record
@@ -255,6 +272,10 @@ jobs:
         working-directory: packages/notemus_core
         run: dart analyze --fatal-infos
 
+      - name: Analyze notemus_cli (strict — infos are fatal)
+        working-directory: packages/notemus_cli
+        run: dart analyze --fatal-infos
+
       - name: Run the example on the Dart VM
         working-directory: packages/notemus_core
         run: dart run example/notemus_core_example.dart
@@ -342,6 +363,20 @@ jobs:
           set -e
           if grep -qE "^\* .*(error|Error)|found the following error" /tmp/dryrun-core.log; then
             echo "::error::pub publish --dry-run reported a validation error in notemus_core"
+            exit 1
+          fi
+          echo "No validation errors. Warnings and hints above are informational."
+
+      # Released right after the core, before flutter_notemus (see
+      # publish.yml). Same gate.
+      - name: pub publish --dry-run (notemus_cli)
+        working-directory: packages/notemus_cli
+        run: |
+          set +e
+          dart pub publish --dry-run 2>&1 | tee /tmp/dryrun-cli.log
+          set -e
+          if grep -qE "^\* .*(error|Error)|found the following error" /tmp/dryrun-cli.log; then
+            echo "::error::pub publish --dry-run reported a validation error in notemus_cli"
             exit 1
           fi
           echo "No validation errors. Warnings and hints above are informational."

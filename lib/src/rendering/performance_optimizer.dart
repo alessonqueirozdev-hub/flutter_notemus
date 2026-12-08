@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../layout/layout_engine.dart';
 import '../smufl/smufl_metadata_loader.dart';
 import '../utils/lru_cache.dart';
+import '../export/display_list_canvas.dart';
 
 /// Owner of the render-time caches shared by every SMuFL renderer.
 ///
@@ -117,7 +118,7 @@ class PerformanceOptimizer {
     final cached = _pathCache.get(key);
     if (cached != null) return cached;
 
-    final path = Path();
+    final path = newPath();
     for (int i = 0; i < 5; i++) {
       final lineY = y + (i * staffSpace);
       path.moveTo(0, lineY);
@@ -243,12 +244,16 @@ class PerformanceOptimizer {
     required Color color,
     SmuflFontDescriptor font = defaultGlyphFont,
   }) {
-    glyphPainter(
-      character: character,
-      fontSize: size,
-      color: color,
-      font: font,
-    ).paint(canvas, position);
+    paintTextPainter(
+      canvas,
+      glyphPainter(
+        character: character,
+        fontSize: size,
+        color: color,
+        font: font,
+      ),
+      position,
+    );
   }
 
   /// Number of glyph painters currently alive in the cache.

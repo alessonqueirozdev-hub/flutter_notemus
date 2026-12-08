@@ -29,6 +29,7 @@ import 'staff_coordinate_system.dart';
 import 'staff_position_calculator.dart';
 import 'text_font.dart';
 import 'lyric_layout.dart';
+import '../export/display_list_canvas.dart';
 
 class StaffRenderer {
   // CONSTANTES DE AJUSTE MANUAL
@@ -343,7 +344,12 @@ class StaffRenderer {
 
     // Desenhar staff lines By System. A tablature staff draws its own lines
     // and passes `drawStaffLines: false` for the marks it borrows from here.
-    if (drawStaffLines) _drawStaffLinesBySystem(canvas, elements);
+    final rec = DisplayListCanvas.of(canvas);
+    if (drawStaffLines) {
+      rec?.beginElement('staffLines');
+      _drawStaffLinesBySystem(canvas, elements);
+      rec?.endElement();
+    }
     currentClef = Clef(clefType: ClefType.treble); // Default clef
 
     // Primeira passagem: renderizar elementos individuais
@@ -369,12 +375,14 @@ class StaffRenderer {
             advancedGroup.notes.any(_skipNotes.contains)) {
           continue;
         }
+        rec?.beginElement('beam', source: advancedGroup);
         beamRenderer.renderAdvancedBeamGroup(
           canvas,
           advancedGroup,
           noteXPositions: noteXPositions,
           noteYPositions: noteYPositions,
         );
+        rec?.endElement();
       }
     }
 
@@ -382,14 +390,22 @@ class StaffRenderer {
     if (renderMeasureNumbers &&
         theme.showMeasureNumbers &&
         layoutEngine != null) {
+      rec?.beginElement('measureNumber');
       _renderMeasureNumbers(canvas, elements, layoutEngine.measureNumbers);
+      rec?.endElement();
     }
 
     // Terceira passagem: renderizar elementos de grupo (beams simples, ties, slurs)
     if (currentClef != null) {
+      rec?.beginElement('lines');
       _renderLineOrnaments(canvas, elements);
+      rec?.endElement();
+      rec?.beginElement('lyricHyphen');
       _renderLyricHyphens(canvas, elements);
+      rec?.endElement();
+      rec?.beginElement('melisma');
       _renderMelismaLines(canvas, elements);
+      rec?.endElement();
 
       // Pular beams simples if temos advanced beams
       if (layoutEngine == null || layoutEngine.advancedBeamGroups.isEmpty) {
@@ -404,6 +420,7 @@ class StaffRenderer {
                             _skipNotes.contains(pe.element)),
                   )
                   .toList();
+        rec?.beginElement('beam');
         groupRenderer.renderBeams(
           canvas,
           beamElements,
@@ -411,6 +428,7 @@ class StaffRenderer {
           octaveShifts: _noteOctaveShifts,
           beamTypes: _beams,
         );
+        rec?.endElement();
       }
 
       // Build skyline from positioned elements for slur collision avoidance
@@ -545,8 +563,9 @@ class StaffRenderer {
               ),
               textDirection: TextDirection.ltr,
             )..layout();
-            hp.paint(
+            paintTextPainter(
               canvas,
+              hp,
               Offset(midX - hp.width / 2, lyricY - hp.height / 2),
             );
           }
@@ -719,12 +738,12 @@ class StaffRenderer {
       final endY = end.dy;
 
       if (lineOrnament.type == OrnamentType.glissando) {
-        final path = Path()
+        final path = newPath()
           ..moveTo(startX, startY)
           ..lineTo(endX, endY);
         canvas.drawPath(path, linePaint);
       } else {
-        final path = Path()..moveTo(startX, startY);
+        final path = newPath()..moveTo(startX, startY);
         final segments =
             (((endX - startX) / coordinates.staffSpace).round() * 3).clamp(
               8,
@@ -767,7 +786,11 @@ class StaffRenderer {
         canvas.save();
         canvas.translate(midX, midY - (coordinates.staffSpace * 0.28));
         canvas.rotate(angle);
-        label.paint(canvas, Offset(-(label.width * 0.5), -label.height));
+        paintTextPainter(
+          canvas,
+          label,
+          Offset(-(label.width * 0.5), -label.height),
+        );
         canvas.restore();
       }
     }
@@ -934,8 +957,9 @@ class StaffRenderer {
       // (Never use pe.position.dy: for a Note that is the NOTEHEAD's y.)
       final staffTopY =
           coordinates.staffBaseline.dy - 2 * coordinates.staffSpace;
-      painter.paint(
+      paintTextPainter(
         canvas,
+        painter,
         Offset(
           pe.position.dx,
           staffTopY - coordinates.staffSpace * 1.4 - painter.height,
@@ -1087,6 +1111,51 @@ class StaffRenderer {
   }
 
   void _renderElement(
+    Canvas canvas,
+    PositionedElement positioned,
+    List<PositionedElement> allElements,
+    int index, {
+    required bool renderBarlines,
+  }) {
+    final rec = DisplayListCanvas.of(canvas);
+    if (rec == null) {
+      _renderElementBody(
+        canvas,
+        positioned,
+        allElements,
+        index,
+        renderBarlines: renderBarlines,
+      );
+      return;
+    }
+    final element = positioned.element;
+    rec.beginElement(
+      notemusElementKind(element),
+      source: element,
+      data: {
+        'system': '${positioned.system}',
+        if (positioned.measureIndex >= 0)
+          'measure': '${positioned.measureIndex + 1}',
+        'onset': '${positioned.onset}',
+        if (positioned.voiceNumber != null)
+          'voice': '${positioned.voiceNumber}',
+        ...notemusElementData(element),
+      },
+    );
+    try {
+      _renderElementBody(
+        canvas,
+        positioned,
+        allElements,
+        index,
+        renderBarlines: renderBarlines,
+      );
+    } finally {
+      rec.endElement();
+    }
+  }
+
+  void _renderElementBody(
     Canvas canvas,
     PositionedElement positioned,
     List<PositionedElement> allElements,

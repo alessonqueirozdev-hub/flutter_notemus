@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'package:notemus_core/notemus_core.dart' as core;
 import 'package:notemus_core/notemus_core.dart' show PageFormat;
 
 import '../../core/core.dart';
@@ -13,6 +14,7 @@ import '../rendering/score_pages.dart';
 import '../smufl/smufl_metadata_loader.dart';
 import '../theme/music_score_theme.dart';
 import 'score_rasterizer.dart';
+import 'score_svg_exporter.dart';
 
 /// Exports music scores to PDF format.
 ///
@@ -153,9 +155,22 @@ class PdfExporter {
   /// `pageFormat` and of [ScorePages.toPng].
   ///
   /// As with [export], check [warnings] afterwards.
+  ///
+  /// With [vector], the pages are vector graphics instead of images: the
+  /// painters are recorded into a display list (see `DisplayListCanvas`) and
+  /// written by the pure-Dart `PdfVectorWriter`. Staff lines, stems, beams and
+  /// slurs are paths; glyphs and words are text in embedded font subsets
+  /// (Bravura is embedded as a CFF subset under the SIL OFL), so titles and
+  /// lyrics can be selected and searched, and the page scales without loss.
+  /// Text faces are embedded when [textFonts] holds their bytes under the
+  /// family the score uses; other text falls back to a standard PDF font
+  /// (Times or Helvetica). [quality] does not apply to vector pages.
   Future<Uint8List> exportPages({
     PageFormat format = const PageFormat(),
+    bool vector = false,
+    Map<String, Uint8List> textFonts = const {},
   }) async {
+    if (vector) return _exportVectorPages(format, textFonts);
     warnings.clear();
     final pdf = pw.Document(
       title: score.title,
@@ -203,6 +218,71 @@ class PdfExporter {
     }
     if (!rendered) pdf.addPage(_buildNotationUnavailablePage());
     return pdf.save();
+  }
+
+  Future<Uint8List> _exportVectorPages(
+    PageFormat format,
+    Map<String, Uint8List> textFonts,
+  ) async {
+    warnings.clear();
+    final resolvedMetadata = await _resolveMetadata();
+    final pages = <core.PdfVectorPage>[];
+    core.VectorFontSet? fonts;
+    if (resolvedMetadata != null) {
+      try {
+        final scorePages = ScorePages(
+          score: score,
+          metadata: resolvedMetadata,
+          format: format,
+          theme: theme,
+        );
+        final recorder = ScoreSvgExporter(
+          metadata: resolvedMetadata,
+          theme: theme,
+          textFonts: textFonts,
+        );
+        fonts = await recorder.resolveFonts();
+        for (var i = 0; i < scorePages.pageCount; i++) {
+          final list = await recorder.recordPage(scorePages, i);
+          for (final w in list.warnings) {
+            warnings.add('Page ${i + 1}: $w');
+          }
+          // ScorePages draws in points (its default unit).
+          pages.add(
+            core.PdfVectorPage(
+              list,
+              unitsPerPoint: scorePages.unitsPerMm / ScorePages.pointsPerMm,
+            ),
+          );
+        }
+      } catch (error) {
+        warnings.add(
+          'The pages could not be recorded ($error); the PDF does not '
+          'contain the notation.',
+        );
+        pages.clear();
+      }
+    }
+    if (pages.isEmpty) {
+      // Same honest degradation as the raster path.
+      final pdf = pw.Document(
+        title: score.title,
+        author: score.composer,
+        creator: 'Flutter Notemus',
+        subject: score.subtitle,
+      );
+      pdf.addPage(_buildNotationUnavailablePage());
+      return pdf.save();
+    }
+    return core.PdfVectorWriter(
+      fonts: fonts,
+      options: core.PdfVectorOptions(
+        title: score.title,
+        author: score.composer,
+        subject: score.subtitle,
+        creator: 'Flutter Notemus',
+      ),
+    ).write(pages);
   }
 
   /// Resolves loaded SMuFL metadata, or null when the notation cannot be

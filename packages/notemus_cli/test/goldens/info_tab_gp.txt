@@ -1,0 +1,15 @@
+File:       test/fixtures/tab.gp
+Format:     guitarPro (from the extension)
+Title:      Open Strings
+Metadata:
+  guitarProVersion: 7
+Parts:      1
+  1. Guitar
+     staff 1: "Guitar", tab6 clef, 6 lines, tab tuning E4 B3 G3 D3 A2 E2, capo 2
+Key:        C major (no sharps or flats) (bar 1)
+Meter:      4/4 (bar 1)
+Tempo:      quarter = 120 (bar 1)
+Bars:       1
+Notes:      4, 0 chords, 0 rests
+Duration:   4 quarter notes in 1 played bars, 2.000 s
+Warnings:   none

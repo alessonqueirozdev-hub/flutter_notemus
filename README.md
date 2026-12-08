@@ -896,6 +896,28 @@ the MIDI mapping are a pure-Dart package of their own,
 WasmGC. `flutter_notemus` re-exports all of it, so a Flutter app needs only
 `flutter_notemus`.
 
+### Command line: `notemus_cli`
+
+[`notemus_cli`](packages/notemus_cli) is the `notemus` command, in pure Dart
+on top of `notemus_core`. It can:
+
+- `info`: show what a score holds;
+- `convert`: convert between every format above, and to MIDI;
+- `timeline`: list the notes as they play, with repeats, D.C., D.S. and Coda
+  followed;
+- `midi`: write a MIDI file;
+- `validate`: batch-check files in CI.
+
+```bash
+dart pub global activate notemus_cli
+notemus convert song.gp5 song.musicxml --track 2
+notemus validate "scores/**.musicxml"
+```
+
+Native executables for Linux, macOS and Windows are attached to each GitHub
+release. The three packages are released in lockstep, with one version
+number.
+
 ---
 
 ## Required Initialization
