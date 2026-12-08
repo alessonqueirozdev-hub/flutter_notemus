@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — `notemus render --flutter` writes SVG and vector PDF
+
+- The `notemus` CLI renders SVG (one file per page) and vector PDF through
+  `exportScorePagesToSvg` and `PdfExporter.exportPages(vector: true)`, besides
+  PNG. The rendering job (`tool/flutter_render/render_job.dart`) is tested in
+  the Flutter suite (`test/tool/flutter_render_job_test.dart`).
+
 ### Added — playback follows D.C., D.S., Fine and Coda
 
 - `MidiGenerationOptions.followJumps` (from `notemus_core`, default false)

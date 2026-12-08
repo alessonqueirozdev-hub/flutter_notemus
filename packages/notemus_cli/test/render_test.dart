@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 import 'support.dart';
 
 void main() {
-  test('svg says it is not available yet and exits 69', () async {
+  test('svg without --flutter points to --flutter and exits 69', () async {
     final dir = tempDir();
     final r = await notemus([
       'render',
@@ -18,11 +18,11 @@ void main() {
       '${dir.path}/x.svg',
     ]);
     expect(r.exitCode, ExitCode.unavailable);
-    expect(r.stderr, contains('SVG output is not available yet'));
+    expect(r.stderr, contains('Run the same command with --flutter'));
     expect(dir.listSync(), isEmpty);
   });
 
-  test('pdf and png are not available in the pure-Dart CLI', () async {
+  test('pdf and png without --flutter exit 69 too', () async {
     for (final extension in ['pdf', 'png']) {
       final r = await notemus([
         'render',
@@ -41,7 +41,8 @@ void main() {
 
   test('help lists each output format and whether it works', () async {
     final r = await notemus(['help', 'render']);
-    expect(r.stdout, contains('svg  not available yet'));
+    expect(r.stdout, contains('svg  with --flutter'));
+    expect(r.stdout, contains('--[no-]vector'));
   });
 
   test('a working renderer plugs in through Renderers.all', () async {
@@ -64,15 +65,15 @@ void main() {
   });
 
   group('--flutter (argument checks only; nothing starts Flutter here)', () {
-    test('renders png or pdf only', () async {
+    test('renders svg, png or pdf only', () async {
       final r = await notemus([
         'render',
         '--flutter',
         fixture('tab.musicxml'),
-        'x.svg',
+        'x.tiff',
       ]);
       expect(r.exitCode, ExitCode.usage);
-      expect(r.stderr, contains('--flutter renders png or pdf'));
+      expect(r.stderr, contains('--flutter renders svg, png or pdf'));
     });
 
     test('rejects a --flutter-root that is not a checkout', () async {
@@ -100,6 +101,26 @@ void main() {
         p.join(dir.path, 'x.png'),
       ]);
       expect(r.exitCode, ExitCode.noInput);
+    });
+
+    test('the request carries the kind, the pages and --vector', () {
+      final request = renderRequest(
+        input: 'in.musicxml',
+        format: 'musicXml',
+        output: 'out.pdf',
+        kind: 'pdf',
+        paper: 'letter',
+        pages: [2],
+        pixelRatio: 2,
+        vector: false,
+        textFont: null,
+        result: 'r.json',
+      );
+      expect(request['kind'], 'pdf');
+      expect(request['vector'], isFalse);
+      expect(request['pages'], [2]);
+      expect(p.isAbsolute(request['input']! as String), isTrue);
+      expect(p.isAbsolute(request['output']! as String), isTrue);
     });
 
     test('finds the repository root above packages/notemus_cli', () {
