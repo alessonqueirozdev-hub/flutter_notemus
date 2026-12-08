@@ -176,6 +176,13 @@ const List<_Allowed> _allowList = <_Allowed>[
     'Writes the AUTHORS hint as **kern L/J marks, same contract as the JSON, '
         'MusicXML and MEI exporters.',
   ),
+  _Allowed(
+    'packages/notemus_core/lib/src/parsers/lilypond_exporter.dart',
+    r'(Note n => n\.beam,|Chord c => c\.beam \?\? c\.notes\.firstOrNull\?\.beam,)$',
+    3,
+    'Writes the AUTHORS hint as LilyPond [ ] beams (`_authorBeam`, the one '
+        'read), same contract as the other exporters.',
+  ),
 
   // --- 3. beamOf, and the per-renderer local fallback ----------------------
   _Allowed(

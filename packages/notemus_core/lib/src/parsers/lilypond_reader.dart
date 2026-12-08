@@ -2774,7 +2774,7 @@ class _NoteData {
   final List<ArticulationType> articulations = [];
   final List<Ornament> ornaments = [];
   final List<SlurEvent> slurs = [];
-  BeamType? beam;
+  BeamType? beamHint;
   bool tieStart = false;
   bool tieEnd = false;
   int tremolo = 0;
@@ -3626,7 +3626,7 @@ class _Builder {
             ),
           );
         case 'beam':
-          data.beam = (post.value as bool) ? BeamType.start : BeamType.end;
+          data.beamHint = (post.value as bool) ? BeamType.start : BeamType.end;
         case 'art':
           data.articulations.add(post.value as ArticulationType);
         case 'orn':
@@ -4315,12 +4315,12 @@ class _Model {
           for (final i in _events(v)) {
             if (i.grace != grace) continue;
             final d = i.data as _NoteData;
-            if (d.beam == BeamType.start) {
+            if (d.beamHint == BeamType.start) {
               open = true;
-            } else if (d.beam == BeamType.end) {
+            } else if (d.beamHint == BeamType.end) {
               open = false;
             } else if (open) {
-              d.beam = BeamType.inner;
+              d.beamHint = BeamType.inner;
             }
           }
         }
@@ -5131,7 +5131,7 @@ class _Model {
     Note note(_PitchData pd, {required bool head}) => Note(
       pitch: pd.pitch,
       duration: duration,
-      beam: head ? d.beam : null,
+      beam: head ? d.beamHint : null,
       articulations: [if (!d.isChord) ...d.articulations, ...pd.articulations],
       tie: tie(pd),
       slur: head ? d.slurs.lastOrNull?.type : null,
@@ -5160,7 +5160,7 @@ class _Model {
       articulations: d.articulations,
       tie: notes.first.tie,
       slur: notes.first.slur,
-      beam: d.beam,
+      beam: d.beamHint,
       ornaments: d.ornaments,
       voice: d.voice,
     );

@@ -6,6 +6,17 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — LilyPond import and export
+
+- `LilyPondExporter` (from `notemus_core`) writes self-contained LilyPond
+  2.24 files and `LilyPondParser` reads a documented subset of the input
+  language (`\relative`, `\transpose`, variables, contexts, `\\` voices,
+  lyrics, repeats...), both reachable through `NotationConverter`
+  (`NotationFileFormat.lilyPond`) and `NotationParser`. LilyPond 2.24.4
+  compiles 490 of the 570 exports of the engraving-bench corpus with no
+  error and no warning; MusicXML → model → LilyPond → model keeps 99.26 % of
+  the items. See the `notemus_core` changelog for details.
+
 ### Added — Humdrum **kern import and export
 
 - `KernParser` reads Humdrum `**kern` (spines and manipulators, voices,

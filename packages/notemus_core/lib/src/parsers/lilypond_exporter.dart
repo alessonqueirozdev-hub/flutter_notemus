@@ -53,6 +53,14 @@ String _lyText(String text) {
   return '\\markup \\column { ${lines.map(lyString).join(' ')} }';
 }
 
+/// The author's beam hint of a note or chord: the one read of the model's
+/// beam field here (ADR-005: an exporter serialises the hint).
+BeamType? _authorBeam(MusicalElement e) => switch (e) {
+  Note n => n.beam,
+  Chord c => c.beam ?? c.notes.firstOrNull?.beam,
+  _ => null,
+};
+
 bool _rhythmic(MusicalElement e) =>
     e is Note || e is Rest || e is Chord || e is Space;
 
@@ -116,7 +124,7 @@ class _VoiceStream {
 class _Marks {
   bool tie = false;
   final List<String> slurs = [];
-  String? beam;
+  String? bracket;
 }
 
 /// One repeat or ending boundary, as the plan writes it.
@@ -188,6 +196,9 @@ class _LyWriter {
 
   /// Endings written as `repeatCommands` when no plan fits.
   bool _fallbackRepeats = false;
+
+  /// Moments where a `repeatCommands` ending stops.
+  final Set<LyFraction> _voltaStops = {};
 
   /// Score-level events already written: a second copy is a comment.
   final Set<String> _scoreEvents = {};
@@ -819,11 +830,7 @@ class _LyWriter {
           if (grace) close();
           continue;
         }
-        final beam = switch (element) {
-          Note n => n.beam,
-          Chord c => c.beam ?? c.notes.firstOrNull?.beam,
-          _ => null,
-        };
+        final beam = _authorBeam(element);
         switch (beam) {
           case BeamType.start:
             if (open != null) {
@@ -867,8 +874,8 @@ class _LyWriter {
         beamDropped = true;
         continue;
       }
-      _marks[events[a].element]!.beam = '[';
-      _marks[events[b].element]!.beam = ']';
+      _marks[events[a].element]!.bracket = '[';
+      _marks[events[b].element]!.bracket = ']';
     }
     if (beamDropped) {
       _warn('Beams with no matching start or end were left to LilyPond.');
@@ -1299,6 +1306,9 @@ class _VoiceWriter {
   /// The measure an open `\ottava` ends with.
   int? _ottavaEnd;
 
+  /// A `repeatCommands` ending is open in this voice.
+  bool _voltaOpen = false;
+
   /// Post-events waiting for the next event of the list.
   final List<String> _pending = [];
 
@@ -1380,12 +1390,7 @@ class _VoiceWriter {
   }
 
   void write() {
-    final usesBeams = v.events.any((e) {
-      final x = e.element;
-      return (x is Note && x.beam != null) ||
-          (x is Chord &&
-              (x.beam != null || x.notes.any((n) => n.beam != null)));
-    });
+    final usesBeams = v.events.any((e) => _authorBeam(e.element) != null);
     final head = <String>[];
     final t = staff.transposition;
     if (t != null && !t.isConcertPitch) {
@@ -1853,10 +1858,26 @@ class _VoiceWriter {
       );
       return;
     }
+    final label = lyString(e.label ?? '${e.number}.');
+    final now = _now();
+    if (trailing && !_voltaOpen) {
+      // An ending that stops without starting: LilyPond would warn, the
+      // importer still reads it.
+      _emit(
+        "$lyMagicPrefix\\set Score.repeatCommands = #'((volta #f))"
+        '$lyMagicSuffix',
+      );
+      return;
+    }
+    _voltaOpen = !trailing;
+    if (trailing) w._voltaStops.add(now);
+    // A start at the moment an ending stops says both in one command: two
+    // settings at one moment would keep only the second.
     final command = trailing
         ? "#'((volta #f))"
-        // A start ends any ending still open at the same moment.
-        : "#'((volta #f) (volta ${lyString(e.label ?? '${e.number}.')}))";
+        : w._voltaStops.contains(now)
+        ? "#'((volta #f) (volta $label))"
+        : "#'((volta $label))";
     _scoreEvent('\\set Score.repeatCommands = $command');
   }
 
@@ -2232,7 +2253,7 @@ class _VoiceWriter {
       out.write('\\arpeggio');
     }
     marks.slurs.forEach(out.write);
-    if (marks.beam != null) out.write(marks.beam);
+    if (marks.bracket != null) out.write(marks.bracket);
     out.write(_takePending(_eventAt));
     if (n.ornaments.any((o) => o.type == OrnamentType.glissando) &&
         _glissandoTarget(n)) {
@@ -2301,7 +2322,7 @@ class _VoiceWriter {
       out.write('\\arpeggio');
     }
     marks.slurs.forEach(out.write);
-    if (marks.beam != null) out.write(marks.beam);
+    if (marks.bracket != null) out.write(marks.bracket);
     out.write(_takePending(_eventAt));
     if (all.any((o) => o.type == OrnamentType.glissando) &&
         _glissandoTarget(c)) {

@@ -23,7 +23,8 @@ worker, or a WasmGC module (`dart compile wasm`).
 | ABC | `AbcParser` (ABC 2.1 import, every tune of a file), `AbcExporter` (ABC 2.1 export) |
 | Guitar Pro | `GuitarProParser`, `GuitarProFormat` (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp` import, onto tablature staves), `GuitarProExporter` (`.gp` export) |
 | Humdrum | `KernParser` (`**kern` import, `.krn`), `KernExporter` (`**kern` export) |
-| Conversion | `NotationConverter`, `NotationFileFormat` (MusicXML, `.mxl`, MEI, MuseScore `.mscx`/`.mscz`, ABC, Humdrum `**kern`, JSON, Guitar Pro, MIDI out) |
+| LilyPond | `LilyPondParser` (import of a documented subset of LilyPond 2.24, `.ly`), `LilyPondExporter` (`.ly` export) |
+| Conversion | `NotationConverter`, `NotationFileFormat` (MusicXML, `.mxl`, MEI, MuseScore `.mscx`/`.mscz`, ABC, Humdrum `**kern`, LilyPond, JSON, Guitar Pro, MIDI out) |
 | JSON | `JsonMusicParser`, `JsonMusicExporter` |
 | Format detection | `NotationParser`, `NotationFormat` |
 | Gregorian chant | `GabcParser`, `GabcResult`, `ChantClef` |
@@ -81,7 +82,7 @@ A runnable version is in [`example/notemus_core_example.dart`](example/notemus_c
 ## Malformed and hostile input
 
 Every import entry point (`MusicXMLParser` text and bytes, `MEIParser`,
-`KernParser`, `MuseScoreParser` text and bytes, `JsonMusicParser`,
+`KernParser`, `LilyPondParser`, `MuseScoreParser` text and bytes, `JsonMusicParser`,
 `SimpleJsonParser`, `NotationParser`, `GabcParser`)
 either returns a result or throws a `FormatException`:
 

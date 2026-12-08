@@ -27,6 +27,10 @@ and pinned down by a focused test in `../importer_hardening_test.dart`.
 | `mxl/bomb_lying_header.mxl` | 8 MiB inflated from 8 KiB, header claims 100 B | entries are inflated under `maxEntryBytes` and `maxCompressionRatio` |
 | `mxl/declared_size_huge.mxl` | — (limit) | refused from the header before inflating |
 | `mxl/rootfile_escapes.mxl`, `mxl/encrypted_entry.mxl`, `mxl/corrupt_deflate.mxl` | — (contract) | `FormatException` |
+| `lilypond/unterminated_scheme_brace.ly` | hang | the Scheme skipper did not step over a brace inside an unterminated `#(`; it now does, and the expression is a `FormatException` |
+| `lilypond/stray_fingering.ly`, `lilypond/chord_fingering_at_end.ly` | `RangeError` | a fingering with no note read past the end of the input; the position is no longer moved twice |
+| `lilypond/long_note_many_bars.ly`, `lilypond/tuplet_stretches_note.ly`, `lilypond/trill_on_huge_note.ly` | amplification (thousands of bars or MIDI events from a few bytes) | a note or rest longer than 16 whole notes is a `FormatException`; bars are bounded by the input length; tuplet terms must lie in 1..1024 |
+| `lilypond/repeat_unfold_chord_names.ly`, `lilypond/unfold_doubles_round_trip.ly` | hang, amplification | every step of the walk (and every note a trill will play) counts against a budget of a few events per input character |
 
 Add a new one by copying the minimized input written by `tool/fuzz.dart`
 into the folder of its format (the extension picks the targets).

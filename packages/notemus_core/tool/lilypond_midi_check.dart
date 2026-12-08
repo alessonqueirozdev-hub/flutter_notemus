@@ -12,7 +12,9 @@
 //
 // A note is its onset (in quarter notes from the start, as written ticks
 // divided by the file's division) and its MIDI key; tempo does not matter.
-// Grace notes are left out of our MIDI (LilyPond plays them off the beat).
+// Grace notes are left out of our MIDI (LilyPond plays them off the beat),
+// and a constant shift (LilyPond starts its file at an opening grace note)
+// is taken out.
 // Prints, per file and in total, the share of LilyPond's notes that our MIDI
 // has, and of ours that LilyPond's has.
 
@@ -35,6 +37,12 @@ void main(List<String> args) {
   final xmlDir = mode == 'export' ? Directory(args[1]) : null;
   var lilyTotal = 0, lilyFound = 0, oursTotal = 0, oursFound = 0;
   var files = 0, exact = 0, failed = 0;
+  // The same over the files whose bars all last what their meter says: an
+  // over-full bar (an import artefact) is played on by LilyPond and folded
+  // back by the model's MIDI at the meter's barline, and a pickup the model
+  // does not mark implicit is a full bar to the model's MIDI.
+  var regLily = 0, regLilyFound = 0, regOurs = 0, regOursFound = 0;
+  var regFiles = 0;
   final rows = <String>[];
   final midis =
       lyDir
@@ -68,11 +76,29 @@ void main(List<String> args) {
           ),
         ),
       );
-      final lily = _notes(midi.readAsBytesSync());
-      final (a, b) = _match(lily, ours);
+      ours.sort(_cmp);
+      final heard = _notes(midi.readAsBytesSync())..sort(_cmp);
+      var lily = heard;
+      // Grace notes before the first beat move LilyPond's whole file later:
+      // try the shifts the first notes suggest and keep the best.
+      var best = _match(lily, ours);
+      final shifts = <int>{
+        for (final (t, k) in heard.take(24))
+          for (final (u, j) in ours.take(24))
+            if (k == j && t != u && (t - u).abs() < 960) t - u,
+      };
+      for (final shift in shifts) {
+        final moved = [for (final (t, k) in heard) (t - shift, k)];
+        final m = _match(moved, ours);
+        if (m.$1 > best.$1) {
+          best = m;
+          lily = moved;
+        }
+      }
+      final (a, b) = best;
       if (args.contains('--verbose')) {
-        stdout.writeln('$id lily: ${lily..sort(_cmp)}');
-        stdout.writeln('$id ours: ${ours..sort(_cmp)}');
+        stdout.writeln('$id lily: $lily');
+        stdout.writeln('$id ours: $ours');
       }
       files++;
       lilyTotal += lily.length;
@@ -80,6 +106,17 @@ void main(List<String> args) {
       oursTotal += ours.length;
       oursFound += b;
       if (a == lily.length && b == ours.length) exact++;
+      final ly = File('${lyDir.path}/$id.ly');
+      final text = ly.existsSync() ? ly.readAsStringSync() : null;
+      if (text != null &&
+          !text.contains('Timing.measureLength') &&
+          !text.contains('%{notemus:counted%}')) {
+        regFiles++;
+        regLily += lily.length;
+        regLilyFound += a;
+        regOurs += ours.length;
+        regOursFound += b;
+      }
       rows.add(
         '| $id | ${lily.length} | ${_pct(a, lily.length)} | '
         '${ours.length} | ${_pct(b, ours.length)} |',
@@ -105,6 +142,17 @@ void main(List<String> args) {
       '| model notes in LilyPond MIDI | ${_pct(oursFound, oursTotal)} '
       '($oursFound / $oursTotal) |',
     )
+    ..writeln(
+      '| files whose bars all fill their meter (pickups marked) | $regFiles |',
+    )
+    ..writeln(
+      '| ... LilyPond notes in model MIDI | '
+      '${_pct(regLilyFound, regLily)} ($regLilyFound / $regLily) |',
+    )
+    ..writeln(
+      '| ... model notes in LilyPond MIDI | '
+      '${_pct(regOursFound, regOurs)} ($regOursFound / $regOurs) |',
+    )
     ..writeln()
     ..writeln('| file | LilyPond notes | found | model notes | found |')
     ..writeln('|---|---:|---:|---:|---:|');
@@ -122,7 +170,6 @@ String _pct(int a, int b) =>
 
 /// Note-ons as onset (quarters, 1/960 precision) and key.
 List<(int, int)> _notes(Uint8List bytes) {
-
   final d = ByteData.sublistView(bytes);
   if (bytes.length < 14 ||
       String.fromCharCodes(bytes.sublist(0, 4)) != 'MThd') {
