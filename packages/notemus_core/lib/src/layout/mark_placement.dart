@@ -386,9 +386,10 @@ class MarkPlacer {
     return best;
   }
 
-  /// How badly [m] drawn at [dy] overlaps ink: one point per column that
-  /// overlaps this staff's ink or the neighbouring staff's, plus a small
-  /// share of the depth.
+  /// How badly [m] drawn at [dy] overlaps ink: one point per run of
+  /// adjacent columns that overlap this staff's ink or the neighbouring
+  /// staff's (a run is, roughly, one object hit: a stem, a beam, a slur), plus
+  /// a small share of the width and depth of the overlap.
   double _overlap(
     FloatingMark m,
     double dy,
@@ -399,36 +400,38 @@ class MarkPlacer {
     final top = m.box.top + dy, bottom = m.box.bottom + dy;
     final step = profile.resolution;
     var cost = 0.0;
+    var inOwn = false, inNext = false;
     for (
       var x = m.box.left - metrics.horizontalPadding;
       x < m.box.right + metrics.horizontalPadding;
       x += step
     ) {
+      var own = 0.0, next = 0.0;
       if (side == MarkSide.below) {
-        final own = profile.bottomAt(x);
-        if (own.isFinite && top < own + pad) {
-          cost += 1 + (own + pad - top) * 0.01;
-        }
-        final next = _below;
-        if (next != null) {
-          final t = next.topAt(x);
-          if (t.isFinite && bottom > t + _belowOffset - pad) {
-            cost += 1 + (bottom - (t + _belowOffset - pad)) * 0.01;
-          }
+        final o = profile.bottomAt(x);
+        if (o.isFinite && top < o + pad) own = o + pad - top;
+        final n = _below?.topAt(x);
+        if (n != null && n.isFinite && bottom > n + _belowOffset - pad) {
+          next = bottom - (n + _belowOffset - pad);
         }
       } else {
-        final own = profile.topAt(x);
-        if (own.isFinite && bottom > own - pad) {
-          cost += 1 + (bottom - (own - pad)) * 0.01;
-        }
-        final previous = _above;
-        if (previous != null) {
-          final b = previous.bottomAt(x);
-          if (b.isFinite && top < b + _aboveOffset + pad) {
-            cost += 1 + (b + _aboveOffset + pad - top) * 0.01;
-          }
+        final o = profile.topAt(x);
+        if (o.isFinite && bottom > o - pad) own = bottom - (o - pad);
+        final n = _above?.bottomAt(x);
+        if (n != null && n.isFinite && top < n + _aboveOffset + pad) {
+          next = n + _aboveOffset + pad - top;
         }
       }
+      if (own > 0) {
+        if (!inOwn) cost += 1;
+        cost += 0.05 + own * 0.002;
+      }
+      if (next > 0) {
+        if (!inNext) cost += 1;
+        cost += 0.05 + next * 0.002;
+      }
+      inOwn = own > 0;
+      inNext = next > 0;
     }
     // Never into either staff.
     if (side == MarkSide.below) {
