@@ -1,0 +1,8 @@
+# The same rules flutter_notemus applies (package:flutter_lints/flutter.yaml is
+# lints/recommended plus the rules below), without a Flutter dependency. The
+# Flutter-only rules of that set have nothing to match in a pure-Dart package.
+include: package:lints/recommended.yaml
+
+linter:
+  rules:
+    - avoid_print
