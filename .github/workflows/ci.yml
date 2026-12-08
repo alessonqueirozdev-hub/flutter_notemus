@@ -60,15 +60,17 @@ jobs:
       - name: Analyze (strict — infos are fatal)
         run: flutter analyze
 
-      - name: Test (excluding pixel goldens)
-        run: flutter test --exclude-tags golden --reporter=expanded
-
       # test/mei_schema_test.dart validates exported MEI with xmllint, which the
       # Ubuntu image lacks (macOS ships it; the test is skipped on Windows).
       # On CI a missing xmllint fails that test rather than skipping it.
-      - name: Install xmllint for the MEI schema test
+      # test/export/vector_raster_test.dart rasterizes the vector PDF with
+      # pdftoppm (poppler-utils) and the SVG with the runner's Chrome.
+      - name: Install xmllint and poppler for the MEI schema and vector tests
         if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libxml2-utils
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libxml2-utils poppler-utils
+
+      - name: Test (excluding pixel goldens)
+        run: flutter test --exclude-tags golden --reporter=expanded
 
       # packages/notemus_core is pure Dart. `dart test` runs it on the plain
       # Dart VM, where `dart:ui` does not exist, so a Flutter import anywhere in

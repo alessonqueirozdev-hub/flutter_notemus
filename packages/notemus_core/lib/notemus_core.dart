@@ -107,11 +107,12 @@ export 'src/smufl/glyph_metrics.dart'
 
 // Vector output: the display list a painter records (drawing commands with
 // glyph identity and an element map), the OpenType reader and subsetter, and
-// the pure-Dart SVG writer that serializes a display list. See
+// the pure-Dart SVG and PDF writers that serialize a display list. See
 // doc/adr/ADR-006-vector-output-through-a-display-list.md.
 export 'src/vector/display_list.dart';
 export 'src/vector/font/font_subsetter.dart' show FontSubset;
 export 'src/vector/font/sfnt_font.dart'
     show SfntFont, GlyphOutline, FontFormatException, SyntheticStyle;
 export 'src/vector/font/vector_font_set.dart';
+export 'src/vector/pdf_writer.dart';
 export 'src/vector/svg_writer.dart';

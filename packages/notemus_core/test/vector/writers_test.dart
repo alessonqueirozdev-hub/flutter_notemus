@@ -1,9 +1,11 @@
-// Structure tests of the SVG writer on a hand-built display list.
+// Structure tests of the SVG and PDF writers on a hand-built display list.
 // The Flutter package compares the rasterized output with the PNG export.
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart' show ZLibDecoder;
 import 'package:notemus_core/notemus_core.dart';
 import 'package:test/test.dart';
 import 'package:xml/xml.dart';
@@ -247,6 +249,55 @@ void main() {
         doc.findAllElements('g').where((g) => g.getAttribute('data-id') == 'x'),
         hasLength(2),
       );
+    });
+  });
+
+  group('PdfVectorWriter', () {
+    test('writes a valid xref and embeds the glyphs as a CFF subset', () {
+      final bytes = PdfVectorWriter(
+        fonts: _fonts(),
+        options: const PdfVectorOptions(title: 'Sample'),
+      ).write([PdfVectorPage(_sample())]);
+      final text = latin1.decode(bytes);
+      expect(text, startsWith('%PDF-1.6'));
+      expect(text, contains('/MediaBox [0 0 200 100]'));
+      expect(text, contains('/Subtype /Type1C'));
+      expect(text, contains('/ToUnicode'));
+      expect(text, contains('/Title (Sample)'));
+      // The text without an embeddable face falls back to a standard font.
+      expect(text, contains('/BaseFont /Times-Roman'));
+
+      // Every xref offset points at its object.
+      final start = int.parse(
+        RegExp(r'startxref\n(\d+)').firstMatch(text)!.group(1)!,
+      );
+      final lines = text.substring(start).split('\n');
+      final count = int.parse(lines[1].split(' ')[1]);
+      for (var i = 1; i < count; i++) {
+        final offset = int.parse(lines[2 + i].substring(0, 10));
+        expect(text.substring(offset), startsWith('$i 0 obj'));
+      }
+
+      // The page content draws the glyph as text, the slur as a curve.
+      final streams = RegExp(
+        r'stream\n',
+      ).allMatches(text).map((m) => m.end).toList();
+      final contents = <String>[];
+      for (final s in streams) {
+        final end = text.indexOf('\nendstream', s);
+        try {
+          contents.add(
+            latin1.decode(
+              const ZLibDecoder().decodeBytes(bytes.sublist(s, end)),
+            ),
+          );
+        } catch (_) {}
+      }
+      final page = contents.firstWhere((c) => c.contains(' cm'));
+      expect(page, contains(' Tj ET'));
+      expect(page, contains(' c '));
+      expect(page, contains('W n'));
+      expect(page, contains('/GS0 gs'));
     });
   });
 }

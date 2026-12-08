@@ -6,7 +6,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
-### Added — SVG export (ADR-006)
+### Added — SVG export and vector PDF (ADR-006)
 
 - `ScoreSvgExporter`, `exportScoreToSvg` and `exportScorePagesToSvg` write
   SVG 1.1 for one staff, a braced group, a whole score, or each page of
@@ -16,6 +16,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   in an embedded Bravura subset of a few KB), or are `<path>` outlines with
   `SvgOptions(glyphsAsPaths: true)`; every score element is a
   `<g id class data-*>` group (`nm-note`, `nm-beam`, `nm-slur`, ...).
+- `PdfExporter.exportPages(vector: true)` writes vector pages: paths for
+  lines, beams and slurs, embedded CFF font subsets for glyphs and words, and
+  a `/ToUnicode` map so titles and lyrics are selectable. Raster stays the
+  default. Rasterized by pdftoppm, a vector page differs from the PNG page by
+  0.06 % of its ink.
 - `DisplayListCanvas`, `RecordingPath`, `paintTextPainter` and `newPath` let
   any painter be recorded; `SmuflMetadata.glyphNameForCodepoint` names a
   glyph from its code point; `NotemusVectorFonts` loads the bundled fonts for
