@@ -21,7 +21,7 @@ import 'package:flutter_notemus_example/showcase_bootstrap.dart';
 
 class FakeHost implements PlaygroundHost {
   FakeHost({Uri? uri, this.nextFile})
-      : initialUri = uri ?? Uri.parse('https://example.test/');
+    : initialUri = uri ?? Uri.parse('https://example.test/');
 
   PickedFile? nextFile;
   final List<(String, Uint8List, String)> saved = [];
@@ -97,6 +97,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: const [
+          // material_ui replaces this from Flutter 3.47; the example keeps
+          // the framework's, as main.dart does.
+          // ignore: deprecated_member_use
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
         ],
@@ -158,10 +161,7 @@ void main() {
 
     for (final sample in kPlaygroundSamples) {
       unawaited(state.openSample(sample));
-      await pumpUntil(
-        tester,
-        () => state.document?.name == sample.fileName,
-      );
+      await pumpUntil(tester, () => state.document?.name == sample.fileName);
       expect(state.error, isNull, reason: sample.id);
       expect(state.document?.name, sample.fileName, reason: sample.id);
       expect(tester.takeException(), isNull, reason: sample.id);
@@ -366,8 +366,9 @@ void main() {
     testWidgets('the ${rendered.name} export renders the pages', (
       tester,
     ) async {
-      final bytes =
-          File('assets/samples/ode_to_joy.musicxml').readAsBytesSync();
+      final bytes = File(
+        'assets/samples/ode_to_joy.musicxml',
+      ).readAsBytesSync();
       final score = NotationConverter.read(bytes, NotationFileFormat.musicXml);
       // Rasterising is real work on the engine, outside the fake clock.
       final output = await tester.runAsync(
@@ -425,7 +426,9 @@ void main() {
 
     unawaited(state.openSample(sampleById('songbook')!));
     await pumpUntil(
-        tester, () => state.document?.tuneTitles.isNotEmpty ?? false);
+      tester,
+      () => state.document?.tuneTitles.isNotEmpty ?? false,
+    );
     expect(state.document!.tuneTitles, hasLength(4));
     expect(find.byKey(const ValueKey('tune')), findsOneWidget);
 
@@ -442,7 +445,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('edit')));
     await pumpUntil(
-        tester, () => find.byType(EditableScore).evaluate().isNotEmpty);
+      tester,
+      () => find.byType(EditableScore).evaluate().isNotEmpty,
+    );
 
     expect(find.byType(EditableScore), findsOneWidget);
     expect(find.text('N  Write'), findsOneWidget);
