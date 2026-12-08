@@ -25,6 +25,7 @@ import '../smufl/smufl_metadata_loader.dart';
 import '../theme/music_score_theme.dart';
 import 'grand_staff_painter.dart';
 import 'text_font.dart';
+import '../export/display_list_canvas.dart';
 
 /// A [Score] laid out on the pages of a [PageFormat].
 ///
@@ -229,6 +230,7 @@ class ScorePages {
         _mm(format.margins.bottom) -
         _mm(format.footerHeightMm);
 
+    final rec = DisplayListCanvas.of(canvas);
     // Title block on the first page.
     if (index == 0) {
       for (final line in _titleBlock.lines) {
@@ -237,7 +239,9 @@ class ScorePages {
           TextAlign.right => left + width - line.text.width,
           _ => left + (width - line.text.width) / 2,
         };
-        line.text.paint(canvas, Offset(dx, musicTop + line.y));
+        rec?.beginElement('credit');
+        paintTextPainter(canvas, line.text, Offset(dx, musicTop + line.y));
+        rec?.endElement();
       }
     }
 
@@ -245,7 +249,13 @@ class ScorePages {
     final header = format.headerText;
     if (header != null && index > 0 && format.headerHeightMm > 0) {
       final t = _text(_expand(header, index), _smallStyle);
-      t.paint(canvas, Offset(left + (width - t.width) / 2, headerTop));
+      rec?.beginElement('header');
+      paintTextPainter(
+        canvas,
+        t,
+        Offset(left + (width - t.width) / 2, headerTop),
+      );
+      rec?.endElement();
     }
 
     // The systems.
@@ -262,7 +272,13 @@ class ScorePages {
     final copyright = score.copyright;
     if (index == 0 && copyright != null && copyright.trim().isNotEmpty) {
       final t = _text(copyright.trim(), _smallStyle);
-      t.paint(canvas, Offset(left + (width - t.width) / 2, footerY));
+      rec?.beginElement('copyright');
+      paintTextPainter(
+        canvas,
+        t,
+        Offset(left + (width - t.width) / 2, footerY),
+      );
+      rec?.endElement();
     }
     final footer = format.footerText;
     if (footer != null) {
@@ -271,11 +287,19 @@ class ScorePages {
         _smallStyle,
         maxWidth: width * 0.7,
       );
-      t.paint(canvas, Offset(left, footerY));
+      rec?.beginElement('footer');
+      paintTextPainter(canvas, t, Offset(left, footerY));
+      rec?.endElement();
     }
     if (format.showsNumberOn(index)) {
       final t = _text('${pageNumberOf(index)}', _creditStyle);
-      t.paint(canvas, Offset(left + (width - t.width) / 2, footerY + _mm(1)));
+      rec?.beginElement('pageNumber');
+      paintTextPainter(
+        canvas,
+        t,
+        Offset(left + (width - t.width) / 2, footerY + _mm(1)),
+      );
+      rec?.endElement();
     }
   }
 

@@ -12,6 +12,7 @@ import 'package:flutter_notemus/core/core.dart';
 
 import '../text_font.dart';
 import 'jianpu_pitch_mapper.dart';
+import '../../export/display_list_canvas.dart';
 
 /// Visual configuration for [JianpuPainter] / `JianpuScore`.
 ///
@@ -337,7 +338,11 @@ class JianpuPainter extends CustomPainter {
         '${layout.timeSignature!.denominator}',
       );
     }
-    _text(header.toString(), scale: 0.85).paint(canvas, const Offset(0, 0));
+    paintTextPainter(
+      canvas,
+      _text(header.toString(), scale: 0.85),
+      const Offset(0, 0),
+    );
 
     final dashW = s * 0.7;
     final barPad = s * 0.55;
@@ -367,13 +372,13 @@ class JianpuPainter extends CustomPainter {
           var c = cur;
           if (g.accidental.isNotEmpty) {
             final acc = _text(g.accidental, scale: 0.58);
-            acc.paint(canvas, Offset(c, y - s * 0.62));
+            paintTextPainter(canvas, acc, Offset(c, y - s * 0.62));
             c += acc.width + s * 0.04;
           }
           g.numX = c;
           final num = _text(g.numeral);
           g.numW = num.width;
-          num.paint(canvas, Offset(c, y - num.height / 2));
+          paintTextPainter(canvas, num, Offset(c, y - num.height / 2));
 
           // Octave dots.
           if (g.octaveDots != 0) {
@@ -420,7 +425,11 @@ class JianpuPainter extends CustomPainter {
                 s * 0.5;
             for (final verse in g.lyrics) {
               final t = _text(verse, scale: 0.66);
-              t.paint(canvas, Offset(g.numCenter - t.width / 2, ly));
+              paintTextPainter(
+                canvas,
+                t,
+                Offset(g.numCenter - t.width / 2, ly),
+              );
               ly += s * 1.0;
             }
           }
@@ -466,7 +475,7 @@ class JianpuPainter extends CustomPainter {
           final a = box.glyphs[i].numCenter;
           final b = box.glyphs[i + 1].numCenter;
           final top = y - _text(box.glyphs[i].numeral).height / 2 - s * 0.14;
-          final path = Path()
+          final path = newPath()
             ..moveTo(a, top)
             ..quadraticBezierTo((a + b) / 2, top - s * 0.42, b, top);
           canvas.drawPath(
@@ -495,8 +504,9 @@ class JianpuPainter extends CustomPainter {
             ),
             Paint()..color = const Color(0xFFFFFFFF),
           );
-          t.paint(
+          paintTextPainter(
             canvas,
+            t,
             Offset((gx0 + gx1) / 2 - t.width / 2, by - t.height / 2),
           );
         }

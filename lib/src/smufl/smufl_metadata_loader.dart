@@ -90,6 +90,7 @@ class SmuflMetadata {
       _isLoaded = false;
       _loading = null;
       _glyphInfoCache.clear();
+      _namesByCodepoint = null;
     }
     if (_isLoaded) return Future<void>.value();
     return _loading ??= _loadNow();
@@ -113,6 +114,27 @@ class SmuflMetadata {
 
     _isLoaded = true;
     _loading = null;
+  }
+
+  Map<int, String>? _namesByCodepoint;
+
+  /// The SMuFL name of the glyph at [codepoint] (the reverse of
+  /// [getCodepoint]), or null when it is not a named glyph or the metadata is
+  /// not loaded.
+  String? glyphNameForCodepoint(int codepoint) {
+    if (!_isLoaded || _glyphnames == null) return null;
+    final names = _namesByCodepoint ??= () {
+      final out = <int, String>{};
+      _glyphnames!.forEach((name, value) {
+        final cp = value is Map ? value['codepoint'] : null;
+        if (cp is String && cp.startsWith('U+')) {
+          final v = int.tryParse(cp.substring(2), radix: 16);
+          if (v != null) out.putIfAbsent(v, () => name);
+        }
+      });
+      return out;
+    }();
+    return names[codepoint];
   }
 
   // Returns the Unicode character for a given glyph name

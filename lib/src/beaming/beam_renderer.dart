@@ -5,6 +5,7 @@ import 'package:flutter_notemus/src/beaming/beam_segment.dart';
 import 'package:flutter_notemus/src/beaming/beam_types.dart';
 import 'package:flutter_notemus/src/theme/music_score_theme.dart';
 import 'package:flutter_notemus/src/rendering/smufl_positioning_engine.dart';
+import '../export/display_list_canvas.dart';
 
 /// Renders beams (eighth-note beams) geometrically.
 class BeamRenderer {
@@ -209,7 +210,7 @@ class BeamRenderer {
     final leftY = group.interpolateBeamY(leftX) + levelOffset;
     final rightY = group.interpolateBeamY(rightX) + levelOffset;
 
-    final beamPath = Path();
+    final beamPath = newPath();
 
     if (group.stemDirection == StemDirection.up) {
       beamPath.moveTo(leftX, leftY);
@@ -263,7 +264,7 @@ class BeamRenderer {
     final leftY = group.interpolateBeamY(leftX) + levelOffset;
     final rightY = group.interpolateBeamY(rightX) + levelOffset;
 
-    final beamPath = Path();
+    final beamPath = newPath();
 
     if (group.stemDirection == StemDirection.up) {
       beamPath.moveTo(leftX, leftY);

@@ -17,6 +17,7 @@ import '../grace_note_geometry.dart';
 import '../staff_position_calculator.dart';
 import 'chord_renderer.dart';
 import 'group_renderer.dart';
+import '../../export/display_list_canvas.dart';
 
 /// Draws slurs and ties, including the ones broken by a system (line) break.
 ///
@@ -1243,8 +1244,8 @@ class SlurRenderer {
     final endpointThicknessPx = endpointThickness * staffSpace;
     final midpointThicknessPx = midpointThickness * staffSpace;
 
-    final pathTop = Path();
-    final pathBottom = Path();
+    final pathTop = newPath();
+    final pathBottom = newPath();
 
     const numPoints = 50;
     final points = <Offset>[];
@@ -1286,7 +1287,7 @@ class SlurRenderer {
       }
     }
 
-    final closedPath = Path()..addPath(pathTop, Offset.zero);
+    final closedPath = newPath()..addPath(pathTop, Offset.zero);
 
     for (int i = numPoints; i >= 0; i--) {
       final t = i / numPoints;
@@ -1307,7 +1308,10 @@ class SlurRenderer {
       ..color = color
       ..style = PaintingStyle.fill;
 
+    final rec = DisplayListCanvas.of(canvas);
+    rec?.beginElement(isSlur ? 'slur' : 'tie');
     canvas.drawPath(closedPath, paint);
+    rec?.endElement();
   }
 }
 

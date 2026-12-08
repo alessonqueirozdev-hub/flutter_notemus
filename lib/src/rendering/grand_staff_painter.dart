@@ -29,6 +29,7 @@ import 'staff_coordinate_system.dart';
 import 'staff_position_calculator.dart';
 import 'staff_renderer.dart';
 import 'tab/tab_staff_renderer.dart';
+import '../export/display_list_canvas.dart';
 
 /// Layout output for one staff in the group.
 class _StaffLayout {
@@ -545,7 +546,10 @@ class GrandStaffPainter extends CustomPainter {
     if (metadata.isNotLoaded || index < 0 || index >= _systems.length) return;
     canvas.save();
     canvas.translate(_bracePad, -_topLineIn(index));
+    final rec = DisplayListCanvas.of(canvas);
+    rec?.beginElement('system', data: {'system': '$index'});
     _paintSystem(canvas, size, _systems[index], _baseline0, system: index);
+    rec?.endElement();
     canvas.restore();
   }
 
@@ -1960,7 +1964,10 @@ class GrandStaffPainter extends CustomPainter {
       }
       canvas.save();
       canvas.translate(0, _systemTop(sysIdx));
+      final rec = DisplayListCanvas.of(canvas);
+      rec?.beginElement('system', data: {'system': '$sysIdx'});
       _paintSystem(canvas, size, layouts, baseline0, system: sysIdx);
+      rec?.endElement();
       canvas.restore();
     }
   }
@@ -1977,9 +1984,14 @@ class GrandStaffPainter extends CustomPainter {
       for (var i = 0; i < layouts.length; i++) _crossStaffNotesOf(layouts, i),
     ];
 
+    final rec = DisplayListCanvas.of(canvas);
     for (var i = 0; i < layouts.length; i++) {
       canvas.save();
       canvas.translate(0, _rowOffset(system, i));
+      rec?.beginElement(
+        'staff',
+        data: {'staff': '${_staffIndices?[system][i] ?? i}'},
+      );
       final tab = _rowTab(system, i);
       if (tab != null) {
         _paintTabStaff(
@@ -1991,6 +2003,7 @@ class GrandStaffPainter extends CustomPainter {
           baseline0,
           measureNumbers: i == 0 && showMeasureNumbers,
         );
+        rec?.endElement();
         canvas.restore();
         continue;
       }
@@ -2015,11 +2028,14 @@ class GrandStaffPainter extends CustomPainter {
         // Bar numbers belong to the SYSTEM, so only the top staff prints them.
         renderMeasureNumbers: i == 0 && showMeasureNumbers,
       );
+      rec?.endElement();
       canvas.restore();
     }
 
     // Cross-staff beam groups, drawn after the staves so the beam sits between.
+    rec?.beginElement('beam', data: {'crossStaff': 'true'});
     _drawCrossStaffBeams(canvas, baseline0, layouts, system);
+    rec?.endElement();
 
     // Vertical extent of the system: top line of the first staff to the bottom
     // line of the last staff (staff lines span 4 staff spaces around baseline).
@@ -2044,7 +2060,9 @@ class GrandStaffPainter extends CustomPainter {
           baseline0 +
           _rowHalf(system, span.last);
       for (final bl in barlines) {
+        rec?.beginElement('barline', data: {'type': bl.type.name});
         _drawSystemBarline(canvas, bl.x, bl.type, spanTop, spanBottom);
+        rec?.endElement();
       }
     }
 
@@ -2082,7 +2100,9 @@ class GrandStaffPainter extends CustomPainter {
             baseline0 +
             _rowOffset(system, rows.last) +
             _rowHalf(system, rows.last);
+        rec?.beginElement('bracket', source: g);
         bracket.render(canvas, g, gTop, gBottom, leftX);
+        rec?.endElement();
       }
       staffIdx += g.staves.length;
     }
@@ -2096,7 +2116,9 @@ class GrandStaffPainter extends CustomPainter {
         ..strokeWidth =
             metadata.getEngravingDefault('thinBarlineThickness', 0.16) *
             staffSpace;
+      rec?.beginElement('barline', data: {'type': 'systemStart'});
       canvas.drawLine(Offset(leftX, topY), Offset(leftX, bottomY), paint);
+      rec?.endElement();
     }
   }
 
@@ -2390,7 +2412,7 @@ class GrandStaffPainter extends CustomPainter {
           final baselineFromTop = tp.computeDistanceToActualBaseline(
             TextBaseline.alphabetic,
           );
-          tp.paint(canvas, Offset(p.x, p.y - baselineFromTop));
+          paintTextPainter(canvas, tp, Offset(p.x, p.y - baselineFromTop));
         }
       }
       final beamY = group.beamY;

@@ -8,6 +8,7 @@ import '../grace_note_geometry.dart';
 import '../../theme/music_score_theme.dart';
 import 'base_glyph_renderer.dart';
 import '../staff_position_calculator.dart';
+import '../../export/display_list_canvas.dart';
 
 class OrnamentRenderer extends BaseGlyphRenderer {
   final MusicScoreTheme theme;
@@ -563,8 +564,8 @@ class OrnamentRenderer extends BaseGlyphRenderer {
       );
     }
 
-    final pathTop = Path();
-    final pathBottom = Path();
+    final pathTop = newPath();
+    final pathBottom = newPath();
     for (int i = 0; i <= steps; i++) {
       final t = i / steps;
       final pt = evalCubic(t);
@@ -587,7 +588,7 @@ class OrnamentRenderer extends BaseGlyphRenderer {
       }
     }
     // Close the outline: top path forward, bottom path reversed
-    final closedPath = Path()..addPath(pathTop, Offset.zero);
+    final closedPath = newPath()..addPath(pathTop, Offset.zero);
     for (int i = steps; i >= 0; i--) {
       final t = i / steps;
       final pt = evalCubic(t);
