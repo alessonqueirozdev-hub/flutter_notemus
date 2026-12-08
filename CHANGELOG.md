@@ -27,6 +27,8 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - The importers, the exporters (with the PDF library), the editor, the chant
   renderer and the example pages are deferred libraries of the web build,
   and the samples are assets fetched when opened.
+- The example app's CI job now runs its widget tests (playground, example
+  pages, Live Editor).
 
 ### Added — Humdrum **kern import and export
 

@@ -22,7 +22,10 @@ format the library writes, or as PDF and PNG. Deep links open a sample
 directly, e.g. [`?sample=blues-lick`](https://alessonqueirozdev-hub.github.io/flutter_notemus/?sample=blues-lick)
 or [`?sample=old-hundredth&view=pages`](https://alessonqueirozdev-hub.github.io/flutter_notemus/?sample=old-hundredth&view=pages).
 
-<!-- PLAYGROUND_IMAGES -->
+<p>
+  <img src="doc/playground/playground.gif" alt="The playground cycling through six samples: Für Elise, Ode to Joy, Das Wandern on A4 pages, a Guitar Pro tab in the dark theme, a lead sheet with chord symbols, and Gregorian chant" width="640">
+  <img src="doc/playground/playground-phone.png" alt="The playground at phone width, showing a four-part chorale" width="180">
+</p>
 
 Sound in the browser comes from a small Web Audio synthesiser inside the
 playground: the package's own web audio backend is still a no-op

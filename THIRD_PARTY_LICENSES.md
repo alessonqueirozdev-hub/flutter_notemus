@@ -109,6 +109,6 @@ gallery. Every one is in the public domain or released under CC0-1.0:
 | `blues_lick.gp` | *Blues Lick in A*, two tracks | composed and generated for the playground by `example/tool/make_guitar_sample.dart` | CC0-1.0 |
 | `old_hundredth.krn` | *Old Hundredth*, melody Louis Bourgeois (Genevan Psalter, 1551), text Thomas Ken (1674) | four-part setting written for the playground | public domain / CC0-1.0 |
 | `kyrie.gabc` | Gregorian chant incipits (Kyrie, Sanctus, Alleluia, *Veni Creator*) | the GABC of the example app's chant page | public domain / CC0-1.0 |
-| `greensleeves.abc` | *Greensleeves*, English, 16th century | lead sheet written for the playground, melody from the ABC fixture above | public domain / CC0-1.0 |
+| `greensleeves.mei` | *Greensleeves*, English, 16th century | lead sheet written for the playground (melody from the ABC fixture above), generated from `example/tool/sources/greensleeves.abc` by `example/tool/make_converted_samples.dart` | public domain / CC0-1.0 |
 | `songbook.abc` | *Twinkle, Twinkle*, *Drunken Sailor*, *Frère Jacques*, *Amazing Grace* | the ABC fixtures listed above, joined into one multi-tune file | public domain / CC0-1.0 |
-| `ode_to_joy.mei` | *Ode to Joy*, Beethoven, Symphony No. 9 (1824) | two-staff setting written for the playground | public domain / CC0-1.0 |
+| `ode_to_joy.musicxml` | *Ode to Joy*, Beethoven, Symphony No. 9 (1824) | two-staff setting written for the playground in MEI (`example/tool/sources/ode_to_joy.mei`), converted by `example/tool/make_converted_samples.dart` | public domain / CC0-1.0 |

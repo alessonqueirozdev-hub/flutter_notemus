@@ -83,8 +83,8 @@ const List<PlaygroundSample> kPlaygroundSamples = [
     id: 'greensleeves',
     title: 'Greensleeves',
     kind: 'Lead sheet',
-    description: 'Melody with chord symbols, repeats and ties, from ABC.',
-    fileName: 'greensleeves.abc',
+    description: 'Melody with chord symbols, repeats and ties, from MEI.',
+    fileName: 'greensleeves.mei',
     credit: 'Traditional, 16th century · public domain',
   ),
   PlaygroundSample(
@@ -98,9 +98,9 @@ const List<PlaygroundSample> kPlaygroundSamples = [
   PlaygroundSample(
     id: 'ode-to-joy',
     title: 'Ode to Joy',
-    kind: 'Piano (MEI)',
-    description: 'Two staves with tempo and dynamics, read from MEI 5.',
-    fileName: 'ode_to_joy.mei',
+    kind: 'Piano (MusicXML)',
+    description: 'Two staves with tempo and dynamics, read from MusicXML.',
+    fileName: 'ode_to_joy.musicxml',
     credit: 'Beethoven, 1824 · public domain',
   ),
 ];

@@ -173,7 +173,7 @@ void main() {
     await pumpUntil(tester, () => state.document?.title == 'Greensleeves');
 
     expect(state.document?.title, 'Greensleeves');
-    expect(state.document?.formatName, 'ABC');
+    expect(state.document?.formatName, 'MEI');
   });
 
   testWidgets('a deep link opens the sample and view it names', (tester) async {
