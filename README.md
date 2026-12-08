@@ -12,6 +12,27 @@ Professional music notation rendering for Flutter with SMuFL-compliant engraving
 
 ---
 
+## Try it online
+
+**[Open the playground →](https://alessonqueirozdev-hub.github.io/flutter_notemus/)**
+Drop a MusicXML, `.mxl`, MEI, MuseScore, ABC, `**kern`, Guitar Pro or GABC
+file on the page (or pick one of eight public-domain samples), switch between
+a continuous score and real pages, play it, edit it, and download it as any
+format the library writes, or as PDF and PNG. Deep links open a sample
+directly, e.g. [`?sample=blues-lick`](https://alessonqueirozdev-hub.github.io/flutter_notemus/?sample=blues-lick)
+or [`?sample=old-hundredth&view=pages`](https://alessonqueirozdev-hub.github.io/flutter_notemus/?sample=old-hundredth&view=pages).
+
+<p>
+  <img src="doc/playground/playground.gif" alt="The playground cycling through six samples: Für Elise, Ode to Joy, Das Wandern on A4 pages, a Guitar Pro tab in the dark theme, a lead sheet with chord symbols, and Gregorian chant" width="640">
+  <img src="doc/playground/playground-phone.png" alt="The playground at phone width, showing a four-part chorale" width="180">
+</p>
+
+Sound in the browser comes from a small Web Audio synthesiser inside the
+playground: the package's own web audio backend is still a no-op
+([#15](https://github.com/alessonqueirozdev-hub/flutter_notemus/issues/15)).
+
+---
+
 ## Project Links
 
 - GitHub repository: https://github.com/alessonqueirozdev-hub/flutter_notemus
@@ -23,6 +44,7 @@ Professional music notation rendering for Flutter with SMuFL-compliant engraving
 
 ## Table of Contents
 
+- [Try it online](#try-it-online)
 - [Current Status](#current-status)
 - [MEI v5 Conformance](#mei-v5-conformance)
   - [ABC notation](#abc-notation)

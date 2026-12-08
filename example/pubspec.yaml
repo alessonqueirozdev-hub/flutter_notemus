@@ -15,6 +15,10 @@ dependencies:
     path: ../
   pdf: ^3.10.4
   printing: ^5.11.0
+  # The playground's browser host: file chooser, drag and drop, downloads and
+  # Web Audio (lib/playground/host/playground_host_web.dart). Already in the
+  # dependency graph through flutter_web_plugins.
+  web: ^1.1.0
 
 # flutter_notemus depends on notemus_core, which lives in this repository
 # (packages/notemus_core). Resolve it from here rather than from pub.dev, so
@@ -30,3 +34,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # The playground's sample scores: fetched when opened, not at start-up.
+  assets:
+    - assets/samples/

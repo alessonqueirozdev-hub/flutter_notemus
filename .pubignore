@@ -83,3 +83,5 @@ doc/OPEN_ISSUES.md
 # local run leaves a Python venv and the downloaded corpus under `work/`.
 tool/engraving_bench/
 doc/engraving-bench/
+# The playground's README images, served from the repository.
+doc/playground/
