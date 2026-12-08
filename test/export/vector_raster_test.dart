@@ -484,34 +484,30 @@ void main() {
       expect(bytes.length, lessThan(200 * 1024));
     });
 
-    test(
-      'rasterizes like the PNG pages',
-      () async {
-        final score = pagedScore();
-        final metadata = SmuflMetadata();
-        final pages = ScorePages(score: score, metadata: metadata);
-        final bytes = await PdfExporter(
-          score: score,
-          metadata: metadata,
-        ).exportPages(vector: true, textFonts: textFonts);
-        // 144 dpi = 2 device pixels per point.
-        final rasters = await _pdfRaster(pdftoppm!, bytes, 144);
-        expect(rasters, hasLength(pages.pageCount));
-        for (var i = 0; i < pages.pageCount; i++) {
-          final reference = await _decode(await pages.toPng(i, pixelRatio: 2));
-          final shot = await _decode(rasters[i]);
-          await _dump('pdf-page${i + 1}', a: reference, b: shot);
-          final d = _compare(reference, shot);
-          // ignore: avoid_print
-          print(
-            'PDF page ${i + 1}: ink ${d.inkA} vs ${d.inkB}, '
-            'mismatch ${(d.inkMismatch * 100).toStringAsFixed(2)} %',
-          );
-          expect(d.inkB, greaterThan(d.inkA * 0.9));
-          expect(d.inkMismatch, lessThan(0.02));
-        }
-      },
-      skip: pdftoppm == null ? 'pdftoppm not found' : false,
-    );
+    test('rasterizes like the PNG pages', () async {
+      final score = pagedScore();
+      final metadata = SmuflMetadata();
+      final pages = ScorePages(score: score, metadata: metadata);
+      final bytes = await PdfExporter(
+        score: score,
+        metadata: metadata,
+      ).exportPages(vector: true, textFonts: textFonts);
+      // 144 dpi = 2 device pixels per point.
+      final rasters = await _pdfRaster(pdftoppm!, bytes, 144);
+      expect(rasters, hasLength(pages.pageCount));
+      for (var i = 0; i < pages.pageCount; i++) {
+        final reference = await _decode(await pages.toPng(i, pixelRatio: 2));
+        final shot = await _decode(rasters[i]);
+        await _dump('pdf-page${i + 1}', a: reference, b: shot);
+        final d = _compare(reference, shot);
+        // ignore: avoid_print
+        print(
+          'PDF page ${i + 1}: ink ${d.inkA} vs ${d.inkB}, '
+          'mismatch ${(d.inkMismatch * 100).toStringAsFixed(2)} %',
+        );
+        expect(d.inkB, greaterThan(d.inkA * 0.9));
+        expect(d.inkMismatch, lessThan(0.02));
+      }
+    }, skip: pdftoppm == null ? 'pdftoppm not found' : false);
   });
 }
