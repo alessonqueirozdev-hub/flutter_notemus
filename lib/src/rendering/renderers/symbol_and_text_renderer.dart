@@ -93,11 +93,38 @@ class SymbolAndTextRenderer {
     );
   }
 
+  /// Whether [repeatMark] is drawn above the staff (navigation marks and
+  /// repeat instructions) rather than inside it (measure-repeat signs).
+  bool repeatMarkFloats(RepeatMark repeatMark) =>
+      _getRepeatMarkGlyph(repeatMark.type) == null ||
+      _getRepeatMarkY(repeatMark.type) < coordinates.getStaffLineY(5);
+
   void renderRepeatMark(
     Canvas canvas,
     RepeatMark repeatMark,
     Offset basePosition,
   ) {
+    final marks = DeferredMarks.current;
+    if (marks != null &&
+        marks.collects(canvas) &&
+        repeatMarkFloats(repeatMark)) {
+      // Segno, coda and "D.C. al Fine" are directions above the staff: they
+      // are stacked with the tempo and expression text, clear of the notes.
+      marks.add(
+        DeferredMark(
+          kind: core.MarkKind.text,
+          side: core.MarkSide.above,
+          scope: marks.scopeFor('repeat', repeatMark),
+          painter: (canvas, dy) {
+            canvas.save();
+            canvas.translate(0, dy);
+            renderRepeatMark(canvas, repeatMark, basePosition);
+            canvas.restore();
+          },
+        ),
+      );
+      return;
+    }
     final glyphName = _getRepeatMarkGlyph(repeatMark.type);
     if (glyphName == null) {
       final fallbackText = _getRepeatMarkFallbackText(repeatMark.type);

@@ -1323,7 +1323,11 @@ class StaffRenderer {
     final marks = DeferredMarks.current;
     if (marks != null &&
         marks.collects(canvas) &&
-        (element is Dynamic || element is MusicText || element is TempoMark)) {
+        (element is Dynamic ||
+            element is MusicText ||
+            element is TempoMark ||
+            (element is RepeatMark &&
+                symbolAndTextRenderer.repeatMarkFloats(element)))) {
       // The mark is painted later, by `DeferredMarks`, inside this scope.
       marks.elementScope = (
         kind: notemusElementKind(element),
