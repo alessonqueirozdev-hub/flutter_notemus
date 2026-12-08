@@ -104,6 +104,13 @@ class BeamGrouper {
             isBeamable: _isBeamable(element),
           ),
         );
+      } else if (element is Chord) {
+        // A chord is a beat of the timeline like any note. Leaving it out, as
+        // this loop used to, shifted every later note's beat position and let
+        // the notes either side of an eighth-note chord be beamed together
+        // straight over it. Until chords are beamed themselves it is a
+        // boundary, like a rest.
+        items.add(_BeamingItem.rest(duration: element.duration.realValue));
       } else if (element is Rest) {
         items.add(_BeamingItem.rest(duration: element.duration.realValue));
       }

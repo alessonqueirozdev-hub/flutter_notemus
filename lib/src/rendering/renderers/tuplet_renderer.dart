@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../../../core/core.dart';
+import '../../beaming/beam_analyzer.dart';
 import '../../layout/tuplet_grid.dart';
 import '../accidental_resolver.dart' show AccidentalDisplay;
 import '../../theme/music_score_theme.dart';
@@ -91,6 +92,7 @@ class TupletRenderer extends BaseGlyphRenderer {
     TupletLeftExtent? leftExtent,
     double? contextSmallestLeafSpaces,
   }) {
+    _drawnBeamLines.clear();
     double currentX = basePosition.dx;
     // Slot widths come from [TupletGrid], the SAME source `LayoutEngine` reads
     // when it registers the inner notes' geometry — so beams, accidental
@@ -338,6 +340,12 @@ class TupletRenderer extends BaseGlyphRenderer {
     }
   }
 
+  /// Outer edge of every beam [render] drew for the current tuplet, so the
+  /// bracket and the numeral clear the beam actually drawn rather than the
+  /// standard stem length they used to assume.
+  final List<({double x0, double y0, double x1, double y1, bool stemUp})>
+  _drawnBeamLines = [];
+
   @visibleForTesting
   double calculateTupletSlotCenterOffset(List<MusicalElement> elements) {
     final referenceNote = elements.whereType<Note>().firstOrNull;
@@ -419,7 +427,20 @@ class TupletRenderer extends BaseGlyphRenderer {
       }
     }
     yStart ??= stemUp ? -off : off;
-    return (startY: yStart, endY: yStart + slope * span);
+    // And clear the beams drawn on the same side: a beam can stand farther
+    // from the notes than the standard stem (a quantized end, the middle-line
+    // rule, a steepened slant), and the numeral used to land on it.
+    for (final beam in _drawnBeamLines) {
+      if (beam.stemUp != stemUp) continue;
+      for (final (bx, by) in [(beam.x0, beam.y0), (beam.x1, beam.y1)]) {
+        final target = stemUp ? by - clearance : by + clearance;
+        final candidate = target - slope * (bx - startX);
+        if (stemUp ? candidate < yStart! : candidate > yStart!) {
+          yStart = candidate;
+        }
+      }
+    }
+    return (startY: yStart!, endY: yStart + slope * span);
   }
 
   /// Font size the ratio numeral is drawn at.
@@ -788,40 +809,45 @@ class TupletRenderer extends BaseGlyphRenderer {
     final staffPositions = beamAnchorYs
         .map((y) => coordinates.getStaffPosition(y))
         .toList();
-    final beamHeightSpaces = positioningEngine.calculateBeamHeight(
-      staffPosition: staffPositions.first,
-      stemUp: stemUp,
-      allStaffPositions: staffPositions,
-      beamCount: beamCount,
-    );
-    final beamAngleSpaces = positioningEngine.calculateBeamAngle(
-      noteStaffPositions: staffPositions,
-      stemUp: stemUp,
-    );
+    // The same placement as every other beam (doc/engraving/beams.md): slant,
+    // minimum stems for EVERY member, quantization against the staff lines.
+    // This used to place the beam from the average of the members and a slant
+    // of the end notes only, so an inner note nearer the beam than both ends
+    // could end up with a stub of a stem or through the beam.
+    final staffSpace = coordinates.staffSpace;
+    final placement =
+        BeamAnalyzer(
+          staffSpace: staffSpace,
+          noteheadWidth: staffSpace,
+          positioningEngine: positioningEngine,
+        ).placeBeam(
+          staffPositions: staffPositions,
+          stemXSpaces: [for (final x in stemXs) x / staffSpace],
+          stemUp: stemUp,
+          beamCount: beamCount,
+        );
+    // Heights come back from the middle line towards the beam; the staff
+    // baseline is the middle line (see `StaffCoordinateSystem.getStaffPosition`).
+    final towardsBeam = stemUp ? 1.0 : -1.0;
+    final middleY = coordinates.staffBaseline.dy;
+    final leftBeamY = middleY - towardsBeam * placement.leftEdge * staffSpace;
+    final rightBeamY = middleY - towardsBeam * placement.rightEdge * staffSpace;
 
     final firstStemX = stemXs.first;
     final lastStemX = stemXs.last;
-    final averageNoteY =
-        beamAnchorYs.reduce((a, b) => a + b) / beamAnchorYs.length;
-    final beamBaseY = stemUp
-        ? averageNoteY - (beamHeightSpaces * coordinates.staffSpace)
-        : averageNoteY + (beamHeightSpaces * coordinates.staffSpace);
     final xDistance = lastStemX - firstStemX;
-    double beamSlope = xDistance == 0
+    final beamSlope = xDistance == 0
         ? 0.0
-        : (beamAngleSpaces * coordinates.staffSpace) / xDistance;
+        : (rightBeamY - leftBeamY) / xDistance;
 
-    final melodicDelta = staffPositions.last - staffPositions.first;
-    if (melodicDelta != 0 && beamSlope != 0.0) {
-      final expectedSign = melodicDelta > 0 ? -1.0 : 1.0;
-      if (beamSlope.sign != expectedSign) {
-        beamSlope = -beamSlope;
-      }
-    }
-
-    double getBeamY(double x) {
-      return beamBaseY + (beamSlope * (x - firstStemX));
-    }
+    double getBeamY(double x) => leftBeamY + beamSlope * (x - firstStemX);
+    _drawnBeamLines.add((
+      x0: firstStemX,
+      y0: leftBeamY,
+      x1: lastStemX,
+      y1: rightBeamY,
+      stemUp: stemUp,
+    ));
 
     // Beam levels are decided PER NOTE, not by the first note of the group.
     //
