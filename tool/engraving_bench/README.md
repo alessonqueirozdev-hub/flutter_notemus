@@ -20,7 +20,7 @@ cd tool/engraving_bench
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m bench.run --fast          # 35 files, a few minutes
-.venv/bin/python -m bench.run                 # 570 files, see timings below
+.venv/bin/python -m bench.run                 # 570 files, about 6.5 min on 8 cores
 ```
 
 The report lands in `work/report/`: `summary.md`, `report.json`, and
