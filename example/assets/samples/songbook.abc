@@ -1,0 +1,62 @@
+%abc-2.1
+% A small songbook: four traditional tunes in one ABC file, to show how the
+% playground picks one tune of a multi-tune file. Melodies in the public
+% domain; transcriptions CC0-1.0 (from the notemus_core test suite).
+
+X:1
+T:Twinkle, Twinkle, Little Star
+C:Traditional
+M:2/4
+L:1/4
+Q:1/4=96
+K:C
+C C | G G | A A | G2 | F F | E E | D D | C2 |
+w:Twin-kle, twin-kle, lit-tle star, how I won-der what you are!
+G G | F F | E E | D2 | G G | F F | E E | D2 |
+w:Up a-bove the world so high, like a dia-mond in the sky.
+C C | G G | A A | G2 | F F | E E | D D | C2 |]
+w:Twin-kle, twin-kle, lit-tle star, how I won-der what you are!
+
+X:2
+T:Drunken Sailor
+C:Traditional
+M:4/4
+L:1/8
+Q:1/4=132
+K:Ddor
+|: "Dm"A2 AA A2 AA | A2 D2 F2 A2 | "C"G2 GG G2 GG | G2 C2 E2 G2 |
+"Dm"A2 AA A2 AA | A2 B2 c2 d2 |1 "C"c2 A2 "Am"G2 E2 | "Dm"D4 D4 :|2 "C"c2 A2 G2 E2 | "Dm"!fermata!D8 |]
+
+X:3
+T:Frère Jacques
+T:Round in two voices
+C:Traditional
+M:4/4
+L:1/8
+V:V1 clef=treble name="Voice 1" snm="V.1"
+V:V2 clef=treble name="Voice 2" snm="V.2"
+K:F
+V:V1
+F2G2 A2F2 | F2G2 A2F2 | A2B2 c4 | A2B2 c4 |
+w:Frè-re Jac-ques, frè-re Jac-ques, dor-mez-vous? Dor-mez-vous?
+cdcB A2F2 | cdcB A2F2 | F2C2 F4 | F2C2 F4 |]
+w:Son-nez les ma-ti-nes, son-nez les ma-ti-nes, din, dan, don! Din, dan, don!
+V:V2
+z8 | z8 | F2G2 A2F2 | F2G2 A2F2 |
+w:Frè-re Jac-ques, frè-re Jac-ques,
+A2B2 c4 | A2B2 c4 | cdcB A2F2 | cdcB A2F2 |]
+w:dor-mez-vous? Dor-mez-vous? Son-nez les ma-ti-nes, son-nez les ma-ti-nes,
+
+X:4
+T:Amazing Grace
+C:Traditional (New Britain)
+M:3/4
+L:1/4
+K:G
+D | G2 B/G/ | B2 A | G2 E | D2 D | G2 B/G/ | B2 A/B/ | d3- | d2
+w:A-maz-ing_ grace, how sweet the sound that saved a_ wretch like_ me!_
+w:'Twas grace that_ taught my heart to fear, and grace my_ fears re-_lieved;_
+B | d2 B/d/ | B2 A | G2 E | D2 D | G2 B/G/ | B2 A | G3- | G2 |]
+w:I once was_ lost, but now am found, was blind, but_ now I see._
+w:How pre-cious_ did that grace ap-pear the hour I_ first be-lieved!_
+

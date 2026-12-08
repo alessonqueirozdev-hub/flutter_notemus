@@ -13,45 +13,8 @@ import 'package:flutter/material.dart'
         SelectableText;
 import 'package:flutter_localizations/flutter_localizations.dart';
 
-import 'examples/accidentals_example.dart';
-import 'examples/articulations_example.dart';
-import 'examples/beaming_showcase.dart';
-import 'examples/cautionary_accidentals_example.dart';
-import 'examples/chords_example.dart';
-import 'examples/clefs_example.dart';
-import 'examples/complete_music_piece.dart';
-import 'examples/compound_meter_example.dart';
-import 'examples/cross_staff_alignment_example.dart';
-import 'examples/diagnostics_example.dart';
-import 'examples/dots_and_ledgers_example.dart';
-import 'examples/dynamics_example.dart';
-import 'examples/ensemble_score_example.dart';
-import 'examples/grace_notes_example.dart';
-import 'examples/grand_staff_example.dart';
-import 'examples/gregorian_chant_example.dart';
-import 'examples/jianpu_example.dart';
-import 'examples/key_signatures_example.dart';
-import 'examples/live_editor_example.dart';
-import 'examples/score_editor_example.dart';
-import 'examples/long_score_export_example.dart';
-import 'examples/lyrics_text_example.dart';
-import 'examples/mei_interop_example.dart';
-import 'examples/midi_export_example.dart';
-import 'examples/musicxml_interop_example.dart';
-import 'examples/octave_marks_example.dart';
-import 'examples/ornaments_example.dart';
-import 'examples/polyphony_example.dart';
-import 'examples/professional_json_example.dart';
-import 'examples/repeats_example.dart';
-import 'examples/rhythmic_figures_example.dart';
-import 'examples/selection_hittest_example.dart';
-import 'examples/slurs_ties_example.dart';
-import 'examples/tempo_agogics_example.dart';
-import 'examples/theming_example.dart';
-import 'examples/transposing_and_tab_example.dart';
-import 'examples/tuplets_example.dart';
-import 'examples/voice_playback_example.dart';
-import 'examples/volta_brackets_example.dart';
+import 'gallery/gallery_loader.dart' as gallery;
+import 'playground/playground_page.dart';
 import 'showcase_bootstrap.dart';
 
 /// The release this gallery was built from.
@@ -79,6 +42,9 @@ void main() {
   ErrorWidget.builder = (FlutterErrorDetails details) => _ExampleErrorView(
         details: details,
       );
+
+  // Start fetching the importers and the first sample while the fonts load.
+  PlaygroundPage.warmUp(Uri.base);
 
   runApp(const MusicNotationApp());
 }
@@ -156,7 +122,7 @@ class MusicNotationApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return const CupertinoApp(
       debugShowCheckedModeBanner: false,
-      title: 'Flutter Notemus Showcase',
+      title: 'Notemus Playground',
       scrollBehavior: _AppScrollBehavior(),
       localizationsDelegates: [
         // ignore: deprecated_member_use
@@ -244,7 +210,15 @@ class _BootstrapGateState extends State<_BootstrapGate> {
           );
         }
 
-        return const MainScreen();
+        return PlaygroundPage(
+          onOpenExamples: () => Navigator.of(context).push(
+            CupertinoPageRoute<void>(
+              builder: (context) => MainScreen(
+                onBack: () => Navigator.of(context).maybePop(),
+              ),
+            ),
+          ),
+        );
       },
     );
   }
@@ -376,8 +350,14 @@ class _BootstrapErrorView extends StatelessWidget {
   }
 }
 
+/// The gallery of focused example pages, one feature each. Reached from the
+/// playground's "Examples" button (or `?examples`); the pages themselves are
+/// a deferred library, fetched when the gallery first opens.
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  const MainScreen({super.key, this.onBack});
+
+  /// Goes back to the playground; no back button when null.
+  final VoidCallback? onBack;
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -391,7 +371,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Treble, bass, alto, tenor, percussion, and tablature.',
       icon: CupertinoIcons.music_note,
       accentColor: const Color(0xFFB45309),
-      builder: () => const ClefsExample(),
+      builder: () => gallery.buildExample('ClefsExample'),
     ),
     _ExampleEntry(
       category: 'Fundamentals',
@@ -399,7 +379,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Sharps, flats, and modal signature layouts.',
       icon: CupertinoIcons.plusminus,
       accentColor: const Color(0xFF7C3AED),
-      builder: () => const KeySignaturesExample(),
+      builder: () => gallery.buildExample('KeySignaturesExample'),
     ),
     _ExampleEntry(
       category: 'Fundamentals',
@@ -407,7 +387,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Core durations and readability across note values.',
       icon: CupertinoIcons.clock,
       accentColor: const Color(0xFF0369A1),
-      builder: () => const RhythmicFiguresExample(),
+      builder: () => gallery.buildExample('RhythmicFiguresExample'),
     ),
     _ExampleEntry(
       category: 'Fundamentals',
@@ -415,7 +395,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Augmentation dots and staff extensions.',
       icon: CupertinoIcons.ellipsis_circle,
       accentColor: const Color(0xFF4F46E5),
-      builder: () => const DotsAndLedgersExample(),
+      builder: () => gallery.buildExample('DotsAndLedgersExample'),
     ),
     _ExampleEntry(
       category: 'Fundamentals',
@@ -423,7 +403,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Chromatic signs with optical spacing.',
       icon: CupertinoIcons.add_circled_solid,
       accentColor: const Color(0xFF0F766E),
-      builder: () => const AccidentalsExample(),
+      builder: () => gallery.buildExample('AccidentalsExample'),
     ),
     _ExampleEntry(
       category: 'Fundamentals',
@@ -431,7 +411,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Reminder accidentals in parentheses and editorial brackets.',
       icon: CupertinoIcons.exclamationmark_circle,
       accentColor: const Color(0xFF9333EA),
-      builder: () => const CautionaryAccidentalsExample(),
+      builder: () => gallery.buildExample('CautionaryAccidentalsExample'),
     ),
     _ExampleEntry(
       category: 'Fundamentals',
@@ -439,7 +419,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Clusters, intervals, stems, and notehead offsets.',
       icon: CupertinoIcons.square_grid_2x2,
       accentColor: const Color(0xFF9333EA),
-      builder: () => const ChordsExample(),
+      builder: () => gallery.buildExample('ChordsExample'),
     ),
     _ExampleEntry(
       category: 'Fundamentals',
@@ -447,7 +427,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Grouped beams and slope handling.',
       icon: CupertinoIcons.link_circle,
       accentColor: const Color(0xFF2563EB),
-      builder: () => const BeamingShowcase(),
+      builder: () => gallery.buildExample('BeamingShowcase'),
     ),
     _ExampleEntry(
       category: 'Fundamentals',
@@ -455,7 +435,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: '3/8, 6/8, 9/8 and 12/8 with their 3+3 beam grouping.',
       icon: CupertinoIcons.chart_bar_alt_fill,
       accentColor: const Color(0xFF0369A1),
-      builder: () => const CompoundMeterExample(),
+      builder: () => gallery.buildExample('CompoundMeterExample'),
     ),
     _ExampleEntry(
       category: 'Fundamentals',
@@ -463,7 +443,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Clear bracket clearance, ratios, rests, and beam groupings.',
       icon: CupertinoIcons.number_circle,
       accentColor: const Color(0xFFB45309),
-      builder: () => const TupletsExample(),
+      builder: () => gallery.buildExample('TupletsExample'),
     ),
     _ExampleEntry(
       category: 'Expression',
@@ -471,7 +451,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Accent families, tenuto, staccato, and stem-aware placement.',
       icon: CupertinoIcons.star_fill,
       accentColor: const Color(0xFF0EA5E9),
-      builder: () => const ArticulationsExample(),
+      builder: () => gallery.buildExample('ArticulationsExample'),
     ),
     _ExampleEntry(
       category: 'Expression',
@@ -479,7 +459,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Trills, mordents, arpeggios, fermatas, and jazz effects.',
       icon: CupertinoIcons.music_note_2,
       accentColor: const Color(0xFF16A34A),
-      builder: () => const OrnamentsExample(),
+      builder: () => gallery.buildExample('OrnamentsExample'),
     ),
     _ExampleEntry(
       category: 'Expression',
@@ -487,7 +467,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Compact grace slurs, accidentals, and chord resolutions.',
       icon: CupertinoIcons.music_note,
       accentColor: const Color(0xFF0F766E),
-      builder: () => const GraceNotesExample(),
+      builder: () => gallery.buildExample('GraceNotesExample'),
     ),
     _ExampleEntry(
       category: 'Expression',
@@ -496,7 +476,7 @@ class _MainScreenState extends State<MainScreen> {
           'run off the top of the page.',
       icon: CupertinoIcons.link,
       accentColor: const Color(0xFF0F4C81),
-      builder: () => const SlursTiesExample(),
+      builder: () => gallery.buildExample('SlursTiesExample'),
     ),
     _ExampleEntry(
       category: 'Expression',
@@ -504,7 +484,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Dynamic marks and expressive contrast.',
       icon: CupertinoIcons.speaker_3,
       accentColor: const Color(0xFFC2410C),
-      builder: () => const DynamicsExample(),
+      builder: () => gallery.buildExample('DynamicsExample'),
     ),
     _ExampleEntry(
       category: 'Expression',
@@ -512,7 +492,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Tempo text, breath marks, and agogic signs.',
       icon: CupertinoIcons.speedometer,
       accentColor: const Color(0xFFF97316),
-      builder: () => const TempoAgogicsExample(),
+      builder: () => gallery.buildExample('TempoAgogicsExample'),
     ),
     _ExampleEntry(
       category: 'Expression',
@@ -520,7 +500,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Syllabification, verses, tempo text, and expressive marks.',
       icon: CupertinoIcons.text_quote,
       accentColor: const Color(0xFF2563EB),
-      builder: () => const LyricsTextExample(),
+      builder: () => gallery.buildExample('LyricsTextExample'),
     ),
     _ExampleEntry(
       category: 'Expression',
@@ -528,7 +508,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Repeat signs, navigation symbols, and form cues.',
       icon: CupertinoIcons.repeat,
       accentColor: const Color(0xFFB91C1C),
-      builder: () => const RepeatsExample(),
+      builder: () => gallery.buildExample('RepeatsExample'),
     ),
     _ExampleEntry(
       category: 'Advanced',
@@ -536,7 +516,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Two-voice notation and independent stem directions.',
       icon: CupertinoIcons.square_stack_3d_up,
       accentColor: const Color(0xFF0D9488),
-      builder: () => const PolyphonyExampleWidget(),
+      builder: () => gallery.buildExample('PolyphonyExampleWidget'),
     ),
     _ExampleEntry(
       category: 'Advanced',
@@ -544,7 +524,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Brace/bracket groups, full scores, and cross-staff beaming.',
       icon: CupertinoIcons.rectangle_stack,
       accentColor: const Color(0xFF7C2D12),
-      builder: () => const GrandStaffExample(),
+      builder: () => gallery.buildExample('GrandStaffExample'),
     ),
     _ExampleEntry(
       category: 'Advanced',
@@ -552,7 +532,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Different rhythms per hand, aligned on a shared onset grid.',
       icon: CupertinoIcons.arrow_left_right,
       accentColor: const Color(0xFF7C3AED),
-      builder: () => const CrossStaffAlignmentExample(),
+      builder: () => gallery.buildExample('CrossStaffAlignmentExample'),
     ),
     _ExampleEntry(
       category: 'Advanced',
@@ -560,7 +540,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Ottava lines with improved contrast and bracket visibility.',
       icon: CupertinoIcons.arrow_up_arrow_down,
       accentColor: const Color(0xFF4338CA),
-      builder: () => const OctaveMarksExample(),
+      builder: () => gallery.buildExample('OctaveMarksExample'),
     ),
     _ExampleEntry(
       category: 'Advanced',
@@ -568,7 +548,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Alternate endings and navigation spans.',
       icon: CupertinoIcons.return_icon,
       accentColor: const Color(0xFFBE185D),
-      builder: () => const VoltaBracketsExample(),
+      builder: () => gallery.buildExample('VoltaBracketsExample'),
     ),
     _ExampleEntry(
       category: 'Advanced',
@@ -576,7 +556,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'A polished end-to-end engraving walkthrough.',
       icon: CupertinoIcons.music_albums,
       accentColor: const Color(0xFF0F766E),
-      builder: () => const CompleteMusicPieceExample(),
+      builder: () => gallery.buildExample('CompleteMusicPieceExample'),
     ),
     _ExampleEntry(
       category: 'Advanced',
@@ -584,7 +564,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Professional JSON-driven score rendering.',
       icon: CupertinoIcons.doc_text,
       accentColor: const Color(0xFF1D4ED8),
-      builder: () => const ProfessionalJsonExample(),
+      builder: () => gallery.buildExample('ProfessionalJsonExample'),
     ),
     _ExampleEntry(
       category: 'Notation Systems',
@@ -592,7 +572,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'GB/T 46845-2025 numbered notation rendered from the model.',
       icon: CupertinoIcons.number,
       accentColor: const Color(0xFFB91C1C),
-      builder: () => const JianpuExample(),
+      builder: () => gallery.buildExample('JianpuExample'),
     ),
     _ExampleEntry(
       category: 'Notation Systems',
@@ -600,7 +580,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Square notation in the Greciliae font, imported from GABC.',
       icon: CupertinoIcons.book,
       accentColor: const Color(0xFF92400E),
-      builder: () => const GregorianChantExample(),
+      builder: () => gallery.buildExample('GregorianChantExample'),
     ),
     _ExampleEntry(
       category: 'Scores & Layout',
@@ -608,7 +588,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Several StaffGroups on one grid, with braces and brackets.',
       icon: CupertinoIcons.rectangle_grid_1x2,
       accentColor: const Color(0xFF1D4ED8),
-      builder: () => const EnsembleScoreExample(),
+      builder: () => gallery.buildExample('EnsembleScoreExample'),
     ),
     _ExampleEntry(
       category: 'Scores & Layout',
@@ -616,7 +596,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Multi-system breaks, restated clefs, and paginated export.',
       icon: CupertinoIcons.doc_on_doc,
       accentColor: const Color(0xFF0F766E),
-      builder: () => const LongScoreExportExample(),
+      builder: () => gallery.buildExample('LongScoreExportExample'),
     ),
     _ExampleEntry(
       category: 'Scores & Layout',
@@ -624,7 +604,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Every colour role, switchable live, and the text-font hatch.',
       icon: CupertinoIcons.paintbrush,
       accentColor: const Color(0xFF0891B2),
-      builder: () => const ThemingExample(),
+      builder: () => gallery.buildExample('ThemingExample'),
     ),
     _ExampleEntry(
       category: 'Interoperability',
@@ -633,7 +613,7 @@ class _MainScreenState extends State<MainScreen> {
           'undo, redo and export to MusicXML.',
       icon: CupertinoIcons.music_note_2,
       accentColor: const Color(0xFF7C3AED),
-      builder: () => const ScoreEditorExample(),
+      builder: () => gallery.buildExample('ScoreEditorExample'),
     ),
     _ExampleEntry(
       category: 'Interoperability',
@@ -641,7 +621,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Type JSON, MusicXML or MEI and watch the staff re-render.',
       icon: CupertinoIcons.pencil_outline,
       accentColor: const Color(0xFF7C3AED),
-      builder: () => const LiveEditorExample(),
+      builder: () => gallery.buildExample('LiveEditorExample'),
     ),
     _ExampleEntry(
       category: 'Interoperability',
@@ -649,7 +629,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'A document in, a document out, and the round trip shown.',
       icon: CupertinoIcons.arrow_2_squarepath,
       accentColor: const Color(0xFF047857),
-      builder: () => const MusicXmlInteropExample(),
+      builder: () => gallery.buildExample('MusicXmlInteropExample'),
     ),
     _ExampleEntry(
       category: 'Interoperability',
@@ -657,7 +637,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'CMN from MEI v5, with octave clefs and transposing parts.',
       icon: CupertinoIcons.arrow_down_doc,
       accentColor: const Color(0xFF6D28D9),
-      builder: () => const MeiInteropExample(),
+      builder: () => gallery.buildExample('MeiInteropExample'),
     ),
     _ExampleEntry(
       category: 'Interoperability',
@@ -665,7 +645,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Staff to MidiSequence to the bytes of a .mid file.',
       icon: CupertinoIcons.waveform,
       accentColor: const Color(0xFFB91C1C),
-      builder: () => const MidiExportExample(),
+      builder: () => gallery.buildExample('MidiExportExample'),
     ),
     _ExampleEntry(
       category: 'Interoperability',
@@ -673,7 +653,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Written pitch against sounding pitch, and fret notation.',
       icon: CupertinoIcons.arrow_up_arrow_down,
       accentColor: const Color(0xFF9333EA),
-      builder: () => const TransposingAndTabExample(),
+      builder: () => gallery.buildExample('TransposingAndTabExample'),
     ),
     _ExampleEntry(
       category: 'Interoperability',
@@ -681,7 +661,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'What the engine says when it cannot do what you asked.',
       icon: CupertinoIcons.exclamationmark_triangle,
       accentColor: const Color(0xFFC2410C),
-      builder: () => const DiagnosticsExample(),
+      builder: () => gallery.buildExample('DiagnosticsExample'),
     ),
     _ExampleEntry(
       category: 'Interaction & Playback',
@@ -689,7 +669,7 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'Tap to select; pick a whole bar or a whole voice.',
       icon: CupertinoIcons.hand_point_right,
       accentColor: const Color(0xFF1D4ED8),
-      builder: () => const SelectionHitTestExample(),
+      builder: () => gallery.buildExample('SelectionHitTestExample'),
     ),
     _ExampleEntry(
       category: 'Interaction & Playback',
@@ -697,11 +677,28 @@ class _MainScreenState extends State<MainScreen> {
       subtitle: 'MIDI tracks per voice, with mute and solo.',
       icon: CupertinoIcons.slider_horizontal_3,
       accentColor: const Color(0xFF16A34A),
-      builder: () => const VoicePlaybackExample(),
+      builder: () => gallery.buildExample('VoicePlaybackExample'),
     ),
   ];
 
   int _selectedIndex = 0;
+  bool _pagesReady = gallery.isLoaded;
+  Object? _pagesError;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_pagesReady) {
+      gallery.load().then(
+        (_) {
+          if (mounted) setState(() => _pagesReady = true);
+        },
+        onError: (Object error) {
+          if (mounted) setState(() => _pagesError = error);
+        },
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -711,7 +708,13 @@ class _MainScreenState extends State<MainScreen> {
       duration: const Duration(milliseconds: 220),
       child: KeyedSubtree(
         key: ValueKey(currentEntry.title),
-        child: currentEntry.builder(),
+        child: _pagesReady
+            ? currentEntry.builder()
+            : Center(
+                child: _pagesError == null
+                    ? const CupertinoActivityIndicator()
+                    : Text('The example pages failed to load: $_pagesError'),
+              ),
       ),
     );
 
@@ -723,6 +726,7 @@ class _MainScreenState extends State<MainScreen> {
             SizedBox(
               width: 360,
               child: _CatalogSidebar(
+                onBack: widget.onBack,
                 entries: _entries,
                 selectedIndex: _selectedIndex,
                 onSelect: _selectIndex,
@@ -790,6 +794,7 @@ class _MainScreenState extends State<MainScreen> {
           child: SafeArea(
             top: false,
             child: _CatalogSidebar(
+              onBack: widget.onBack,
               entries: _entries,
               selectedIndex: _selectedIndex,
               onSelect: (index) {
@@ -815,8 +820,10 @@ class _CatalogSidebar extends StatefulWidget {
   final List<_ExampleEntry> entries;
   final int selectedIndex;
   final ValueChanged<int> onSelect;
+  final VoidCallback? onBack;
 
   const _CatalogSidebar({
+    this.onBack,
     required this.entries,
     required this.selectedIndex,
     required this.onSelect,
@@ -877,6 +884,22 @@ class _CatalogSidebarState extends State<_CatalogSidebar> {
             ),
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
             children: [
+              if (widget.onBack != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: CupertinoButton(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 12, 12),
+                    onPressed: widget.onBack,
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(CupertinoIcons.back, size: 20),
+                        SizedBox(width: 4),
+                        Text('Playground'),
+                      ],
+                    ),
+                  ),
+                ),
               _CatalogHeader(totalExamples: widget.entries.length),
               const SizedBox(height: 20),
               for (final category in groupedEntries.entries) ...[
