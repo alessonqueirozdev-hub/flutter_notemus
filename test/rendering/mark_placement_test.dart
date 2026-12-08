@@ -140,6 +140,7 @@ List<String> _hits(List<DlItem> items, Set<DlCategory> marks) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadNotemusFonts);
 
   test('dynamics and hairpins clear notes on ledger lines', () async {

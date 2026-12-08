@@ -143,14 +143,15 @@ void main() {
       expect(p.placed.bottom, lessThanOrEqualTo(85 - 6 + 1e-9));
     });
 
-    test('with no clear room, a mark takes the middle of the gap', () {
-      final own = InkProfile(resolution: 2.5)..addLTRB(0, 50, 12, 80);
+    test('with no clear room, a mark overlaps as little ink as it can', () {
+      // One low note under the start of the mark (2.5 px wide), a whole
+      // row of high notes on the staff below: grazing the one note costs
+      // less than sitting on the row.
+      final own = InkProfile(resolution: 2.5)..addLTRB(0, 50, 2.5, 80);
       final next = InkProfile(resolution: 2.5)..addLTRB(0, -25, 12, 30);
       final p = _mark(MarkKind.dynamic, MarkSide.below, 0, 55, 10, 65);
       MarkPlacer(_metrics).place([p], own, below: next, belowOffset: 110);
-      // Needs top >= 86 for its own staff, bottom <= 79 for the next one.
-      final centre = (p.placed.top + p.placed.bottom) / 2;
-      expect(centre, closeTo((86 + 79) / 2, 1e-9));
+      expect(p.placed.bottom, lessThanOrEqualTo(85 - 6 + 1e-9));
     });
 
     test('a run that cannot share a line without hitting the next staff '

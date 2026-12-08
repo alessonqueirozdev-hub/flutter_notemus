@@ -126,6 +126,18 @@ class InkProfile {
     }
   }
 
+  /// Lowest ink (largest y) of the column holding [x].
+  double bottomAt(double x) {
+    final c = _column(x);
+    return c < _bottom.length ? _bottom[c] : double.negativeInfinity;
+  }
+
+  /// Highest ink (smallest y) of the column holding [x].
+  double topAt(double x) {
+    final c = _column(x);
+    return c < _top.length ? _top[c] : double.infinity;
+  }
+
   /// Lowest ink (largest y) between [left] and [right], or negative infinity
   /// when the columns are empty.
   double bottomIn(double left, double right) {
@@ -343,11 +355,94 @@ class MarkPlacer {
   /// clear, further out when its own staff's ink is in the way, closer to the
   /// staff when the neighbouring staff's ink comes that far, and the middle
   /// of the gap when there is no clear place at all.
-  static double _choose(({double lo, double hi}) range) {
+  double _choose(
+    ({double lo, double hi}) range, {
+    List<FloatingMark> marks = const [],
+    InkProfile? profile,
+    MarkSide side = MarkSide.below,
+  }) {
     final out = math.max(0.0, range.lo);
     if (out <= range.hi) return out;
     if (range.lo <= range.hi) return range.hi;
-    return (range.lo + range.hi) / 2;
+    if (profile == null || marks.isEmpty) return (range.lo + range.hi) / 2;
+    // No clear place. Search the gap for the offset that overlaps the fewest
+    // columns of ink, on either staff (then the shallowest overlap): a mark
+    // that grazes one low note beats one that sits in the middle of two.
+    final step = profile.resolution;
+    final from = range.hi - step * 2, to = range.lo + step * 2;
+    var best = (range.lo + range.hi) / 2;
+    var bestCost = double.infinity;
+    for (var o = from; o <= to + 1e-9; o += step) {
+      var cost = 0.0;
+      for (final m in marks) {
+        cost += _overlap(m, _dy(side, o), profile, side);
+      }
+      final tie = (o - (range.lo + range.hi) / 2).abs() * 1e-6;
+      if (cost + tie < bestCost) {
+        bestCost = cost + tie;
+        best = o;
+      }
+    }
+    return best;
+  }
+
+  /// How badly [m] drawn at [dy] overlaps ink: one point per column that
+  /// overlaps this staff's ink or the neighbouring staff's, plus a small
+  /// share of the depth.
+  double _overlap(
+    FloatingMark m,
+    double dy,
+    InkProfile profile,
+    MarkSide side,
+  ) {
+    final pad = _padding(m);
+    final top = m.box.top + dy, bottom = m.box.bottom + dy;
+    final step = profile.resolution;
+    var cost = 0.0;
+    for (
+      var x = m.box.left - metrics.horizontalPadding;
+      x < m.box.right + metrics.horizontalPadding;
+      x += step
+    ) {
+      if (side == MarkSide.below) {
+        final own = profile.bottomAt(x);
+        if (own.isFinite && top < own + pad) {
+          cost += 1 + (own + pad - top) * 0.01;
+        }
+        final next = _below;
+        if (next != null) {
+          final t = next.topAt(x);
+          if (t.isFinite && bottom > t + _belowOffset - pad) {
+            cost += 1 + (bottom - (t + _belowOffset - pad)) * 0.01;
+          }
+        }
+      } else {
+        final own = profile.topAt(x);
+        if (own.isFinite && bottom > own - pad) {
+          cost += 1 + (bottom - (own - pad)) * 0.01;
+        }
+        final previous = _above;
+        if (previous != null) {
+          final b = previous.bottomAt(x);
+          if (b.isFinite && top < b + _aboveOffset + pad) {
+            cost += 1 + (b + _aboveOffset + pad - top) * 0.01;
+          }
+        }
+      }
+    }
+    // Never into either staff.
+    if (side == MarkSide.below) {
+      if (top < metrics.staffBottom) cost += 1000;
+      if (_below != null && bottom > metrics.staffTop + _belowOffset) {
+        cost += 1000;
+      }
+    } else {
+      if (bottom > metrics.staffTop) cost += 1000;
+      if (_above != null && top < metrics.staffBottom + _aboveOffset) {
+        cost += 1000;
+      }
+    }
+    return cost;
   }
 
   /// [m]'s offset, from an outward distance.
@@ -355,8 +450,10 @@ class MarkPlacer {
       side == MarkSide.below ? out : -out;
 
   /// The smallest outward offset that clears [profile] and the staff.
-  double _need(FloatingMark m, InkProfile profile, MarkSide side) =>
-      _dy(side, _choose(_range(m, profile, side)));
+  double _need(FloatingMark m, InkProfile profile, MarkSide side) => _dy(
+    side,
+    _choose(_range(m, profile, side), marks: [m], profile: profile, side: side),
+  );
 
   void _commit(FloatingMark m, InkProfile profile, List<FloatingMark> placed) {
     profile.add(m.placed);
@@ -376,7 +473,10 @@ class MarkPlacer {
     for (final m in marks) {
       final range = _range(m, profile, side);
       ranges[m] = range;
-      m.dy = _dy(side, _choose(range));
+      m.dy = _dy(
+        side,
+        _choose(range, marks: [m], profile: profile, side: side),
+      );
     }
     _ranges = ranges;
     if (metrics.alignDynamics) {
@@ -456,7 +556,12 @@ class MarkPlacer {
       lo = math.max(lo, range.lo);
       hi = math.min(hi, range.hi);
     }
-    final dy = _choose((lo: lo, hi: hi));
+    final dy = _choose(
+      (lo: lo, hi: hi),
+      marks: marks,
+      profile: profile,
+      side: MarkSide.below,
+    );
     for (final m in marks) {
       m.dy = dy;
     }

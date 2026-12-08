@@ -1954,30 +1954,55 @@ class GrandStaffPainter extends CustomPainter {
     // page made a 40-page score paint 40 times over. A system's ink can reach
     // past its block (ledger lines, lyrics), so one block either side stays.
     final clip = canvas.getLocalClipBounds();
+    // The last staff of the system painted just before, and its y: the marks
+    // above the next system's first staff keep clear of its ink (the gap
+    // between systems is fixed, like the one between staves). A system the
+    // clip skips leaves no ceiling; it is then out of view anyway.
+    ({PendingStaffMarks marks, double y})? previousLast;
     for (var sysIdx = 0; sysIdx < _systems.length; sysIdx++) {
       final layouts = _systems[sysIdx];
-      if (layouts.isEmpty) continue;
+      if (layouts.isEmpty) {
+        previousLast = null;
+        continue;
+      }
       final blockTop = _systemTop(sysIdx);
       if (blockTop + 2 * systemBlockHeight < clip.top ||
           blockTop - systemBlockHeight > clip.bottom) {
+        previousLast = null;
         continue;
       }
       canvas.save();
       canvas.translate(0, _systemTop(sysIdx));
       final rec = DisplayListCanvas.of(canvas);
       rec?.beginElement('system', data: {'system': '$sysIdx'});
-      _paintSystem(canvas, size, layouts, baseline0, system: sysIdx);
+      final last = _paintSystem(
+        canvas,
+        size,
+        layouts,
+        baseline0,
+        system: sysIdx,
+        ceiling: previousLast,
+      );
+      previousLast = last == null
+          ? null
+          : (
+              marks: last,
+              y: _systemTop(sysIdx) + _rowOffset(sysIdx, layouts.length - 1),
+            );
       rec?.endElement();
       canvas.restore();
     }
   }
 
-  void _paintSystem(
+  /// Paints one system and returns the floating marks of its last staff
+  /// (placed, so their ink is final), for the next system's ceiling.
+  PendingStaffMarks? _paintSystem(
     Canvas canvas,
     Size size,
     List<_StaffLayout> layouts,
     double baseline0, {
     required int system,
+    ({PendingStaffMarks marks, double y})? ceiling,
   }) {
     // Notes drawn by the cross-staff beam pass (skipped by their home staff).
     final skipPerStaff = [
@@ -2053,10 +2078,12 @@ class GrandStaffPainter extends CustomPainter {
         belowOffset: i + 1 < layouts.length
             ? _rowOffset(system, i + 1) - _rowOffset(system, i)
             : 0.0,
-        above: i > 0 ? pending[i - 1] : null,
+        above: i > 0 ? pending[i - 1] : ceiling?.marks,
         aboveOffset: i > 0
             ? _rowOffset(system, i) - _rowOffset(system, i - 1)
-            : 0.0,
+            : ceiling == null
+            ? 0.0
+            : _systemTop(system) + _rowOffset(system, 0) - ceiling.y,
       );
       rec?.endElement();
       canvas.restore();
@@ -2150,6 +2177,7 @@ class GrandStaffPainter extends CustomPainter {
       canvas.drawLine(Offset(leftX, topY), Offset(leftX, bottomY), paint);
       rec?.endElement();
     }
+    return pending.isEmpty ? null : pending.last;
   }
 
   /// Runs of staves whose barlines are drawn as one line: all of them when no
