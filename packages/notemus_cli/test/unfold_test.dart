@@ -156,17 +156,16 @@ void main() {
   });
 
   test('voltaNumbers reads numbers and ranges from the label', () {
-    expect(voltaNumbers(VoltaBracket(number: 1, length: 1, label: '1.')), {
+    expect(voltaNumbers(VoltaBracket(number: 1, length: 1, label: '1.')), {1});
+    expect(voltaNumbers(VoltaBracket(number: 1, length: 1, label: '1, 2.')), {
       1,
+      2,
     });
-    expect(
-      voltaNumbers(VoltaBracket(number: 1, length: 1, label: '1, 2.')),
-      {1, 2},
-    );
-    expect(
-      voltaNumbers(VoltaBracket(number: 1, length: 1, label: '1.-3.')),
-      {1, 2, 3},
-    );
+    expect(voltaNumbers(VoltaBracket(number: 1, length: 1, label: '1.-3.')), {
+      1,
+      2,
+      3,
+    });
   });
 
   test('unfoldScore drops repeat barlines, endings and jumps', () {
@@ -189,7 +188,11 @@ void main() {
         bar([RepeatMark(type: RepeatType.daCapoAlFine)]),
       ],
     )..measures[0].elements.add(RepeatMark(type: RepeatType.fine));
-    final score = Score(staffGroups: [StaffGroup(staves: [staff])]);
+    final score = Score(
+      staffGroups: [
+        StaffGroup(staves: [staff]),
+      ],
+    );
     final unfolded = unfoldScore(score);
     expect(unfolded.bars.map((b) => b.measureIndex), [0, 1, 0, 2, 3, 0]);
     final played = unfolded.score.allStaves.single;

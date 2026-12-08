@@ -33,7 +33,9 @@ String fixture(String name) => 'test/fixtures/$name';
 /// Compares [actual] with `test/goldens/<name>`. Run with UPDATE_GOLDENS=1 to
 /// (re)write the golden files.
 void expectGolden(String actual, String name) {
-  final file = File.fromUri(Directory.current.uri.resolve('test/goldens/$name'));
+  final file = File.fromUri(
+    Directory.current.uri.resolve('test/goldens/$name'),
+  );
   final normalized = actual.replaceAll('\r\n', '\n');
   if (Platform.environment['UPDATE_GOLDENS'] == '1') {
     file.writeAsStringSync(normalized);
@@ -47,7 +49,8 @@ void expectGolden(String actual, String name) {
   expect(
     normalized,
     file.readAsStringSync().replaceAll('\r\n', '\n'),
-    reason: 'Output differs from ${file.path}; run with UPDATE_GOLDENS=1 '
+    reason:
+        'Output differs from ${file.path}; run with UPDATE_GOLDENS=1 '
         'if the change is intended.',
   );
 }

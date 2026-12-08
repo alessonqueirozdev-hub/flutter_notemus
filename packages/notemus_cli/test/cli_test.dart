@@ -65,14 +65,22 @@ void main() {
   test('a missing file exits 66 with one line and no stack', () async {
     final r = await notemus(['info', 'no/such/file.musicxml']);
     expect(r.exitCode, ExitCode.noInput);
-    expect(r.stderr.trim(), 'notemus: error: no/such/file.musicxml: no such file.');
+    expect(
+      r.stderr.trim(),
+      'notemus: error: no/such/file.musicxml: no such file.',
+    );
   });
 
   test('an unreadable document exits 65 and names the format', () async {
     final r = await notemus(['info', fixture('broken.musicxml')]);
     expect(r.exitCode, ExitCode.data);
-    expect(r.stderr, startsWith('notemus: error: test/fixtures/broken.musicxml: '
-        'not a readable musicXml file'));
+    expect(
+      r.stderr,
+      startsWith(
+        'notemus: error: test/fixtures/broken.musicxml: '
+        'not a readable musicXml file',
+      ),
+    );
     expect(r.stderr, isNot(contains('.dart')));
   });
 

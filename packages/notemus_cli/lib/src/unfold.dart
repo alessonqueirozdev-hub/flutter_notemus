@@ -129,8 +129,7 @@ List<PlayedBar> playOrder(
       break;
     }
     final m = marks[i];
-    final pastEndings =
-        !returning && i > 0 && marks[i - 1].voltas.isNotEmpty;
+    final pastEndings = !returning && i > 0 && marks[i - 1].voltas.isNotEmpty;
     if (m.voltas.isEmpty && (sectionClosed || pastEndings)) {
       // Past a finished repeat or its endings: a new section begins.
       sectionClosed = false;
