@@ -449,7 +449,9 @@ int _tupletHeads(MusicalElement e, {bool inside = false}) {
   }
   if (!inside) return 0;
   if (e is Note) return e.isGraceNote ? 0 : 1;
-  if (e is Chord) return e.isGraceChord ? 0 : e.notes.length;
+  if (e is Chord) {
+    return e.notes.every((n) => n.isGraceNote) ? 0 : e.notes.length;
+  }
   return 0;
 }
 
