@@ -1,0 +1,63 @@
+!!!OTL: Old Hundredth
+!!!OTL2: Doxology
+!!!COM: Bourgeois, Louis (melody, Genevan Psalter, 1551)
+!!!LYR: Ken, Thomas (1674)
+!!!YEM: Four-part setting written for the flutter_notemus playground. CC0-1.0 (public domain).
+!!!system-decoration: [s1,s2,s3,s4]
+**kern	**kern	**kern	**kern	**text
+*staff4	*staff3	*staff2	*staff1	*staff1
+*part4	*part3	*part2	*part1	*part1
+*I"Bass	*I"Tenor	*I"Alto	*I"Soprano	*
+*I'B.	*I'T.	*I'A.	*I'S.	*
+*clefF4	*clefGv2	*clefG2	*clefG2	*
+*k[f#]	*k[f#]	*k[f#]	*k[f#]	*
+*G:	*G:	*G:	*G:	*
+*M3/2	*M3/2	*M3/2	*M3/2	*
+*MM152	*MM152	*MM152	*MM152	*
+=0-	=0-	=0-	=0-	=0-
+2GG	2B	2d	2g	Praise
+=1	=1	=1	=1	=1
+2G	2B	2d	2g	God,
+2D	2A	2d	2f#	from
+2C	2G	2c	2e	whom
+=2	=2	=2	=2	=2
+2GG	2G	2B	2d	all
+2E	2B	2e	2g	bless-
+2D	2d	2f#	2a	-ings
+=3	=3	=3	=3	=3
+1GG;	1G;	1d;	1b;	flow;
+2E	2G	2e	2b	Praise
+=4	=4	=4	=4	=4
+2G	2G	2d	2b	Him,
+2E	2B	2e	2b	all
+2D	2d	2f#	2a	crea-
+=5	=5	=5	=5	=5
+2GG	2B	2d	2g	-tures
+2C	2c	2e	2cc	here
+2D	2B	2d	2b	be-
+=6	=6	=6	=6	=6
+1D;	1d;	1f#;	1a;	-low;
+2GG	2B	2d	2g	Praise
+=7	=7	=7	=7	=7
+2D	2A	2f#	2a	Him
+2G	2d	2g	2b	a-
+2F#	2d	2f#	2a	-bove,
+=8	=8	=8	=8	=8
+2G	2B	2d	2g	ye
+2C	2G	2c	2e	heav'n-
+2D	2A	2d	2f#	-ly
+=9	=9	=9	=9	=9
+1GG;	1B;	1d;	1g;	host;
+2G	2B	2g	2dd	Praise
+=10	=10	=10	=10	=10
+2E	2e	2g	2b	Fa-
+2C	2c	2e	2g	-ther,
+2D	2d	2f#	2a	Son,
+=11	=11	=11	=11	=11
+2AA	2A	2e	2cc	and
+2D	2G	2d	2b	Ho-
+2D	2c	2f#	2a	-ly
+=12	=12	=12	=12	=12
+1.GG;	1.B;	1.d;	1.g;	Ghost.
+==	==	==	==	==
+*-	*-	*-	*-	*-

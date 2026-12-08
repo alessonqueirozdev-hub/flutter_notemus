@@ -1,0 +1,3 @@
+# A widget test that waits on real I/O under the fake clock hangs instead of
+# failing; this bounds every test of the example app.
+timeout: 2m

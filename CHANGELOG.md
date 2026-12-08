@@ -6,6 +6,28 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — a playground as the landing page of the web demo
+
+- The example app (deployed to GitHub Pages) now opens on a playground:
+  open a score by file chooser, drag and drop, paste, a gallery of eight
+  bundled public-domain or CC0 samples, or a deep link (`?sample=…`,
+  `&view=pages`, `&theme=dark`); see it as a continuous score or on pages of
+  any paper size, with zoom and a dark theme; toggle tab and notation and
+  choose tracks of a Guitar Pro file, or the tune of a multi-tune ABC file;
+  play it with a moving playhead and a tempo control; edit it with the Score
+  Editor's palette, undo/redo and shortcuts; and download it as every format
+  `NotationFileFormat` can write, plus PDF pages and a PNG page. The export
+  menu is built from the enum, so a new format appears without changes.
+  Import warnings, metadata, parts and counts are shown; a file that cannot
+  be read is reported in a banner, never a crash.
+- Sound on the web comes from a small Web Audio synthesiser inside the
+  playground; the package's own web audio backend is still a no-op
+  (issue #15), and the page says so. The 35 focused example pages stay
+  reachable from an "Examples" button.
+- The importers, the exporters (with the PDF library), the editor, the chant
+  renderer and the example pages are deferred libraries of the web build,
+  and the samples are assets fetched when opened.
+
 ### Added — Humdrum **kern import and export
 
 - `KernParser` reads Humdrum `**kern` (spines and manipulators, voices,

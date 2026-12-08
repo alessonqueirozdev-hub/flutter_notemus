@@ -96,3 +96,19 @@ description of the file format. The README in that directory lists the files.
 
 The other Guitar Pro test inputs (`test/guitarpro/`) are built by the tests
 themselves, byte by byte, and are covered by this repository's license.
+
+## Playground sample scores (example app)
+
+`example/assets/samples/` holds the scores the web playground opens from its
+gallery. Every one is in the public domain or released under CC0-1.0:
+
+| File | Music | Encoding | Status |
+| --- | --- | --- | --- |
+| `fur_elise.krn` | *Für Elise*, WoO 59 (opening), Beethoven, 1810 | written for the playground | public domain / CC0-1.0 |
+| `das_wandern.mscx` | *Das Wandern*, *Die schöne Müllerin*, D. 795 no. 1, Schubert, 1823 | OpenScore Lieder, unchanged copy of the fixture `lieder_das_wandern_v2.mscx` listed above | CC0-1.0 |
+| `blues_lick.gp` | *Blues Lick in A*, two tracks | composed and generated for the playground by `example/tool/make_guitar_sample.dart` | CC0-1.0 |
+| `old_hundredth.krn` | *Old Hundredth*, melody Louis Bourgeois (Genevan Psalter, 1551), text Thomas Ken (1674) | four-part setting written for the playground | public domain / CC0-1.0 |
+| `kyrie.gabc` | Gregorian chant incipits (Kyrie, Sanctus, Alleluia, *Veni Creator*) | the GABC of the example app's chant page | public domain / CC0-1.0 |
+| `greensleeves.abc` | *Greensleeves*, English, 16th century | lead sheet written for the playground, melody from the ABC fixture above | public domain / CC0-1.0 |
+| `songbook.abc` | *Twinkle, Twinkle*, *Drunken Sailor*, *Frère Jacques*, *Amazing Grace* | the ABC fixtures listed above, joined into one multi-tune file | public domain / CC0-1.0 |
+| `ode_to_joy.mei` | *Ode to Joy*, Beethoven, Symphony No. 9 (1824) | two-staff setting written for the playground | public domain / CC0-1.0 |

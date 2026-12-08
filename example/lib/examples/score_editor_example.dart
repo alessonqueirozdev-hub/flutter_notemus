@@ -2,10 +2,11 @@
 import 'package:flutter/cupertino.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart'
-    show Colors, SelectableText, Tooltip, showDialog, AlertDialog, TextButton;
+    show SelectableText, showDialog, AlertDialog, TextButton;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_notemus/flutter_notemus.dart' hide Duration;
 
+import '../widgets/editor_palette.dart';
 import '../widgets/showcase_shell.dart';
 
 /// A notation editor built on [EditableScore] and [ScoreEditorController].
@@ -120,41 +121,6 @@ class _ScoreEditorExampleState extends State<ScoreEditorExample> {
     );
   }
 
-  Widget _button(
-    String label, {
-    required VoidCallback? onPressed,
-    String? tooltip,
-    bool selected = false,
-  }) {
-    final button = CupertinoButton(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      minimumSize: Size.zero,
-      color: selected ? _accent : const Color(0xFFF1F5F9),
-      onPressed: onPressed,
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 14,
-          color: selected ? Colors.white : const Color(0xFF0F172A),
-        ),
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.only(right: 6, bottom: 6),
-      child:
-          tooltip == null ? button : Tooltip(message: tooltip, child: button),
-    );
-  }
-
-  static const _durations = [
-    (7, 'Whole', DurationType.whole),
-    (6, 'Half', DurationType.half),
-    (5, 'Quarter', DurationType.quarter),
-    (4, 'Eighth', DurationType.eighth),
-    (3, '16th', DurationType.sixteenth),
-    (2, '32nd', DurationType.thirtySecond),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final input = _session.input;
@@ -187,97 +153,25 @@ class _ScoreEditorExampleState extends State<ScoreEditorExample> {
                   '${input.duration.type.name}${'.' * input.duration.dots}'
               : 'Selection mode — click a note, or press N to write.',
           accentColor: _accent,
-          child: Wrap(
-            children: [
-              _button(
-                inserting ? 'Esc  Select' : 'N  Write',
-                selected: inserting,
-                onPressed: () => _run(
-                  inserting
-                      ? _session.exitInsertMode
-                      : _session.enterInsertMode,
+          child: EditorPalette(
+            controller: _controller,
+            run: _run,
+            accentColor: _accent,
+            trailing: [
+              Padding(
+                padding: const EdgeInsets.only(right: 6, bottom: 6),
+                child: CupertinoButton(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  minimumSize: Size.zero,
+                  color: const Color(0xFFF1F5F9),
+                  onPressed: _export,
+                  child: const Text(
+                    'Export MusicXML',
+                    style: TextStyle(fontSize: 14, color: Color(0xFF0F172A)),
+                  ),
                 ),
               ),
-              for (final (key, name, type) in _durations)
-                _button(
-                  '$key  $name',
-                  selected: input.duration.type == type,
-                  onPressed: () => _run(() => _session.durationKey(key)),
-                ),
-              _button('.  Dot', onPressed: () => _run(_session.toggleDot)),
-              _button(
-                '0  Rest',
-                onPressed: inserting ? () => _run(_session.enterRest) : null,
-              ),
-              _button('♯',
-                  tooltip: 'Sharpen',
-                  onPressed: () => _run(_session.raiseAccidental)),
-              _button('♭',
-                  tooltip: 'Flatten',
-                  onPressed: () => _run(_session.lowerAccidental)),
-              _button('♮',
-                  tooltip: 'Natural',
-                  onPressed: () => _run(() => _session.setAlter(0))),
-              _button('T  Tie', onPressed: () => _run(_session.toggleTie)),
-              _button('3  Triplet',
-                  onPressed: () => _run(() => _session.makeTuplet(3, 2))),
-              _button(
-                'Staccato',
-                onPressed: () => _run(
-                  () => _session.toggleArticulation(ArticulationType.staccato),
-                ),
-              ),
-              _button(
-                'Accent',
-                onPressed: () => _run(
-                  () => _session.toggleArticulation(ArticulationType.accent),
-                ),
-              ),
-              _button('p',
-                  onPressed: () =>
-                      _run(() => _session.addDynamic(DynamicType.p))),
-              _button('f',
-                  onPressed: () =>
-                      _run(() => _session.addDynamic(DynamicType.f))),
-              _button('Slur', onPressed: () => _run(_session.addSlur)),
-              _button('Delete',
-                  onPressed: () => _run(_session.deleteSelection)),
-              for (var v = 1; v <= 2; v++)
-                _button(
-                  'Voice $v',
-                  selected: input.voice == v,
-                  onPressed: () => _run(() => _session.setVoice(v)),
-                ),
-              _button('+ Bar',
-                  onPressed: () => _run(() => _session.appendMeasures(1))),
-              _button(
-                '3/4',
-                tooltip: 'Change the meter from the selected bar',
-                onPressed: () => _run(() => _session.setTimeSignature(3, 4)),
-              ),
-              _button(
-                '↶  Undo',
-                tooltip: _session.undoLabel,
-                onPressed:
-                    _session.canUndo ? () => _run(() => _session.undo()) : null,
-              ),
-              _button(
-                '↷  Redo',
-                tooltip: _session.redoLabel,
-                onPressed:
-                    _session.canRedo ? () => _run(() => _session.redo()) : null,
-              ),
-              _button(
-                'Colour selection',
-                tooltip: 'Per-note colour (#23)',
-                onPressed: () => _run(() {
-                  _controller.highlight(
-                    _session.selectedElements().map((r) => r.element),
-                    const Color(0xFFDC2626),
-                  );
-                }),
-              ),
-              _button('Export MusicXML', onPressed: _export),
             ],
           ),
         ),
