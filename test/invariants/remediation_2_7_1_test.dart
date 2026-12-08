@@ -14,6 +14,7 @@ import 'package:flutter_notemus/flutter_notemus.dart';
 // The shared time grid is an implementation constant, not public API, and the
 // N-22 test has to assert against the value the engine and the painter really
 // use — not against a copy of the number.
+import 'package:flutter_notemus/src/beaming/beam_analyzer.dart';
 import 'package:flutter_notemus/src/layout/onset_grid.dart';
 
 Note _n(
@@ -615,7 +616,14 @@ void main() {
   test('N-10 — beam slant follows the interval (Gould table)', () {
     // Measured before: an ascending 2nd, an ascending 6th and a two-octave leap
     // ALL produced a slant of exactly 0.25 staff spaces.
-    double slantOf(String s1, int o1, String s2, int o2) {
+    // The slant drawn, and the slant the rules ask for at this width: Gould's
+    // table, limited by the group's width (doc/engraving/beams.md, section 2).
+    ({double drawn, double ideal}) slantOf(
+      String s1,
+      int o1,
+      String s2,
+      int o2,
+    ) {
       final notes = [
         _n(s1, o1, d: DurationType.eighth),
         _n(s2, o2, d: DurationType.eighth),
@@ -633,22 +641,49 @@ void main() {
       );
       engine.layout();
       final group = engine.advancedBeamGroups.single;
-      return (group.rightY - group.leftY).abs() / 12;
+      final ideal = BeamAnalyzer.idealSlantSpaces(
+        staffPositions: [for (final n in notes) engine.noteStaffPositions[n]!],
+        stemUp: group.stemDirection.name == 'up',
+        widthSpaces: (group.rightX - group.leftX) / 12,
+      );
+      return (
+        drawn: (group.rightY - group.leftY).abs() / 12,
+        ideal: ideal.abs(),
+      );
     }
 
-    // The table's slant, or one quarter space less: inside the staff a beam's
-    // ends are quantized against the lines (doc/engraving/beams.md), and the
-    // slant is reduced, never exaggerated, to fit them.
-    Matcher table(double slant) =>
-        inInclusiveRange(slant - 0.25 - 0.02, slant + 0.02);
-    expect(slantOf('G', 4, 'G', 4), closeTo(0.00, 0.02)); // unison
-    expect(slantOf('G', 4, 'A', 4), closeTo(0.25, 0.02)); // 2nd
-    expect(slantOf('G', 4, 'B', 4), table(0.50)); // 3rd
-    expect(slantOf('G', 4, 'C', 5), table(1.00)); // 4th
-    expect(slantOf('G', 4, 'E', 5), table(1.25)); // 6th
-    expect(slantOf('G', 4, 'G', 5), table(1.50)); // octave
-    // And they still grow with the interval.
-    expect(slantOf('G', 4, 'G', 5), greaterThan(slantOf('G', 4, 'B', 4)));
+    // The ideal slant, or one quarter space less: inside the staff a beam's
+    // ends are quantized against the lines, and the slant is reduced, never
+    // exaggerated, to fit them.
+    void follows(({double drawn, double ideal}) s) => expect(
+      s.drawn,
+      inInclusiveRange(s.ideal - 0.25 - 0.02, s.ideal + 0.02),
+    );
+
+    // The table itself, before the width limit.
+    double table(int steps) => BeamAnalyzer.idealSlantSpaces(
+      staffPositions: [0, steps],
+      stemUp: false,
+      widthSpaces: 100,
+    ).abs();
+    expect(table(0), 0.00); // unison
+    expect(table(1), 0.25); // 2nd
+    expect(table(2), 0.50); // 3rd
+    expect(table(3), 1.00); // 4th
+    expect(table(5), 1.25); // 6th
+    expect(table(7), 1.50); // octave
+
+    expect(slantOf('G', 4, 'G', 4).drawn, closeTo(0.00, 0.02)); // unison
+    follows(slantOf('G', 4, 'A', 4)); // 2nd
+    follows(slantOf('G', 4, 'B', 4)); // 3rd
+    follows(slantOf('G', 4, 'C', 5)); // 4th
+    follows(slantOf('G', 4, 'E', 5)); // 6th
+    follows(slantOf('G', 4, 'G', 5)); // octave
+    // And they still grow with the interval: not all one value.
+    expect(
+      slantOf('G', 4, 'G', 5).drawn,
+      greaterThan(slantOf('G', 4, 'A', 4).drawn),
+    );
   });
 
   // ------------------------------------------------------------------ N-13 --
