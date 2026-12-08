@@ -6,6 +6,19 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Fixed — grand-staff beams stay on their stems
+
+- On a grand staff, a sloped beam is no longer drawn away from its own stems
+  after the staves are aligned on the shared onset grid. The aligner moved
+  the notes but not the ends of their beams, so the beam line was
+  extrapolated to the new stem positions: in Für Elise bar 3 the left hand's
+  beam climbed towards the treble staff, and long sloped beams crossed whole
+  systems. `LayoutEngine.overrideNoteX` now moves the beam ends anchored on
+  the note (see the `notemus_core` changelog). Chord notes keep their cluster
+  offset when the aligner moves them.
+- `GrandStaffPainter.alignedEngines(system)` (`@visibleForTesting`) exposes
+  the aligned layout engines of a system, for invariant tests.
+
 ### Added — LilyPond import and export
 
 - `LilyPondExporter` (from `notemus_core`) writes self-contained LilyPond
