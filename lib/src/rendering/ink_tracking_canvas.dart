@@ -30,7 +30,8 @@ class InkTrackingCanvas implements Canvas {
     required this.metadata,
     this.profile,
     required double resolution,
-  }) : _step = resolution;
+  }) : _step = resolution,
+       _baseSaveCount = inner == null ? 0 : inner.getSaveCount() - 1;
 
   /// The canvas that receives the drawing; null to measure without drawing.
   final Canvas? inner;
@@ -48,6 +49,10 @@ class InkTrackingCanvas implements Canvas {
   bool tracking = true;
 
   final double _step;
+
+  /// Save count of [inner] when it was wrapped, minus one: `getSaveCount` and
+  /// `restoreToCount` speak in [inner]'s absolute counts.
+  final int _baseSaveCount;
   final List<core.Affine2D> _stack = <core.Affine2D>[core.Affine2D.identity];
 
   core.Affine2D get _t => _stack.last;
@@ -214,14 +219,14 @@ class InkTrackingCanvas implements Canvas {
 
   @override
   void restoreToCount(int count) {
-    while (_stack.length > math.max(1, count)) {
+    while (_stack.length > math.max(1, count - _baseSaveCount)) {
       _stack.removeLast();
     }
     inner?.restoreToCount(count);
   }
 
   @override
-  int getSaveCount() => inner?.getSaveCount() ?? _stack.length;
+  int getSaveCount() => _baseSaveCount + _stack.length;
 
   @override
   void translate(double dx, double dy) {
