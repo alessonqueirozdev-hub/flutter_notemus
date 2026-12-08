@@ -22,7 +22,9 @@ import 'renderers/ornament_renderer.dart';
 import 'renderers/rest_renderer.dart';
 import 'renderers/slur_renderer.dart'; // ✅ NOVO: Ligaduras profissionais
 import 'renderers/symbol_and_text_renderer.dart';
-import '../layout/skyline_calculator.dart';
+import 'ink_probe_canvas.dart';
+// ignore: implementation_imports
+import 'package:notemus_core/src/layout/slur_shaper.dart';
 import 'renderers/tuplet_renderer.dart';
 import 'smufl_positioning_engine.dart';
 import 'staff_coordinate_system.dart';
@@ -352,16 +354,33 @@ class StaffRenderer {
     }
     currentClef = Clef(clefType: ClefType.treble); // Default clef
 
+    // The notes, their stems, beams and marks are drawn through a probe that
+    // records where their ink lands, so slurs and ties can be shaped around
+    // it (doc/engraving/slurs-and-ties.md). Drawing is unchanged.
+    final obstacles = InkObstacleMap();
+    final probe = InkProbeCanvas(
+      canvas,
+      metadata: metadata,
+      obstacles: obstacles,
+    );
+
     // Primeira passagem: renderizar elementos individuais
     for (int i = 0; i < elements.length; i++) {
+      final element = elements[i].element;
+      probe.recording =
+          element is Note ||
+          element is Chord ||
+          element is Rest ||
+          element is Tuplet;
       _renderElement(
-        canvas,
+        probe,
         elements[i],
         elements,
         i,
         renderBarlines: renderBarlines,
       );
     }
+    probe.recording = true;
 
     // Segunda passagem: renderizar ADVANCED BEAMS (if disponível)
     if (layoutEngine != null && layoutEngine.advancedBeamGroups.isNotEmpty) {
@@ -377,7 +396,7 @@ class StaffRenderer {
         }
         rec?.beginElement('beam', source: advancedGroup);
         beamRenderer.renderAdvancedBeamGroup(
-          canvas,
+          probe,
           advancedGroup,
           noteXPositions: noteXPositions,
           noteYPositions: noteYPositions,
@@ -422,7 +441,7 @@ class StaffRenderer {
                   .toList();
         rec?.beginElement('beam');
         groupRenderer.renderBeams(
-          canvas,
+          probe,
           beamElements,
           currentClef!,
           octaveShifts: _noteOctaveShifts,
@@ -431,40 +450,22 @@ class StaffRenderer {
         rec?.endElement();
       }
 
-      // Build skyline from positioned elements for slur collision avoidance
-      final skylineCalc = SkyBottomLineCalculator();
-      if (elements.isNotEmpty) {
-        final maxX =
-            elements.fold(
-              0.0,
-              (m, e) => e.position.dx > m ? e.position.dx : m,
-            ) +
-            coordinates.staffSpace * 2;
-        skylineCalc.initialize(maxX);
-        for (final pe in elements) {
-          if (pe.element is Note || pe.element is Rest) {
-            final hw = coordinates.staffSpace * 0.6;
-            skylineCalc.updateSkyLineRange(
-              pe.position.dx - hw,
-              pe.position.dx + hw,
-              pe.position.dy - coordinates.staffSpace * 2.5,
-            );
-            skylineCalc.updateBottomLineRange(
-              pe.position.dx - hw,
-              pe.position.dx + hw,
-              pe.position.dy + coordinates.staffSpace * 2.5,
-            );
-          }
-        }
-      }
-
-      // Rebuild slurRenderer with the new skyline calculator
+      // Slurs and ties are shaped against the recorded ink. The stem
+      // direction of a beamed note is its beam group's.
+      final stemDirections = <Note, bool>{
+        if (layoutEngine != null)
+          for (final group in layoutEngine.advancedBeamGroups)
+            if (group.stemDirection.name != 'auto')
+              for (final note in group.notes)
+                note: group.stemDirection.name == 'up',
+      };
       slurRenderer = SlurRenderer(
         staffSpace: coordinates.staffSpace,
         staffBaselineY: coordinates.staffBaseline.dy,
         metadata: metadata,
-        skylineCalculator: skylineCalc,
         octaveShifts: _noteOctaveShifts,
+        obstacles: obstacles,
+        stemDirections: stemDirections,
       );
 
       // ✅ Use SLURRENDERER PROFISSIONAL to the invés of the GroupRenderer
