@@ -149,35 +149,46 @@ the worst result:
 Glob patterns are expanded by notemus itself, so they work the same on
 Windows. `--quiet` prints only the problems and the summary.
 
-### `render`: engraving to a file
+### `render`: engraving to SVG, PDF or PNG
 
 ```bash
-notemus render score.musicxml score.svg
+notemus render --flutter score.musicxml score.svg      # one SVG per page
+notemus render --flutter score.mei score.pdf           # vector PDF
+notemus render --flutter score.mei score.pdf --no-vector   # one image per page
+notemus render --flutter song.gp5 song.png --track 2 --page 1 --page-format letter
 ```
 
-`render` is built around a `ScoreRenderer` interface with one renderer per
-output format (`Renderers.all`). The pure-Dart SVG writer is not in
-`notemus_core` yet, so for now `render` says so and exits with code 69. It
-writes no placeholder.
+Engraving is done by flutter_notemus, which measures and draws through
+`dart:ui`. The pure-Dart CLI cannot load `dart:ui`, so `render` draws through
+the Flutter SDK when given `--flutter`. Without the flag it exits with code 69
+and says to add it; it never writes a placeholder.
 
-PNG and PDF need Flutter's rasterizer. With `--flutter`, `render` draws them
-through the Flutter SDK:
+How `--flutter` works:
 
-```bash
-notemus render --flutter score.musicxml score.png      # one PNG per page
-notemus render --flutter score.mei score.pdf --page-format letter
-```
+- It runs `tool/flutter_render/render_test.dart` of a
+  [flutter_notemus](https://github.com/alessonqueirozdev-hub/flutter_notemus)
+  checkout with `flutter test`. That file is the only Flutter code involved.
+- It needs `flutter` on `PATH`. Run the command from inside the checkout, or
+  pass `--flutter-root`.
 
-`--flutter` needs `flutter` on `PATH` and a checkout of
-[flutter_notemus](https://github.com/alessonqueirozdev-hub/flutter_notemus).
-It runs that checkout's `tool/flutter_render/render_test.dart` with
-`flutter test`; that file is the only Flutter code involved, and the CLI
-itself stays pure Dart. Run the command from inside the checkout, or pass
-`--flutter-root`.
+What each format produces:
 
-`flutter test` has no system fonts. Titles, numbers and lyrics therefore use
-the font given by `--text-font`, else `$NOTEMUS_TEXT_FONT`, else a common
-system serif such as DejaVu Serif or Times New Roman.
+| Format | Output |
+|---|---|
+| SVG | One file per page, in points, the same pages as the PDF. Bravura and the text font are embedded as subsets, so the files open anywhere. |
+| PDF | Vector pages by default; `--no-vector` puts a raster image on each page. |
+| PNG | One file per page; `--pixel-ratio` sets pixels per point. |
+
+- `--page` picks pages and `--page-format` the paper (`a4`, `letter`, ...).
+  Multi-page SVG and PNG are written as `score-1.svg`, `score-2.svg`, and so
+  on.
+- `flutter test` has no system fonts. Titles, numbers and lyrics use
+  `--text-font`, else `$NOTEMUS_TEXT_FONT`, else a common system serif (DejaVu
+  Serif, Liberation Serif, Times New Roman). Without any of them, text is
+  drawn as boxes and a warning says so.
+
+`render` is built around a `ScoreRenderer` interface (`Renderers.all`), so a
+pure-Dart renderer can be added later without changing the command.
 
 ## Global options and exit codes
 
@@ -191,7 +202,7 @@ print one line, never a Dart stack trace unless `--verbose`.
 | `64` | bad command line |
 | `65` | the input is not readable notation |
 | `66` | an input file is missing |
-| `69` | the feature is not in this build (`render`) |
+| `69` | the feature is not available here (`render` without `--flutter`, or no Flutter SDK) |
 | `70` | a bug in notemus; please report it with the file |
 | `73` | an output file cannot be written |
 

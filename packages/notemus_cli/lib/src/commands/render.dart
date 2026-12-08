@@ -43,7 +43,7 @@ class RenderCommand extends NotemusCommand {
         'flutter',
         negatable: false,
         help:
-            'Render PNG or PDF with the Flutter SDK, by running `flutter test` '
+            'Render SVG, PNG or PDF with the Flutter SDK, by running `flutter test` '
             'on tool/flutter_render/render_test.dart of a flutter_notemus '
             'checkout. Needs `flutter` on PATH.',
       )
@@ -66,6 +66,13 @@ class RenderCommand extends NotemusCommand {
         defaultsTo: '2',
         valueHelp: 'n',
         help: 'With --flutter and PNG: pixels per point.',
+      )
+      ..addFlag(
+        'vector',
+        defaultsTo: true,
+        help:
+            'With --flutter and PDF: draw vector pages (the default); '
+            '--no-vector puts one raster image on each page.',
       );
   }
 
@@ -76,11 +83,12 @@ class RenderCommand extends NotemusCommand {
   String get description {
     final lines = [
       for (final r in Renderers.all)
-        '  ${r.name.padRight(4)} ${r.unavailableReason == null ? 'available' : 'not available yet'}',
+        '  ${r.name.padRight(4)} ${r.unavailableReason == null ? 'available' : 'with --flutter'}',
     ];
     return 'Engrave a score to a vector or image file.\n\n'
         'Output formats in this build:\n${lines.join('\n')}\n\n'
-        'With --flutter, PNG and PDF are drawn by the Flutter SDK from a '
+        'With --flutter, SVG (one file per page), PDF (vector by default) and '
+        'PNG (one file per page) are engraved by the Flutter SDK from a '
         'flutter_notemus checkout.';
   }
 
@@ -142,8 +150,8 @@ class RenderCommand extends NotemusCommand {
         ((argResults!['format'] as String?) ??
                 p.extension(output).replaceFirst('.', ''))
             .toLowerCase();
-    if (kind != 'png' && kind != 'pdf') {
-      usageException('--flutter renders png or pdf, not "$kind".');
+    if (!const {'svg', 'png', 'pdf'}.contains(kind)) {
+      usageException('--flutter renders svg, png or pdf, not "$kind".');
     }
     if (output == stdioPath) {
       usageException('--flutter writes files; pass an output path.');
@@ -205,6 +213,7 @@ class RenderCommand extends NotemusCommand {
         paper: argResults!['page-format'] as String,
         pages: pages.isEmpty ? null : pages,
         pixelRatio: ratio,
+        vector: argResults!['vector'] == true,
         textFont: textFont,
         log: verbose ? console.err : null,
       );

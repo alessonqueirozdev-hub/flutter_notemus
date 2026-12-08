@@ -1,4 +1,4 @@
-import 'package:notemus_cli/src/unfold.dart';
+import 'package:notemus_core/src/playback/score_unfolder.dart';
 import 'package:notemus_core/notemus_core.dart';
 import 'package:test/test.dart';
 
@@ -207,5 +207,82 @@ void main() {
     }
     // The written score is untouched.
     expect(staff.measures[1].elements.whereType<Barline>(), hasLength(1));
+  });
+
+  group('MidiGenerationOptions.followJumps', () {
+    // |: A | B :| C (D.C. al Fine; Fine in A), one whole note per bar.
+    Staff staff() {
+      Measure bar(List<MusicalElement> extra) => Measure()
+        ..elements.addAll([
+          Note(
+            pitch: const Pitch(step: 'C', octave: 4),
+            duration: const Duration(DurationType.whole),
+          ),
+          ...extra,
+        ]);
+      return Staff(
+        measures: [
+          bar([
+            TimeSignature(numerator: 4, denominator: 4),
+            RepeatMark(type: RepeatType.fine),
+          ]),
+          bar([Barline(type: BarlineType.repeatBackward)]),
+          bar([RepeatMark(type: RepeatType.daCapoAlFine)]),
+        ],
+      );
+    }
+
+    List<String> bars(MidiSequence sequence) => [
+      for (final m in sequence.playedMeasures)
+        '${m.measureIndex}/${m.repeatPass}',
+    ];
+
+    test('off by default: repeats only, as before', () {
+      final sequence = MidiMapper.fromStaff(staff());
+      expect(bars(sequence), ['0/1', '1/1', '0/2', '1/2', '2/1']);
+    });
+
+    test('fromScore follows the D.C. and names the written bars', () {
+      final sequence = MidiMapper.fromScore(
+        Score(
+          staffGroups: [
+            StaffGroup(staves: [staff()]),
+          ],
+        ),
+        options: const MidiGenerationOptions(followJumps: true),
+      );
+      expect(bars(sequence), ['0/1', '1/1', '0/2', '1/2', '2/1', '0/1']);
+      expect(sequence.noteSpans.map((n) => n.measureIndex).toList()..sort(), [
+        0,
+        0,
+        0,
+        1,
+        1,
+        2,
+      ]);
+    });
+
+    test('fromStaff and PlaybackPlan follow it too', () {
+      final written = staff();
+      final plan = PlaybackPlan.fromStaff(
+        written,
+        options: const MidiGenerationOptions(followJumps: true),
+      );
+      expect(plan.measures.map((m) => m.measureIndex), [0, 1, 0, 1, 2, 0]);
+      // Six whole notes at 120 BPM.
+      expect(plan.duration.inMilliseconds, 12000);
+      // The spans point at the caller's own notes.
+      final first = written.measures.first.elements.whereType<Note>().single;
+      expect(
+        plan.sequence.noteSpans.where((n) => n.note == first),
+        hasLength(3),
+      );
+    });
+
+    test('copyWith keeps and sets it', () {
+      const on = MidiGenerationOptions(followJumps: true);
+      expect(on.copyWith(defaultBpm: 90).followJumps, isTrue);
+      expect(on.copyWith(followJumps: false).followJumps, isFalse);
+    });
   });
 }

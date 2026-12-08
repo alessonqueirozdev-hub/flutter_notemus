@@ -87,7 +87,7 @@ expect 1 "validate (warnings)" n validate "$fixtures/warns.abc"
 expect 2 "validate (errors)" n validate "$fixtures/broken.musicxml"
 expect 2 "validate (directory)" n validate "$fixtures"
 
-expect 69 "render svg (not available yet)" n render "$fixtures/tab.musicxml" "$out/x.svg"
+expect 69 "render svg without --flutter" n render "$fixtures/tab.musicxml" "$out/x.svg"
 expect 0 "formats" n formats
 
 if [ "$failures" -ne 0 ]; then

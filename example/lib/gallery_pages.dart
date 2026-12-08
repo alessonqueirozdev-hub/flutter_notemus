@@ -1,0 +1,42 @@
+// The focused example pages, gathered in one library so the app can load
+// them on demand (`deferred as pages` in main.dart): the playground is the
+// landing page, and these 35 pages are fetched only when the gallery opens.
+export 'examples/accidentals_example.dart';
+export 'examples/articulations_example.dart';
+export 'examples/beaming_showcase.dart';
+export 'examples/cautionary_accidentals_example.dart';
+export 'examples/chords_example.dart';
+export 'examples/clefs_example.dart';
+export 'examples/complete_music_piece.dart';
+export 'examples/compound_meter_example.dart';
+export 'examples/cross_staff_alignment_example.dart';
+export 'examples/diagnostics_example.dart';
+export 'examples/dots_and_ledgers_example.dart';
+export 'examples/dynamics_example.dart';
+export 'examples/ensemble_score_example.dart';
+export 'examples/grace_notes_example.dart';
+export 'examples/grand_staff_example.dart';
+export 'examples/gregorian_chant_example.dart';
+export 'examples/jianpu_example.dart';
+export 'examples/key_signatures_example.dart';
+export 'examples/live_editor_example.dart';
+export 'examples/long_score_export_example.dart';
+export 'examples/lyrics_text_example.dart';
+export 'examples/mei_interop_example.dart';
+export 'examples/midi_export_example.dart';
+export 'examples/musicxml_interop_example.dart';
+export 'examples/octave_marks_example.dart';
+export 'examples/ornaments_example.dart';
+export 'examples/polyphony_example.dart';
+export 'examples/professional_json_example.dart';
+export 'examples/repeats_example.dart';
+export 'examples/rhythmic_figures_example.dart';
+export 'examples/score_editor_example.dart';
+export 'examples/selection_hittest_example.dart';
+export 'examples/slurs_ties_example.dart';
+export 'examples/tempo_agogics_example.dart';
+export 'examples/theming_example.dart';
+export 'examples/transposing_and_tab_example.dart';
+export 'examples/tuplets_example.dart';
+export 'examples/voice_playback_example.dart';
+export 'examples/volta_brackets_example.dart';

@@ -18,10 +18,13 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
+  # Only the CLI and this file. A core change is already covered by ci.yml,
+  # which compiles the executable and smoke-tests it on all three platforms on
+  # every pull request; repeating that here on each core PR only queued them
+  # behind scarce macOS runners.
   pull_request:
     paths:
       - 'packages/notemus_cli/**'
-      - 'packages/notemus_core/lib/**'
       - '.github/workflows/cli-release.yml'
   workflow_dispatch:
 

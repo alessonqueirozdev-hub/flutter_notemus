@@ -71,6 +71,31 @@ String? resolveTextFont(String? option) {
   return null;
 }
 
+/// The request tool/flutter_render/render_job.dart reads (`RenderJob`).
+Map<String, Object?> renderRequest({
+  required String input,
+  required String format,
+  required String output,
+  required String kind,
+  required String paper,
+  required List<int>? pages,
+  required double pixelRatio,
+  required bool vector,
+  required String? textFont,
+  required String result,
+}) => {
+  'input': p.absolute(input),
+  'format': format,
+  'output': p.absolute(output),
+  'kind': kind,
+  'paper': paper,
+  'pages': pages,
+  'pixelRatio': pixelRatio,
+  'vector': vector,
+  'textFont': textFont,
+  'result': result,
+};
+
 /// What the Flutter side wrote.
 class FlutterRenderResult {
   FlutterRenderResult(this.files, this.warnings);
@@ -91,6 +116,7 @@ Future<FlutterRenderResult> renderWithFlutter({
   required String paper,
   required List<int>? pages,
   required double pixelRatio,
+  bool vector = true,
   required String? textFont,
   void Function(String line)? log,
 }) async {
@@ -99,17 +125,20 @@ Future<FlutterRenderResult> renderWithFlutter({
     final requestFile = File(p.join(work.path, 'request.json'));
     final resultFile = File(p.join(work.path, 'result.json'));
     requestFile.writeAsStringSync(
-      jsonEncode({
-        'input': p.absolute(input),
-        'format': format,
-        'output': p.absolute(output),
-        'kind': kind,
-        'paper': paper,
-        'pages': pages,
-        'pixelRatio': pixelRatio,
-        'textFont': textFont,
-        'result': resultFile.path,
-      }),
+      jsonEncode(
+        renderRequest(
+          input: input,
+          format: format,
+          output: output,
+          kind: kind,
+          paper: paper,
+          pages: pages,
+          pixelRatio: pixelRatio,
+          vector: vector,
+          textFont: textFont,
+          result: resultFile.path,
+        ),
+      ),
     );
     final ProcessResult run;
     try {

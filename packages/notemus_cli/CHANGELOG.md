@@ -28,11 +28,19 @@ The first release of the CLI. It will ship as 3.0.0, in lockstep with
 - `notemus render`: a `ScoreRenderer` interface for output formats. SVG, PDF
   and PNG report that they are not available yet (exit 69) until the
   pure-Dart SVG writer lands in `notemus_core`.
+- `notemus render --flutter` writes SVG (one file per page, fonts embedded),
+  vector PDF (`--no-vector` for raster pages) and PNG, through
+  flutter_notemus's `exportScorePagesToSvg` and
+  `PdfExporter.exportPages(vector: true)`. Without `--flutter`, `render`
+  exits 69 and says to add it.
 - `notemus render --flutter`: PNG pages and PDF through the Flutter SDK, by
   running `tool/flutter_render/render_test.dart` of a flutter_notemus
   checkout with `flutter test`. The CLI's own import graph stays pure Dart.
   `--flutter-root`, `--text-font`, `--pixel-ratio`, `--page`,
   `--page-format`.
+- `timeline`, `midi` and `info` follow jumps through
+  `MidiGenerationOptions.followJumps` of `notemus_core`, where the unfolding
+  now lives.
 - `notemus formats`, `--version`, `--quiet`, `--verbose`. Errors print one
   line and a sysexits-style exit code, with no stack trace unless
   `--verbose`.

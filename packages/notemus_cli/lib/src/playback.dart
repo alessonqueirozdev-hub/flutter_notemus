@@ -3,8 +3,6 @@
 
 import 'package:notemus_core/notemus_core.dart';
 
-import 'unfold.dart';
-
 /// How MIDI channels are handed out.
 enum ChannelMode {
   /// One channel per part: the staves of a piano share one (the default).
@@ -19,25 +17,17 @@ enum ChannelMode {
 class Playback {
   Playback._({
     required this.written,
-    required this.played,
     required this.sequence,
     required this.plan,
-    required this.bars,
     required this.warnings,
   });
 
-  /// The score as read.
+  /// The score as read. Bar indices in [sequence] are its bars, also when
+  /// jumps were followed.
   final Score written;
-
-  /// The score that was mapped: [written], or its unfolded copy.
-  final Score played;
 
   final MidiSequence sequence;
   final PlaybackPlan plan;
-
-  /// For each bar of [played], the written bar it plays; null when the score
-  /// was not unfolded (bar indices are then the written ones).
-  final List<PlayedBar>? bars;
 
   /// What the unfolding and the MIDI mapper reported.
   final List<String> warnings;
@@ -56,8 +46,9 @@ class Playback {
 
 /// Maps [score] to MIDI.
 ///
-/// [unfold] follows D.C./D.S./Coda/Fine as well as repeats and endings (see
-/// [unfoldScore]); without it `MidiMapper` expands repeats and endings only.
+/// [unfold] follows D.C./D.S./Coda/Fine as well as repeats and endings
+/// (`MidiGenerationOptions.followJumps`); without it `MidiMapper` expands
+/// repeats and endings only.
 /// [bpm], when set, replaces every tempo of the score with one constant tempo.
 Playback buildPlayback(
   Score score, {
@@ -66,34 +57,21 @@ Playback buildPlayback(
   ChannelMode channels = ChannelMode.part,
   bool metronome = false,
 }) {
-  final warnings = <String>[];
-  var played = score;
-  List<PlayedBar>? bars;
-  if (unfold) {
-    final unfolded = unfoldScore(score);
-    played = unfolded.score;
-    bars = unfolded.bars;
-    warnings.addAll(unfolded.warnings);
-  }
   final options = MidiGenerationOptions(
     defaultBpm: bpm ?? 120,
     includeMetronome: metronome,
-    // Already unfolded: nothing is left to repeat.
-    repeatDefaultTimes: unfold ? 1 : 2,
+    followJumps: unfold,
     instrumentsByStaff: channels == ChannelMode.part
-        ? channelsPerPart(played)
+        ? channelsPerPart(score)
         : const <int, MidiInstrumentAssignment>{},
   );
-  var sequence = MidiMapper.fromScore(played, options: options);
+  var sequence = MidiMapper.fromScore(score, options: options);
   if (bpm != null) sequence = withConstantTempo(sequence, bpm);
-  warnings.addAll(sequence.warnings);
   return Playback._(
     written: score,
-    played: played,
     sequence: sequence,
     plan: PlaybackPlan.fromSequence(sequence, fallbackBpm: bpm ?? 120),
-    bars: bars,
-    warnings: warnings,
+    warnings: [...sequence.warnings],
   );
 }
 
@@ -242,7 +220,7 @@ List<int> barNumbers(Staff staff) {
 List<TimelineEvent> buildTimeline(Playback playback) {
   final sequence = playback.sequence;
   final tpq = sequence.ticksPerQuarter;
-  final staves = playback.played.allStaves;
+  final staves = playback.written.allStaves;
   final writtenStaves = playback.written.allStaves;
   final numbers = writtenStaves.isEmpty
       ? const <int>[]
@@ -285,14 +263,8 @@ List<TimelineEvent> buildTimeline(Playback playback) {
     for (final (on, end) in notes) {
       final tick = on.tick;
       final measure = _measureAt(measures, tick);
-      final playedIndex = measure?.measureIndex ?? 0;
-      final bar = playback.bars;
-      final writtenIndex = bar == null
-          ? playedIndex
-          : (playedIndex < bar.length ? bar[playedIndex].measureIndex : 0);
-      final pass = bar == null
-          ? (measure?.repeatPass ?? 1)
-          : (playedIndex < bar.length ? bar[playedIndex].pass : 1);
+      final writtenIndex = measure?.measureIndex ?? 0;
+      final pass = measure?.repeatPass ?? 1;
       final denominator = measure?.denominator ?? 4;
       final beatTicks = tpq * 4 / denominator;
       final beat = measure == null
