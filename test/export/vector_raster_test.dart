@@ -285,6 +285,48 @@ void main() {
       }
     });
 
+    // ELEMENT-MAP-TEST-START
+    test('the element map names every ink category the bench uses', () async {
+      final c = corpus.firstWhere((c) => c.id == 's02_ode_to_joy');
+      final list = await ScoreSvgExporter(
+        metadata: SmuflMetadata(),
+      ).recordStaff(c.build(), width: c.size.width, staffSpace: c.staffSpace);
+      final items = list.items;
+      for (final category in [
+        DlCategory.notehead,
+        DlCategory.stem,
+        DlCategory.staffLine,
+        DlCategory.clefkey,
+        DlCategory.barline,
+      ]) {
+        expect(
+          items.where((i) => i.category == category),
+          isNotEmpty,
+          reason: category.name,
+        );
+      }
+      for (final h in items.where((i) => i.category == DlCategory.notehead)) {
+        expect(h.glyphName, startsWith('notehead'));
+        expect(h.ownerOfKind({'note', 'chord'}), isNotNull);
+        expect(h.bounds, isNotNull);
+      }
+      // A stem is owned by its note, and sits at one side of its notehead.
+      final stem = items.firstWhere((i) => i.category == DlCategory.stem);
+      final note = stem.ownerOfKind({'note'})!;
+      final head = items.firstWhere(
+        (i) =>
+            i.category == DlCategory.notehead &&
+            i.ownerOfKind({'note'})?.id == note.id,
+      );
+      final sb = stem.bounds!, hb = head.bounds!;
+      expect(
+        (sb.left - hb.left).abs() < 2 || (sb.right - hb.right).abs() < 2,
+        isTrue,
+        reason: 'stem $sb, head $hb',
+      );
+    });
+    // ELEMENT-MAP-TEST-END
+
     test('a real canvas is untouched by the helpers', () {
       // Outside a recording, newPath() is a plain engine path.
       expect(newPath(), isNot(isA<RecordingPath>()));
