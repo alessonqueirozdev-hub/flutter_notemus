@@ -1,0 +1,34 @@
+name: notemus_cli
+description: "Command-line tool for Notemus: inspect, convert, validate and play music notation files (MusicXML, MEI, ABC, Humdrum **kern, MuseScore, Guitar Pro, JSON, MIDI). Pure Dart."
+version: 3.0.0
+license: Apache-2.0
+homepage: https://alessonqueirozdev-hub.github.io/flutter_notemus/
+repository: https://github.com/alessonqueirozdev-hub/flutter_notemus/tree/master/packages/notemus_cli
+issue_tracker: https://github.com/alessonqueirozdev-hub/flutter_notemus/issues
+
+topics:
+  - music
+  - notation
+  - musicxml
+  - midi
+  - cli
+
+environment:
+  sdk: ^3.8.1
+
+# Member of the workspace rooted at the repository root (flutter_notemus).
+resolution: workspace
+
+executables:
+  notemus: notemus
+
+dependencies:
+  args: ^2.6.0
+  glob: ^2.1.2
+  # Released in lockstep with this package: same version, one minor at a time.
+  notemus_core: ">=3.0.0 <3.1.0"
+  path: ^1.9.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.24.0
