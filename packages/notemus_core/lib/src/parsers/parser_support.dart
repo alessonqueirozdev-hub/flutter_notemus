@@ -1030,8 +1030,12 @@ double _notatedValueOf(MusicalElement element) {
     return element.isGraceNote ? 0.0 : element.duration.realValue;
   }
   if (element is Rest) return element.duration.realValue;
-  if (element is Chord) return element.duration.realValue;
+  if (element is Chord) {
+    return element.isGraceChord ? 0.0 : element.duration.realValue;
+  }
   if (element is Space) return element.duration.realValue;
+  // A group inside the group: what it lasts in the outer group's values.
+  if (element is Tuplet) return Measure.musicalValueOf(element);
   return 0.0;
 }
 
@@ -3470,10 +3474,34 @@ class _MusicXmlImportParser {
       );
       gapWhole = _maxPaddingWholeNotes;
     }
-    for (final element in _paddingFor(gapWhole)) {
-      accumulator.append(element);
+    final double total = gapWhole;
+    // A gap that opens inside a tuplet — its other notes went to the other
+    // staff of a piano — is padded inside it, in WRITTEN time, and only as
+    // far as the group's own length: appended as is, the padding was scaled
+    // by the ratio a second time and the voice fell behind.
+    final open = accumulator.activeTuplet;
+    if (open != null) {
+      final double toWritten = open.actualNotes / open.normalNotes;
+      var inside = gapWhole * toWritten;
+      final double? unit = open.unit;
+      if (unit != null && unit > 0) {
+        final double room = unit * open.actualNotes - open.filled;
+        if (inside > room) inside = room > 0 ? room : 0.0;
+      }
+      if (inside > 1e-9) {
+        for (final element in _paddingFor(inside)) {
+          accumulator.append(element);
+        }
+        gapWhole -= inside / toWritten;
+      }
+      if (gapWhole > 1e-9) accumulator.finishTuplet();
     }
-    return filled + gapWhole * 4.0;
+    if (gapWhole > 1e-9) {
+      for (final element in _paddingFor(gapWhole)) {
+        accumulator.append(element);
+      }
+    }
+    return filled + total * 4.0;
   }
 
   void _parseMusicXmlNoteNode(
