@@ -756,57 +756,96 @@ class _MeasureCursor {
     if (_capped.contains(lane)) return;
     final accumulator = voice(lane);
     final double current = accumulator.value * 4.0;
-    if (onset - current <= _cursorTolerance) return;
-    accumulator.closeTupletIfPending();
-    final double reached = parser._padVoice(accumulator, lane, current, onset);
-    if (reached < onset - _cursorTolerance) _capped.add(lane);
+    // The gap in whole `<divisions>` ticks. A file can only state positions
+    // in ticks, so it rounds every tuplet note — a septuplet sixteenth at
+    // <divisions>480 is written as 69 ticks for 68.57 — and the error adds up
+    // along the group. That drift is not a gap: padding it filled such bars
+    // with 1024th spaces. A gap shorter than a 256th note (a 64th of a
+    // quarter) or than half a tick is taken for drift.
+    final int divisions = parser._divisions > 0 ? parser._divisions : 1;
+    final int ticks = ((onset - current) * divisions).round();
     if ((filled[lane] ?? 0.0) < onset) filled[lane] = onset;
+    if (ticks < 1 || onset - current < 1 / 64) return;
+    accumulator.closeTupletIfPending();
+    final double target = current + ticks / divisions;
+    final double reached = parser._padVoice(accumulator, lane, current, target);
+    if (reached < target - _cursorTolerance) _capped.add(lane);
   }
 
   final Set<int> _capped = <int>{};
 
-  /// Puts every [pending] element in front of the note about to be placed in
-  /// voice [lane] at [onset]. One read at another position (a hairpin end
-  /// after a voice's last note, then a `<backup>`) goes at the end of the
-  /// lowest-numbered voice that ends there instead.
+  /// Puts every [pending] element where it was read, just before the note
+  /// about to be placed in voice [lane] at [onset] (whose voice now ends
+  /// there).
+  ///
+  /// Each goes to the LOWEST-numbered voice that has an event boundary at
+  /// the position it was read: the voice's end, or a point between two of
+  /// its events. That is voice 1 for the common case of a dynamic in front
+  /// of the bar's first notes, as before, but a hairpin end read after the
+  /// last note of voice 1 and before a `<backup>` stays at the end of voice
+  /// 1 instead of moving to the front of the next voice's notes, and a
+  /// direction read in the middle of voice 2's notes, where voice 1 holds one
+  /// long note, goes to voice 2 instead of the end of voice 1.
   void place(int lane, double onset) {
     if (pending.isEmpty) return;
     for (final entry in pending) {
-      final target = (entry.at - onset).abs() <= _cursorTolerance
-          ? lane
-          : (_voiceEndingAt(entry.at) ?? lane);
-      voice(target)
-        ..closeTupletIfPending()
-        ..append(entry.element);
-    }
-    pending.clear();
-  }
-
-  /// Puts what is still [pending] at the barline at the end of the
-  /// lowest-numbered voice that ends where it was read (else the
-  /// lowest-numbered voice, or voice 1 in a bar without notes).
-  void flushAtEnd() {
-    for (final entry in pending) {
-      final numbers = voices.keys.toList()..sort();
-      final target =
-          _voiceEndingAt(entry.at) ?? (numbers.isEmpty ? 1 : numbers.first);
-      voice(target)
-        ..closeTupletIfPending()
-        ..append(entry.element);
-    }
-    pending.clear();
-  }
-
-  int? _voiceEndingAt(double at) {
-    final numbers = voices.keys.toList()..sort();
-    for (final number in numbers) {
-      if (((filled[number] ?? 0.0) - at).abs() <= _cursorTolerance) {
-        return number;
+      if (!_insertAtBoundary(entry.element, entry.at)) {
+        voice(lane)
+          ..closeTupletIfPending()
+          ..append(entry.element);
       }
     }
-    return null;
+    pending.clear();
+  }
+
+  /// Puts what is still [pending] at the barline the same way (else at the
+  /// end of the lowest-numbered voice, or of voice 1 in a bar without notes).
+  void flushAtEnd() {
+    for (final entry in pending) {
+      if (_insertAtBoundary(entry.element, entry.at)) continue;
+      final numbers = voices.keys.toList()..sort();
+      voice(numbers.isEmpty ? 1 : numbers.first)
+        ..closeTupletIfPending()
+        ..append(entry.element);
+    }
+    pending.clear();
+  }
+
+  /// Inserts the zero-length [element] at [at] (quarter notes) into the
+  /// lowest-numbered voice with an event boundary there; false if none has.
+  /// Only the voice's top level is searched: a position inside a tuplet that
+  /// is already closed is not a boundary.
+  bool _insertAtBoundary(MusicalElement element, double at) {
+    final numbers = voices.keys.toList()..sort();
+    for (final number in numbers) {
+      final accumulator = voices[number]!;
+      if ((accumulator.value * 4.0 - at).abs() <= _boundaryTolerance) {
+        accumulator
+          ..closeTupletIfPending()
+          ..append(element);
+        return true;
+      }
+      if (accumulator.value * 4.0 < at) continue;
+      var t = 0.0;
+      final elements = accumulator.elements;
+      for (var i = 0; i < elements.length; i++) {
+        final length = Measure.musicalValueOf(elements[i]) * 4.0;
+        if (length > 0 && (t - at).abs() <= _boundaryTolerance) {
+          elements.insert(i, element);
+          return true;
+        }
+        t += length;
+        if (t > at + _boundaryTolerance) break;
+      }
+    }
+    return false;
   }
 }
+
+/// How far apart, in quarter notes, a direction and an event boundary may be
+/// and still be the same position: the model's tuplet arithmetic against the
+/// file's ticks (see `_MeasureCursor.padTo`).
+const double _boundaryTolerance = 1 / 64;
 
 /// Invisible padding [gapWhole] whole notes long.
 ///
