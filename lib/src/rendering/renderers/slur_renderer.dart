@@ -85,6 +85,15 @@ class SlurRenderer {
   /// fall back to the voice/position rule.
   final Map<Note, bool> stemDirections;
 
+  /// Clef in force at each note, when the caller tracked it. A staff can
+  /// change clef, so the clef at the end of the pass is not every note's.
+  final Map<Note, Clef> noteClefs;
+
+  /// Slur boundaries of this staff whose partner is on another staff of the
+  /// same system: `(slur number, is start)` per element. They are not drawn
+  /// as halves broken by a line break; [renderCrossStaffSlur] draws them.
+  final Map<MusicalElement, Set<(int, bool)>> crossStaffSlurBoundaries;
+
   SlurRenderer({
     required this.staffSpace,
     required this.metadata,
@@ -94,7 +103,11 @@ class SlurRenderer {
     this.octaveShifts = const {},
     this.obstacles,
     this.stemDirections = const {},
+    this.noteClefs = const {},
+    this.crossStaffSlurBoundaries = const {},
   }) : rules = rules ?? EngravingRules();
+
+  Clef _clefOf(Note note, Clef fallback) => noteClefs[note] ?? fallback;
 
   /// Bracket displacement in force for [note] (0 outside every 8va/8vb span).
   int _octaveShiftOf(Note note) => octaveShifts[note] ?? 0;
@@ -371,6 +384,84 @@ class SlurRenderer {
       isStart: isStart,
     );
     return Offset(x, noteY + outward * clearance);
+  }
+
+  /// Draws one slur from a note on this staff to a note on another staff of
+  /// the same system, drawn by [endStaff] (Gould p.113: a slur between the
+  /// staves of a keyboard part is one curve, never two halves running to
+  /// the edges of the system).
+  ///
+  /// [endOffset] is how far [endStaff]'s staff is drawn below this one. The
+  /// curve clears the ink of both staves.
+  void renderCrossStaffSlur({
+    required Canvas canvas,
+    required PositionedElement start,
+    required PositionedElement end,
+    required SlurRenderer endStaff,
+    required double endOffset,
+    required Clef startClef,
+    required Clef endClef,
+    Color color = Colors.black,
+  }) {
+    if (_hasGraceOrnamentOnElement(start.element)) return;
+    final probeStart = _pickNoteFromElement(
+      start,
+      above: true,
+      clef: startClef,
+      preferredSlurType: SlurType.start,
+    );
+    final probeEnd = endStaff._pickNoteFromElement(
+      end,
+      above: true,
+      clef: endClef,
+      preferredSlurType: SlurType.end,
+    );
+    if (probeStart == null || probeEnd == null) return;
+
+    // Stems decide the side as for any slur: all down above, all up below,
+    // mixed above.
+    final above = !(probeStart.stemUp && probeEnd.stemUp);
+    final startNote = _pickNoteFromElement(
+      start,
+      above: above,
+      clef: startClef,
+      preferredSlurType: SlurType.start,
+    )!;
+    final endNote = endStaff._pickNoteFromElement(
+      end,
+      above: above,
+      clef: endClef,
+      preferredSlurType: SlurType.end,
+    )!;
+
+    final ink = InkObstacleMap();
+    for (final box in obstacles?.boxes ?? const <InkBox>[]) {
+      ink.add(box);
+    }
+    for (final box in endStaff.obstacles?.boxes ?? const <InkBox>[]) {
+      ink.add(
+        InkBox(
+          box.left,
+          box.top + endOffset,
+          box.right,
+          box.bottom + endOffset,
+          kind: box.kind,
+        ),
+      );
+    }
+
+    final startPoint = _slurAnchor(startNote, isStart: true, above: above);
+    final endPoint = endStaff
+        ._slurAnchor(endNote, isStart: false, above: above)
+        .translate(0, endOffset);
+    final shaper = _shaper(isSlur: true);
+    final shape = shaper.shapeSlur(
+      start: startPoint.toOffset2D(),
+      end: endPoint.toOffset2D(),
+      above: above,
+      obstacles: ink,
+    );
+    _drawVariableThicknessCurve(canvas, shape.curve, color, isSlur: true);
   }
 
   void renderTies({
@@ -684,7 +775,7 @@ class SlurRenderer {
     if (element is Note) {
       final staffPosition = StaffPositionCalculator.calculate(
         element.pitch,
-        clef,
+        _clefOf(element, clef),
         extraOctaveShift: _octaveShiftOf(element),
       );
       // Inverse of StaffPositionCalculator.toPixelY.
@@ -764,7 +855,7 @@ class SlurRenderer {
     required int referenceSystem,
   }) {
     final open = <int, int>{}; // slur number -> element index
-    final hanging = <({int index, bool isStart})>[];
+    final hanging = <({int index, bool isStart, int number})>[];
 
     for (int index = 0; index < positions.length; index++) {
       final element = positions[index].element;
@@ -776,17 +867,25 @@ class SlurRenderer {
           open[event.number] = index;
         } else if (event.type == SlurType.end) {
           if (open.remove(event.number) == null) {
-            hanging.add((index: index, isStart: false));
+            hanging.add((index: index, isStart: false, number: event.number));
           }
         }
       }
     }
     for (final entry in open.entries) {
-      hanging.add((index: entry.value, isStart: true));
+      hanging.add((index: entry.value, isStart: true, number: entry.key));
     }
 
     for (final boundary in hanging) {
       final positioned = positions[boundary.index];
+      // Drawn whole, between the staves, by the grand-staff pass.
+      if (crossStaffSlurBoundaries[positioned.element]?.contains((
+            boundary.number,
+            boundary.isStart,
+          )) ??
+          false) {
+        continue;
+      }
       // Grace-note slurs belong to the grace-note renderer.
       if (_hasGraceOrnamentOnElement(positioned.element)) {
         continue;
@@ -1056,7 +1155,7 @@ class SlurRenderer {
       final note = element.element as Note;
       final staffPosition = StaffPositionCalculator.calculate(
         note.pitch,
-        clef,
+        _clefOf(note, clef),
         extraOctaveShift: _octaveShiftOf(note),
       );
       final noteY = StaffPositionCalculator.toPixelY(
@@ -1084,7 +1183,7 @@ class SlurRenderer {
     final chord = element.element as Chord;
     int chordPosOf(Note n) => StaffPositionCalculator.calculate(
       n.pitch,
-      clef,
+      _clefOf(n, clef),
       extraOctaveShift: _octaveShiftOf(n),
     );
     final sortedNotes = [...chord.notes]
@@ -1200,7 +1299,7 @@ class SlurRenderer {
 
     final staffPos = StaffPositionCalculator.calculate(
       note.pitch,
-      clef,
+      _clefOf(note, clef),
       extraOctaveShift: _octaveShiftOf(note),
     );
     final noteY = StaffPositionCalculator.toPixelY(
@@ -1248,12 +1347,12 @@ class SlurRenderer {
     // Compute ACTUAL notehead Y from pitch (positions carry system-baseline Y).
     final startStaffPos = StaffPositionCalculator.calculate(
       startNote.pitch,
-      clef,
+      _clefOf(startNote, clef),
       extraOctaveShift: _octaveShiftOf(startNote),
     );
     final endStaffPos = StaffPositionCalculator.calculate(
       endNote.pitch,
-      clef,
+      _clefOf(endNote, clef),
       extraOctaveShift: _octaveShiftOf(endNote),
     );
     final startNoteY = StaffPositionCalculator.toPixelY(

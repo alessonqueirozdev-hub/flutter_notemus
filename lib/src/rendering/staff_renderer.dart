@@ -309,6 +309,7 @@ class StaffRenderer {
     Set<Note> skipNotes = const {},
     bool renderMeasureNumbers = true,
     bool drawStaffLines = true,
+    Map<MusicalElement, Set<(int, bool)>> crossStaffSlurBoundaries = const {},
   }) {
     _skipNotes = skipNotes;
     // Limpar set de notes beamed
@@ -364,6 +365,16 @@ class StaffRenderer {
       obstacles: obstacles,
     );
 
+    // The notes and chords a tuplet draws are not in [elements]; they are
+    // collected as they are drawn so slurs and ties can reach them.
+    final tupletContents =
+        Map<PositionedElement, List<(MusicalElement, Offset)>>.identity();
+    List<(MusicalElement, Offset)>? drawnInTuplet;
+    noteRenderer.onRendered = (note, position) =>
+        drawnInTuplet?.add((note, position));
+    chordRenderer.onRendered = (chord, position) =>
+        drawnInTuplet?.add((chord, position));
+
     // Primeira passagem: renderizar elementos individuais
     for (int i = 0; i < elements.length; i++) {
       final element = elements[i].element;
@@ -372,6 +383,9 @@ class StaffRenderer {
           element is Chord ||
           element is Rest ||
           element is Tuplet;
+      drawnInTuplet = element is Tuplet
+          ? (tupletContents[elements[i]] = [])
+          : null;
       _renderElement(
         probe,
         elements[i],
@@ -380,6 +394,9 @@ class StaffRenderer {
         renderBarlines: renderBarlines,
       );
     }
+    drawnInTuplet = null;
+    noteRenderer.onRendered = null;
+    chordRenderer.onRendered = null;
     probe.recording = true;
 
     // Segunda passagem: renderizar ADVANCED BEAMS (if disponível)
@@ -466,16 +483,19 @@ class StaffRenderer {
         octaveShifts: _noteOctaveShifts,
         obstacles: obstacles,
         stemDirections: stemDirections,
+        noteClefs: _noteClefs,
+        crossStaffSlurBoundaries: crossStaffSlurBoundaries,
       );
 
       // ✅ Use SLURRENDERER PROFISSIONAL to the invés of the GroupRenderer
-      final tieGroups = groupRenderer.identifyTieGroups(elements);
-      final slurGroups = groupRenderer.identifySlurGroups(elements);
+      final slurElements = _withTupletContents(elements, tupletContents);
+      final tieGroups = groupRenderer.identifyTieGroups(slurElements);
+      final slurGroups = groupRenderer.identifySlurGroups(slurElements);
 
       slurRenderer.renderTies(
         canvas: canvas,
         tieGroups: tieGroups,
-        positions: elements,
+        positions: slurElements,
         currentClef: currentClef!,
         color: theme.tieColor ?? theme.noteheadColor,
       );
@@ -483,11 +503,51 @@ class StaffRenderer {
       slurRenderer.renderSlurs(
         canvas: canvas,
         slurGroups: slurGroups,
-        positions: elements,
+        positions: slurElements,
         currentClef: currentClef!,
         color: theme.slurColor ?? theme.noteheadColor,
       );
     }
+  }
+
+  /// [elements] with every tuplet followed by the notes and chords it drew,
+  /// at the positions it drew them, so a slur or tie that starts or ends
+  /// inside a tuplet finds its note (a tuplet's notes are not elements of the
+  /// staff's list). The tuplet itself stays, so indices of other elements
+  /// keep their order.
+  List<PositionedElement> _withTupletContents(
+    List<PositionedElement> elements,
+    Map<PositionedElement, List<(MusicalElement, Offset)>> tupletContents,
+  ) {
+    if (tupletContents.values.every((drawn) => drawn.isEmpty)) {
+      return elements;
+    }
+    final out = <PositionedElement>[];
+    for (final positioned in elements) {
+      out.add(positioned);
+      final drawn = tupletContents[positioned];
+      if (drawn == null || drawn.isEmpty) continue;
+      final chordNotes = Set<Note>.identity()
+        ..addAll([
+          for (final (element, _) in drawn)
+            if (element is Chord) ...element.notes,
+        ]);
+      for (final (element, position) in drawn) {
+        if (element is Note && chordNotes.contains(element)) continue;
+        out.add(
+          PositionedElement(
+            element,
+            position,
+            system: positioned.system,
+            voiceNumber: positioned.voiceNumber,
+            onset: positioned.onset,
+            measureIndex: positioned.measureIndex,
+            staffBaselineY: positioned.staffBaselineY,
+          ),
+        );
+      }
+    }
+    return out;
   }
 
   /// Post-layout pass (#14): draws the connecting hyphen CENTERED between
@@ -1267,6 +1327,9 @@ class StaffRenderer {
         barlineRenderer.render(canvas, element, basePosition);
       }
     } else if (element is Chord && currentClef != null) {
+      for (final note in element.notes) {
+        _noteClefs[note] = currentClef!;
+      }
       for (final note in element.notes) {
         _noteOctaveShifts[note] = extraOctaveShift;
       }

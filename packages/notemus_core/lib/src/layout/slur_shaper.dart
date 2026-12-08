@@ -152,6 +152,10 @@ class SlurShapeRules {
   /// sits beyond it).
   final double maxEndpointLift;
 
+  /// How far a slur rises within its endpoint column: ink nearer the end
+  /// than this (beyond the clearance) is climbed over, not passed under.
+  final double endpointRise;
+
   /// How far the obstacle pass may move an end outward when the ink to clear
   /// lies close to that end.
   final double maxCurveEndpointLift;
@@ -189,7 +193,8 @@ class SlurShapeRules {
     this.maxHeightRatio = 0.3,
     this.maxSlope = 0.7,
     this.maxSlopeShift = 1.5,
-    this.maxEndpointLift = 5.0,
+    this.maxEndpointLift = 7.0,
+    this.endpointRise = 0.6,
     this.maxCurveEndpointLift = 2.0,
     this.maxControlLift = 7.0,
     this.controlInset = 0.25,
@@ -301,6 +306,7 @@ class SlurShaper {
     ];
     if (column.isEmpty) return point;
     final pad = endThickness / 2 + rules.endpointClearance * _sp;
+    final rise = rules.endpointRise * _sp;
     final start = _out(point.dy, above);
     final limit = start + rules.maxEndpointLift * _sp;
     var o = start;
@@ -308,9 +314,10 @@ class SlurShaper {
       var need = o;
       for (final box in column) {
         final (near, far) = _outRange(box, above);
-        // A box wholly beyond the end (a fermata above the slur) is passed
-        // underneath, not climbed over.
-        if (near > o + pad) continue;
+        // A box wholly beyond the end, with room for the curve to rise under
+        // it (a fermata above the slur), is passed underneath, not climbed
+        // over. A dot or accent right on the head is climbed over.
+        if (near > o + pad + rise) continue;
         need = math.max(need, far + pad);
       }
       if (need <= o + 1e-6) break;
@@ -376,27 +383,38 @@ class SlurShaper {
       }
     }
 
-    // 3. Base shape and 4. the obstacle pass.
+    // 3. Base shape and 4. the obstacle pass. When ink close to an end
+    // cannot be cleared with the control points at their usual place, they
+    // move nearer the ends, which lets the curve rise faster there.
     final base = slurHeight(span) * (4 / 3) + extraHeight * (4 / 3);
-    final state = _CurveState(
-      x0: p0.dx,
-      x3: p3.dx,
-      o0: o0,
-      o3: o3,
-      a: base,
-      b: base,
-      f1: rules.controlInset,
-      f2: 1 - rules.controlInset,
-    );
-    final clearance = _clearObstacles(
-      state,
-      above: above,
-      boxes: relevant,
-      startFree: startFree,
-      endFree: endFree,
-    );
+    _CurveState? best;
+    var bestClearance = double.negativeInfinity;
+    for (final inset in [rules.controlInset, rules.controlInset * 0.5]) {
+      final state = _CurveState(
+        x0: p0.dx,
+        x3: p3.dx,
+        o0: o0,
+        o3: o3,
+        a: base,
+        b: base,
+        f1: inset,
+        f2: 1 - inset,
+      );
+      final clearance = _clearObstacles(
+        state,
+        above: above,
+        boxes: relevant,
+        startFree: startFree,
+        endFree: endFree,
+      );
+      if (clearance > bestClearance) {
+        best = state;
+        bestClearance = clearance;
+      }
+      if (clearance >= 0) break;
+    }
 
-    return SlurShape(state.toCurve(above), clearance);
+    return SlurShape(best!.toCurve(above), bestClearance);
   }
 
   /// Runs the obstacle pass on [state] and returns the final clearance.
@@ -408,21 +426,26 @@ class SlurShaper {
     required bool endFree,
   }) {
     final span = state.x3 - state.x0;
-    final n = (span / (_sp * 0.25)).ceil().clamp(12, 96);
-    final ts = [for (var i = 1; i < n; i++) i / n];
+    final n = (span / (_sp * 0.2)).ceil().clamp(16, 160);
+    final ts = [
+      for (var i = 0; i <= n; i++)
+        if (!(i == 0 && startFree) && !(i == n && endFree)) i / n,
+    ];
     final xs = [for (final t in ts) state.xAt(t)];
-    final halfStep = span / n / 2 + _sp * 0.05;
+    final margin = _sp * 0.05;
     final nearEnd = _sp * 1.0;
 
     // Candidate boxes for each sample column.
     final columns = <List<InkBox>>[];
     for (var i = 0; i < ts.length; i++) {
       final x = xs[i];
+      final left = i > 0 ? (xs[i - 1] + x) / 2 : x;
+      final right = i + 1 < xs.length ? (xs[i + 1] + x) / 2 : x;
       final awayFromEnds = x - state.x0 >= nearEnd && state.x3 - x >= nearEnd;
       columns.add([
         for (final box in boxes)
-          if (box.right >= x - halfStep &&
-              box.left <= x + halfStep &&
+          if (box.right >= left - margin &&
+              box.left <= right + margin &&
               (box.kind == InkBoxKind.ink || awayFromEnds))
             box,
       ]);
@@ -447,11 +470,20 @@ class SlurShaper {
     final tol = _sp * 0.01;
 
     // Worst deficit: how far the curve must move outward at sample i.
+    // The curve's lowest point over a sample's column is at one of its
+    // neighbours when the curve is steep there, so the test uses the lowest
+    // of the three.
+    final outs = List<double>.filled(ts.length, 0);
     (int, double) worst() {
       var index = -1;
       var deficit = tol;
       for (var i = 0; i < ts.length; i++) {
-        final o = state.outAt(ts[i]);
+        outs[i] = state.outAt(ts[i]);
+      }
+      for (var i = 0; i < ts.length; i++) {
+        var o = outs[i];
+        if (i > 0) o = math.min(o, (outs[i - 1] + outs[i]) / 2);
+        if (i + 1 < ts.length) o = math.min(o, (outs[i + 1] + outs[i]) / 2);
         final pad = pads[i];
         var need = o;
         for (final box in columns[i]) {
@@ -488,7 +520,7 @@ class SlurShaper {
         final u = 1 - t;
         final w1 = 3 * u * u * t;
         final w2 = 3 * u * t * t;
-        final norm = w1 * w1 + w2 * w2;
+        final norm = math.max(w1 * w1 + w2 * w2, 1e-9);
         final newA = math.min(state.a + d * w1 / norm, maxControl);
         final newB = math.min(state.b + d * w2 / norm, maxControl);
         if (newA > state.a + 1e-6 || newB > state.b + 1e-6) {

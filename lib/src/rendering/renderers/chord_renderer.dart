@@ -165,6 +165,10 @@ class ChordRenderer extends BaseGlyphRenderer {
   /// displacement and the accidental columns are bit-identical to an ordinary
   /// render and still match what the LAYOUT reserved. A chord drawn with the
   /// default arguments produces exactly the pixels it produced before.
+  /// Called with every chord this renderer draws and the position it was
+  /// drawn at (see `NoteRenderer.onRendered`).
+  void Function(Chord chord, Offset position)? onRendered;
+
   void render(
     Canvas canvas,
     Chord chord,
@@ -177,6 +181,7 @@ class ChordRenderer extends BaseGlyphRenderer {
     bool suppressStem = false,
     double? stemEndY,
   }) {
+    onRendered?.call(chord, basePosition);
     // Everything horizontal — staff positions (8va-displaced, ADR-003), stem
     // direction, seconds/cluster offsets and the Behind Bars accidental column
     // packing — comes from [resolveGeometry], which is the SAME call the layout

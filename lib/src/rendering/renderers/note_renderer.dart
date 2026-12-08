@@ -107,6 +107,11 @@ class NoteRenderer extends BaseGlyphRenderer {
     );
   }
 
+  /// Called with every note this renderer draws and the position it was
+  /// drawn at. `StaffRenderer` uses it to find the notes a [Tuplet] draws,
+  /// which are not elements of the staff's own list, for slurs and ties.
+  void Function(Note note, Offset position)? onRendered;
+
   void render(
     Canvas canvas,
     Note note,
@@ -118,6 +123,7 @@ class NoteRenderer extends BaseGlyphRenderer {
     int extraOctaveShift = 0,
     double? dynamicLengthOverride,
   }) {
+    onRendered?.call(note, basePosition);
     _dynamicLengthOverride = dynamicLengthOverride;
     // [extraOctaveShift] is the displacement of the 8va/8vb bracket span the
     // note falls in, resolved by the caller (`StaffRenderer` walks the element
