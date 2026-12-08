@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — playback follows D.C., D.S., Fine and Coda
+
+- `MidiGenerationOptions.followJumps` (from `notemus_core`, default false)
+  makes `MidiMapper` and `PlaybackPlan` follow navigation marks as well as
+  repeats and endings, with bar indices still naming the written bars, so
+  `PlaybackPlan` playheads work unchanged. The `notemus` CLI uses it.
+
 ### Added — a playground as the landing page of the web demo
 
 - The example app (deployed to GitHub Pages) now opens on a playground:

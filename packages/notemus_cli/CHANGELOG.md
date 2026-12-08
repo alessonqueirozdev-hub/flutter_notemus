@@ -33,6 +33,9 @@ The first release of the CLI. It will ship as 3.0.0, in lockstep with
   checkout with `flutter test`. The CLI's own import graph stays pure Dart.
   `--flutter-root`, `--text-font`, `--pixel-ratio`, `--page`,
   `--page-format`.
+- `timeline`, `midi` and `info` follow jumps through
+  `MidiGenerationOptions.followJumps` of `notemus_core`, where the unfolding
+  now lives.
 - `notemus formats`, `--version`, `--quiet`, `--verbose`. Errors print one
   line and a sysexits-style exit code, with no stack trace unless
   `--verbose`.

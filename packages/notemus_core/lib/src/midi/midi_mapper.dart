@@ -19,6 +19,8 @@ import '../../core/time_signature.dart';
 import '../../core/tuplet.dart';
 import '../../core/voice.dart';
 import '../../core/volta_bracket.dart';
+import '../../core/staff_group.dart';
+import '../playback/score_unfolder.dart';
 import 'midi_models.dart';
 
 /// Converts a [Staff]/[Score] into a playable [MidiSequence].
@@ -39,6 +41,25 @@ class MidiMapper {
     MidiGenerationOptions options = const MidiGenerationOptions(),
     String trackName = 'Staff 1',
   }) {
+    if (options.followJumps) {
+      final unfolded = unfoldScore(
+        Score(
+          staffGroups: [
+            StaffGroup(staves: [staff]),
+          ],
+        ),
+        defaultRepeatTimes: options.repeatDefaultTimes,
+        maxRepeatCycles: options.maxRepeatCycles,
+      );
+      return _withWrittenBars(
+        fromStaff(
+          unfolded.score.allStaves.single,
+          options: options.copyWith(followJumps: false),
+          trackName: trackName,
+        ),
+        unfolded,
+      );
+    }
     final instrument =
         options.instrumentsByStaff[0] ?? options.defaultInstrument;
     final results = _buildStaffTracks(
@@ -89,6 +110,20 @@ class MidiMapper {
     Score score, {
     MidiGenerationOptions options = const MidiGenerationOptions(),
   }) {
+    if (options.followJumps) {
+      final unfolded = unfoldScore(
+        score,
+        defaultRepeatTimes: options.repeatDefaultTimes,
+        maxRepeatCycles: options.maxRepeatCycles,
+      );
+      return _withWrittenBars(
+        fromScore(
+          unfolded.score,
+          options: options.copyWith(followJumps: false),
+        ),
+        unfolded,
+      );
+    }
     final staves = score.allStaves;
     final warnings = <String>[];
 
@@ -1540,4 +1575,41 @@ int _eventPriority(MidiEventType type) {
     MidiEventType.noteOff => 5,
     MidiEventType.noteOn => 6,
   };
+}
+
+/// [sequence], mapped from [unfolded]'s linear score, with its bars named by
+/// the written bars they play and the unfolding's warnings first.
+MidiSequence _withWrittenBars(MidiSequence sequence, UnfoldedScore unfolded) {
+  PlayedBar bar(int index) => index >= 0 && index < unfolded.bars.length
+      ? unfolded.bars[index]
+      : PlayedBar(index, 1);
+  return MidiSequence(
+    ticksPerQuarter: sequence.ticksPerQuarter,
+    tracks: sequence.tracks,
+    warnings: [...unfolded.warnings, ...sequence.warnings],
+    playedMeasures: [
+      for (final m in sequence.playedMeasures)
+        MidiPlayedMeasure(
+          measureIndex: bar(m.measureIndex).measureIndex,
+          repeatPass: bar(m.measureIndex).pass,
+          startTick: m.startTick,
+          endTick: m.endTick,
+          numerator: m.numerator,
+          denominator: m.denominator,
+        ),
+    ],
+    noteSpans: [
+      for (final n in sequence.noteSpans)
+        MidiNoteSpan(
+          note: n.note,
+          staffIndex: n.staffIndex,
+          voiceNumber: n.voiceNumber,
+          measureIndex: bar(n.measureIndex).measureIndex,
+          repeatPass: bar(n.measureIndex).pass,
+          startTick: n.startTick,
+          endTick: n.endTick,
+          audible: n.audible,
+        ),
+    ],
+  );
 }
