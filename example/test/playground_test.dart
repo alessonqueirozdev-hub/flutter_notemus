@@ -21,7 +21,7 @@ import 'package:flutter_notemus_example/showcase_bootstrap.dart';
 
 class FakeHost implements PlaygroundHost {
   FakeHost({Uri? uri, this.nextFile})
-    : initialUri = uri ?? Uri.parse('https://example.test/');
+      : initialUri = uri ?? Uri.parse('https://example.test/');
 
   PickedFile? nextFile;
   final List<(String, Uint8List, String)> saved = [];
