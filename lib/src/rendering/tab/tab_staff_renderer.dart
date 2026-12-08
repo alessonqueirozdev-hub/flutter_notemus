@@ -20,6 +20,7 @@ import '../../layout/tuplet_grid.dart';
 import '../../smufl/smufl_metadata_loader.dart';
 import '../../theme/music_score_theme.dart';
 import '../text_font.dart';
+import '../../export/display_list_canvas.dart';
 
 /// A note (or rest) of a tablature system, ready to draw.
 class TabEvent {
@@ -330,7 +331,11 @@ class TabStaffRenderer {
       TextBaseline.alphabetic,
     );
     final capHalf = tp.text!.style!.fontSize! * 0.36;
-    tp.paint(canvas, Offset(cx - tp.width / 2, cy - baseline + capHalf));
+    paintTextPainter(
+      canvas,
+      tp,
+      Offset(cx - tp.width / 2, cy - baseline + capHalf),
+    );
   }
 
   void _glyph(
@@ -356,7 +361,11 @@ class TabStaffRenderer {
       textDirection: TextDirection.ltr,
     )..layout();
     // Same SMuFL baseline correction as BaseGlyphRenderer.
-    tp.paint(canvas, Offset(origin.dx, origin.dy - tp.height * 0.5));
+    paintTextPainter(
+      canvas,
+      tp,
+      Offset(origin.dx, origin.dy - tp.height * 0.5),
+    );
   }
 
   /// What is printed for [note] at [fret]: the fret, `x`, `(5)`, `<12>`.
@@ -473,8 +482,9 @@ class TabStaffRenderer {
       textDirection: TextDirection.ltr,
     )..layout();
     final top = _topY - metrics.techniqueRoom;
-    tp.paint(
+    paintTextPainter(
       canvas,
+      tp,
       Offset(first.position.dx, top - staffSpace * 0.6 - tp.height),
     );
   }
@@ -932,7 +942,7 @@ class TabStaffRenderer {
           final x2 = next?.ev.centerX ?? (cx + staffSpace * 2.5);
           final yArc = y - textHalf - staffSpace * 0.25;
           final h = math.min(staffSpace * 0.9, (x2 - x1) * 0.25);
-          final path = Path()
+          final path = newPath()
             ..moveTo(x1, yArc)
             ..quadraticBezierTo((x1 + x2) / 2, yArc - h * 2, x2, yArc);
           canvas.drawPath(path, paint);
@@ -972,7 +982,7 @@ class TabStaffRenderer {
               );
               if (slide == TabSlide.legato) {
                 final yArc = y - textHalf - staffSpace * 0.25;
-                final path = Path()
+                final path = newPath()
                   ..moveTo(cx, yArc)
                   ..quadraticBezierTo(
                     (cx + next.ev.centerX) / 2,
@@ -1028,7 +1038,7 @@ class TabStaffRenderer {
           final startX = bend.preBend ? cx : cx + hw + staffSpace * 0.1;
           final startY = bend.preBend ? y - textHalf - staffSpace * 0.2 : y;
           final tipX = bend.preBend ? cx : startX + staffSpace * 1.3;
-          final path = Path()..moveTo(startX, startY);
+          final path = newPath()..moveTo(startX, startY);
           if (bend.preBend) {
             path.lineTo(tipX, bendTipY + staffSpace * 0.45);
           } else {
@@ -1046,7 +1056,7 @@ class TabStaffRenderer {
           if (bend.release) {
             final endX = tipX + staffSpace * 1.3;
             final endY = y - textHalf - staffSpace * 0.3;
-            final back = Path()
+            final back = newPath()
               ..moveTo(tipX, bendTipY + staffSpace * 0.1)
               ..quadraticBezierTo(
                 endX,
@@ -1182,7 +1192,7 @@ class TabStaffRenderer {
     final w = staffSpace * 0.3;
     final h = staffSpace * 0.5;
     final dir = up ? 1.0 : -1.0;
-    final path = Path()
+    final path = newPath()
       ..moveTo(tip.dx, tip.dy)
       ..lineTo(tip.dx - w, tip.dy + h * dir)
       ..lineTo(tip.dx + w, tip.dy + h * dir)
@@ -1198,7 +1208,7 @@ class TabStaffRenderer {
       ..strokeJoin = StrokeJoin.round;
     final step = staffSpace * 0.35;
     final amp = staffSpace * 0.22;
-    final path = Path()..moveTo(x1, y);
+    final path = newPath()..moveTo(x1, y);
     var x = x1;
     var upPhase = true;
     while (x + step <= x2) {

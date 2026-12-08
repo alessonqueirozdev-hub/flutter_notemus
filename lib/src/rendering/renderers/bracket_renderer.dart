@@ -6,6 +6,7 @@ import '../../smufl/smufl_metadata_loader.dart';
 import '../staff_coordinate_system.dart';
 import '../../theme/music_score_theme.dart';
 import '../text_font.dart';
+import '../../export/display_list_canvas.dart';
 
 /// Renderer for staff group brackets and braces
 ///
@@ -114,7 +115,11 @@ class BracketRenderer {
     // Center vertically on the group
     final textY = centerY - (textPainter.height / 2);
 
-    textPainter.paint(canvas, Offset(nameX - textPainter.width, textY));
+    paintTextPainter(
+      canvas,
+      textPainter,
+      Offset(nameX - textPainter.width, textY),
+    );
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -194,7 +199,7 @@ class BracketRenderer {
     // staves, then stretch both axes.
     canvas.translate(x - naturalWidthPx * scaleX, baselineY);
     canvas.scale(scaleX, scaleY);
-    painter.paint(canvas, Offset(0, -baselineFromTop));
+    paintTextPainter(canvas, painter, Offset(0, -baselineFromTop));
     canvas.restore();
     return true;
   }
@@ -212,7 +217,7 @@ class BracketRenderer {
       ..strokeWidth = coordinates.staffSpace * 0.16
       ..strokeCap = StrokeCap.round;
 
-    final path = Path();
+    final path = newPath();
 
     // Brace is drawn as a symmetric curve
     final centerY = topY + (height / 2);
@@ -318,7 +323,7 @@ class BracketRenderer {
     final baselineFromTop = painter.computeDistanceToActualBaseline(
       TextBaseline.alphabetic,
     );
-    painter.paint(canvas, Offset(x, baselineY - baselineFromTop));
+    paintTextPainter(canvas, painter, Offset(x, baselineY - baselineFromTop));
     return true;
   }
 

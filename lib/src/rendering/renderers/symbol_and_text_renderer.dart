@@ -12,6 +12,7 @@ import '../../smufl/smufl_metadata_loader.dart';
 import '../../theme/music_score_theme.dart';
 import '../staff_coordinate_system.dart';
 import '../text_font.dart';
+import '../../export/display_list_canvas.dart';
 
 class HairpinGeometry {
   final Offset upperStart;
@@ -407,8 +408,9 @@ class SymbolAndTextRenderer {
         textDirection: TextDirection.ltr,
       );
       tp.layout();
-      tp.paint(
+      paintTextPainter(
         canvas,
+        tp,
         Offset(
           basePosition.dx + length / 2 - tp.width / 2,
           hairpinY - coordinates.staffSpace * 1.25 - tp.height / 2,
@@ -705,7 +707,11 @@ class SymbolAndTextRenderer {
         textAlign: TextAlign.left,
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(cursorX, tempoCenterY - tp.height / 2));
+      paintTextPainter(
+        canvas,
+        tp,
+        Offset(cursorX, tempoCenterY - tp.height / 2),
+      );
       cursorX += tp.width + (coordinates.staffSpace * 0.12);
     }
 
@@ -720,7 +726,11 @@ class SymbolAndTextRenderer {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    spacing.paint(canvas, Offset(cursorX, tempoCenterY - spacing.height / 2));
+    paintTextPainter(
+      canvas,
+      spacing,
+      Offset(cursorX, tempoCenterY - spacing.height / 2),
+    );
     cursorX += spacing.width;
 
     final glyphName = _getMetronomeGlyphName(tempo.beatUnit);
@@ -748,8 +758,9 @@ class SymbolAndTextRenderer {
         text: TextSpan(text: '\u2669', style: style),
         textDirection: TextDirection.ltr,
       )..layout();
-      fallback.paint(
+      paintTextPainter(
         canvas,
+        fallback,
         Offset(cursorX, tempoCenterY - fallback.height / 2),
       );
       cursorX += fallback.width + (coordinates.staffSpace * 0.18);
@@ -759,8 +770,9 @@ class SymbolAndTextRenderer {
       text: TextSpan(text: ' = ${tempo.bpm})', style: style),
       textDirection: TextDirection.ltr,
     )..layout();
-    equalsAndBpm.paint(
+    paintTextPainter(
       canvas,
+      equalsAndBpm,
       Offset(cursorX, tempoCenterY - equalsAndBpm.height / 2),
     );
   }
@@ -897,7 +909,7 @@ class SymbolAndTextRenderer {
     );
     tp.layout();
     final labelTopY = yPosition - (tp.height * (isAbove ? 0.58 : 0.46));
-    tp.paint(canvas, Offset(xStart, labelTopY));
+    paintTextPainter(canvas, tp, Offset(xStart, labelTopY));
     final textEndX = xStart + tp.width;
 
     // 2. Draw a dashed horizontal line after the text
@@ -981,8 +993,9 @@ class SymbolAndTextRenderer {
       textDirection: TextDirection.ltr,
     );
     tp.layout();
-    tp.paint(
+    paintTextPainter(
       canvas,
+      tp,
       Offset(
         xLeft + coordinates.staffSpace * 0.3,
         yTop + coordinates.staffSpace * 0.1,
@@ -1030,7 +1043,7 @@ class SymbolAndTextRenderer {
       centerHorizontally: centerHorizontally,
       centerVertically: centerVertically,
     );
-    textPainter.paint(canvas, origin);
+    paintTextPainter(canvas, textPainter, origin);
   }
 
   void _drawGlyph(
@@ -1061,8 +1074,9 @@ class SymbolAndTextRenderer {
     textPainter.layout();
     double yOffset = centerVertically ? -textPainter.height * 0.5 : 0;
     double xOffset = centerHorizontally ? -textPainter.width * 0.5 : 0;
-    textPainter.paint(
+    paintTextPainter(
       canvas,
+      textPainter,
       Offset(position.dx + xOffset, position.dy + yOffset),
     );
   }

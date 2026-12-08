@@ -7,6 +7,7 @@ import '../../layout/collision_detector.dart'; // CORREÇÃO: Import collision d
 import '../../smufl/smufl_metadata_loader.dart';
 import '../../theme/music_score_theme.dart';
 import '../staff_coordinate_system.dart';
+import '../../export/display_list_canvas.dart';
 
 class BarElementRenderer {
   final StaffCoordinateSystem coordinates;
@@ -390,8 +391,9 @@ class BarElementRenderer {
       yOffset = 0;
     }
     double xOffset = centerHorizontally ? -textPainter.width * 0.5 : 0;
-    textPainter.paint(
+    paintTextPainter(
       canvas,
+      textPainter,
       Offset(position.dx + xOffset, position.dy + yOffset),
     );
   }

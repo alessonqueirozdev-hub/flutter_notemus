@@ -12,6 +12,7 @@ import 'base_glyph_renderer.dart';
 import 'chord_renderer.dart';
 import 'note_renderer.dart';
 import 'rest_renderer.dart';
+import '../../export/display_list_canvas.dart';
 
 /// One child of a tuplet as the drawing pass sees it: where it was placed, and
 /// which beam level it carries.
@@ -839,7 +840,7 @@ class TupletRenderer extends BaseGlyphRenderer {
       final endY = getBeamY(endX) + yOffset;
       final thicknessDirection = stemUp ? beamThickness : -beamThickness;
       canvas.drawPath(
-        Path()
+        newPath()
           ..moveTo(startX, startY)
           ..lineTo(endX, endY)
           ..lineTo(endX, endY + thicknessDirection)

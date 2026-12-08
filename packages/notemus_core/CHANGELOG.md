@@ -6,6 +6,23 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — Display list and pure-Dart SVG / PDF writers (ADR-006)
+
+- `DisplayList` and its commands (`DlLine`, `DlRect`, `DlOval`,
+  `DlPathCommand`, `DlGlyph`, `DlText`), `DlPaint`, `DlPath`, `Affine2D`,
+  clips and element scopes: a renderer-agnostic record of what a painter drew,
+  with glyph identity. `DisplayList.items` resolves each command to a
+  `DlCategory` (notehead, stem, beam, slur, ...), its glyph name, its owning
+  element and its bounding box.
+- `SvgWriter` (SVG 1.1; glyphs as `<text>` in an embedded font subset or as
+  `<path>` outlines; `<g id class data-*>` per element) and
+  `PdfVectorWriter` (PDF 1.6; paths, CFF font subsets as `/FontFile3
+  /Type1C` with `/ToUnicode`, standard-14 fallback for text without a face).
+- `SfntFont` reads OpenType and TrueType fonts (`cmap`, `hmtx`, CFF
+  charstrings with subroutines, `glyf` with composites) and `FontSubset`
+  writes a renamed, desubroutinized CFF-flavoured OpenType subset or a bare
+  CFF. No new dependency; written from the OpenType and CFF specifications.
+
 ### Added — Humdrum **kern import and export
 
 - `KernParser.scoreFromKern` / `parseKern` read a Humdrum document, written
