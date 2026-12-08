@@ -72,9 +72,18 @@ class FloatingMark {
   /// The vertical offset the mark is drawn with. Positive is down.
   double dy = 0.0;
 
-  /// [box] moved by [dy].
-  Rect2D get placed =>
-      Rect2D.fromLTRB(box.left, box.top + dy, box.right, box.bottom + dy);
+  /// The horizontal offset the mark is drawn with: zero unless the mark had
+  /// no clear place and sliding it by at most [MarkPlacementMetrics.maxNudge]
+  /// found one.
+  double dx = 0.0;
+
+  /// [box] moved by [dx] and [dy].
+  Rect2D get placed => Rect2D.fromLTRB(
+    box.left + dx,
+    box.top + dy,
+    box.right + dx,
+    box.bottom + dy,
+  );
 }
 
 /// Highest and lowest ink per column of one staff in one system.
@@ -177,7 +186,12 @@ class MarkPlacementMetrics {
     required this.alignmentGap,
     this.alignDynamics = true,
     this.lyricsBelowDynamics = true,
+    this.maxNudge = 0.0,
   });
+
+  /// How far a dynamic or a word with no clear place may slide sideways to
+  /// find one (0 = never).
+  final double maxNudge;
 
   /// Y of the top and bottom staff lines. No mark is placed inside them.
   final double staffTop;
@@ -386,10 +400,11 @@ class MarkPlacer {
     return best;
   }
 
-  /// How badly [m] drawn at [dy] overlaps ink: one point per run of
-  /// adjacent columns that overlap this staff's ink or the neighbouring
-  /// staff's (a run is, roughly, one object hit: a stem, a beam, a slur), plus
-  /// a small share of the width and depth of the overlap.
+  /// How badly [m] drawn at [dy] overlaps ink: one point per column that
+  /// overlaps this staff's ink or the neighbouring staff's, plus a small
+  /// share of the depth. (Counting runs of columns, i.e. objects hit, was
+  /// measured too: it trades slur overlaps for stem overlaps and is worse
+  /// overall on the engraving-bench corpus.)
   double _overlap(
     FloatingMark m,
     double dy,
@@ -400,7 +415,6 @@ class MarkPlacer {
     final top = m.box.top + dy, bottom = m.box.bottom + dy;
     final step = profile.resolution;
     var cost = 0.0;
-    var inOwn = false, inNext = false;
     for (
       var x = m.box.left - metrics.horizontalPadding;
       x < m.box.right + metrics.horizontalPadding;
@@ -422,16 +436,8 @@ class MarkPlacer {
           next = n + _aboveOffset + pad - top;
         }
       }
-      if (own > 0) {
-        if (!inOwn) cost += 1;
-        cost += 0.05 + own * 0.002;
-      }
-      if (next > 0) {
-        if (!inNext) cost += 1;
-        cost += 0.05 + next * 0.002;
-      }
-      inOwn = own > 0;
-      inNext = next > 0;
+      if (own > 0) cost += 1 + own * 0.01;
+      if (next > 0) cost += 1 + next * 0.01;
     }
     // Never into either staff.
     if (side == MarkSide.below) {
@@ -501,7 +507,42 @@ class MarkPlacer {
       }
     }
     for (final m in marks) {
+      if (m.kind == MarkKind.dynamic) _nudge(m, profile, side);
       _commit(m, profile, placed);
+    }
+  }
+
+  /// Last resort for a mark that still overlaps ink where it was placed:
+  /// slide it sideways, by up to [MarkPlacementMetrics.maxNudge], to the
+  /// nearest offset where it can be placed clear (or overlaps less).
+  void _nudge(FloatingMark m, InkProfile profile, MarkSide side) {
+    if (metrics.maxNudge <= 0) return;
+    var bestCost = _overlap(m, m.dy, profile, side);
+    if (bestCost == 0) return;
+    final step = profile.resolution;
+    final n = (metrics.maxNudge / step).floor();
+    for (var i = 1; i <= n; i++) {
+      for (final sign in const [1, -1]) {
+        final dx = sign * i * step;
+        final probe = FloatingMark(
+          kind: m.kind,
+          side: m.side,
+          box: Rect2D.fromLTRB(
+            m.box.left + dx,
+            m.box.top,
+            m.box.right + dx,
+            m.box.bottom,
+          ),
+        );
+        final dy = _need(probe, profile, side);
+        final cost = _overlap(probe, dy, profile, side);
+        if (cost < bestCost - 1e-9) {
+          bestCost = cost;
+          m.dx = dx;
+          m.dy = dy;
+        }
+      }
+      if (bestCost == 0) return;
     }
   }
 
@@ -538,6 +579,7 @@ class MarkPlacer {
     marks.sort((a, b) => a.box.left.compareTo(b.box.left));
     for (final m in marks) {
       m.dy = _need(m, profile, side);
+      _nudge(m, profile, side);
       _commit(m, profile, placed);
     }
   }

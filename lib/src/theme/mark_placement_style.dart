@@ -22,6 +22,7 @@ class MarkPlacementStyle {
     this.lyricPadding = 0.5,
     this.horizontalPadding = 0.2,
     this.alignmentGap = 4.0,
+    this.maxNudge = 0.6,
   });
 
   /// Places the marks against the staff's ink. When false every mark is drawn
@@ -59,6 +60,10 @@ class MarkPlacementStyle {
   /// Dynamics and hairpins closer than this, edge to edge, share a line.
   final double alignmentGap;
 
+  /// How far a dynamic or a word may slide sideways off its note when no
+  /// height clears the ink around it (0 = never).
+  final double maxNudge;
+
   MarkPlacementStyle copyWith({
     bool? enabled,
     bool? dynamicsAboveVocalStaves,
@@ -69,6 +74,7 @@ class MarkPlacementStyle {
     double? lyricPadding,
     double? horizontalPadding,
     double? alignmentGap,
+    double? maxNudge,
   }) => MarkPlacementStyle(
     enabled: enabled ?? this.enabled,
     dynamicsAboveVocalStaves:
@@ -80,5 +86,6 @@ class MarkPlacementStyle {
     lyricPadding: lyricPadding ?? this.lyricPadding,
     horizontalPadding: horizontalPadding ?? this.horizontalPadding,
     alignmentGap: alignmentGap ?? this.alignmentGap,
+    maxNudge: maxNudge ?? this.maxNudge,
   );
 }

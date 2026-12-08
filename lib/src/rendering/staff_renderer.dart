@@ -417,6 +417,7 @@ class StaffRenderer {
       alignmentGap: style.alignmentGap * staffSpace,
       alignDynamics: style.alignDynamics,
       lyricsBelowDynamics: style.lyricsBelowDynamics,
+      maxNudge: style.maxNudge * staffSpace,
     );
   }
 

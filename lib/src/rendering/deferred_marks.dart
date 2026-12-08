@@ -61,8 +61,9 @@ class DeferredMark {
   /// Ink box at offset zero (set while resolving).
   core.Rect2D? box;
 
-  /// Offset chosen by the placer.
+  /// Offsets chosen by the placer.
   double dy = 0.0;
+  double dx = 0.0;
 }
 
 /// The collector for one `renderStaff` call.
@@ -243,7 +244,9 @@ class DeferredMarks {
       aboveOffset: aboveOffset,
     );
     for (final f in floating) {
-      owners[f]!.dy = f.dy;
+      owners[f]!
+        ..dy = f.dy
+        ..dx = f.dx;
       if (f.kind == core.MarkKind.lyric) lyricDy = f.dy;
     }
 
@@ -255,7 +258,14 @@ class DeferredMarks {
         rec?.beginElement(scope.kind, source: scope.source, data: scope.data);
       }
       try {
-        m.painter(canvas, m.dy);
+        if (m.dx == 0) {
+          m.painter(canvas, m.dy);
+        } else {
+          canvas.save();
+          canvas.translate(m.dx, 0);
+          m.painter(canvas, m.dy);
+          canvas.restore();
+        }
       } finally {
         if (scope != null) rec?.endElement();
       }
