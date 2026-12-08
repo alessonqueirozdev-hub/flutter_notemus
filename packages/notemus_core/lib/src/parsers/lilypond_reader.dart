@@ -877,6 +877,7 @@ class _Parser {
       'keep',
       'nonumber',
       'nonumbers',
+      'pagebreak',
     ];
     if (directives.any(text.startsWith)) return _Magic(text, null);
     // Music LilyPond must not see (a second tempo at one moment...).
@@ -3007,6 +3008,7 @@ class _Builder {
           ..target = item.children
           ..scale = ctx.scale * LyFraction(m.normal, m.actual);
         final end = walk(m.body, scope, time, pitch, inner);
+        item.length = ctx.grace ? LyFraction.zero : end - time;
         return end;
       case _Grace():
         final inner = ctx.copy()
@@ -3126,6 +3128,8 @@ class _Builder {
     final staff = scope.staff;
     if (text == 'implicit' || text == 'counted' || text == 'irregular') {
       timings.add(_Timing(time, seq++, text, true, staff));
+    } else if (text == 'pagebreak') {
+      timings.add(_Timing(time, seq++, 'pageBreak', true));
     } else if (text == 'nonumbers') {
       if (staff != null) staff.unnumbered = true;
     } else if (text == 'nonumber') {
@@ -3158,17 +3162,16 @@ class _Builder {
     if (m.separated) {
       final staff = _ensureStaff(scope);
       final outer = scope.voice;
-      _Pitching? after;
       for (var i = 0; i < m.items.length; i++) {
         final branch = _Scope(scope.group)
           ..staff = staff
           ..voice = _voiceIn(staff, '${i + 1}');
-        final bp = pitch.copy();
+        // In relative mode each branch goes on from the last note of the
+        // one before it, as LilyPond reads them in order.
+        final bp = pitch;
         final e = walk(m.items[i], branch, time, bp, ctx.copy()..target = null);
-        after ??= bp;
         if (e > end) end = e;
       }
-      if (after != null) pitch.last = after.last;
       scope.voice = outer;
       return end;
     }
@@ -3180,9 +3183,8 @@ class _Builder {
       _ensureVoice(scope);
     }
     var first = true;
-    _Pitching? after;
     for (final b in m.items) {
-      final bp = pitch.copy();
+      final bp = pitch;
       if (_contextual(b) || !_hasEvents(b)) {
         final branch = _Scope(scope.group)
           ..staff = scope.staff
@@ -3197,7 +3199,6 @@ class _Builder {
       if (first) {
         first = false;
         final e = walk(b, scope, time, bp, ctx);
-        after = bp;
         if (e > end) end = e;
         continue;
       }
@@ -3209,7 +3210,6 @@ class _Builder {
       final e = walk(b, branch, time, bp, ctx.copy()..target = null);
       if (e > end) end = e;
     }
-    if (after != null) pitch.last = after.last;
     return end;
   }
 
@@ -3636,7 +3636,7 @@ class _Builder {
         if (v is DynamicType) return Dynamic(type: v);
         final text = v as String;
         final known = lyDynamicTypes[text];
-        if (known != null) return Dynamic(type: known, customText: text);
+        if (known != null) return Dynamic(type: known);
         return Dynamic(type: DynamicType.custom, customText: text);
       case 'hairpin':
         return Dynamic(
@@ -4031,10 +4031,9 @@ class _Builder {
         if (text.contains('end-repeat')) {
           _element(scope, time, Barline(type: BarlineType.repeatBackward), ctx);
         }
-        final volta = RegExp(
+        for (final volta in RegExp(
           r'\(volta\s+("(?:[^"\\]|\\.)*"|#f)\s*\)',
-        ).firstMatch(text);
-        if (volta != null) {
+        ).allMatches(text)) {
           final arg = volta.group(1)!;
           if (arg == '#f') {
             voice.items.add(
@@ -4897,10 +4896,23 @@ class _Model {
     _VoiceCtx voice,
     Map<_VoiceCtx, (List<_Placed>, int, OctaveType, int)> ottavas,
     List<int> openVolta,
-    List<Pitch>? tuning,
-  ) {
+    List<Pitch>? tuning, {
+    bool top = true,
+  }) {
     final sorted = [...items]..sort(_order);
+    // A voice that starts after the bar does, or pauses, waits in spaces.
+    var cursor = top ? starts[k] : null;
     for (final item in sorted) {
+      if (cursor != null && _timed(item) && item.time > cursor) {
+        for (final piece in _pieces(item.time - cursor)) {
+          out.add((cursor!, Space(duration: piece)));
+          cursor = cursor + lyDurationValue(piece);
+        }
+      }
+      if (cursor != null && _timed(item)) {
+        final end = item.time + item.length;
+        if (end > cursor) cursor = end;
+      }
       switch (item.kind) {
         case 'bar':
           break;
@@ -4913,7 +4925,10 @@ class _Model {
           }
           out.add((item.time, e));
         case 'voltaStopCmd':
-          final n = openVolta.isEmpty ? 1 : openVolta.first;
+          // A stop with no ending open (`(volta #f)` before a new start)
+          // marks nothing.
+          if (openVolta.isEmpty) continue;
+          final n = openVolta.first;
           openVolta.clear();
           out.add((
             item.time,
@@ -4956,6 +4971,7 @@ class _Model {
             ottavas,
             openVolta,
             tuning,
+            top: false,
           );
           if (inner.isEmpty) continue;
           out.add((

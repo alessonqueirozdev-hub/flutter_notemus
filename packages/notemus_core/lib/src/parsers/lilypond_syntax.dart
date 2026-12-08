@@ -612,7 +612,6 @@ const Map<DynamicType, String> lyDynamicNames = {
   DynamicType.sforzando: 'sf',
   DynamicType.sforzandoFF: 'sff',
   DynamicType.sforzandoPiano: 'sfp',
-  DynamicType.sforzandoPianissimo: 'sfpp',
   DynamicType.rinforzando: 'rfz',
   DynamicType.fortePiano: 'fp',
   DynamicType.niente: 'n',

@@ -16,6 +16,8 @@ import 'guitarpro/guitar_pro_parser.dart';
 import 'json_parser.dart';
 import 'kern_exporter.dart';
 import 'kern_parser.dart';
+import 'lilypond_exporter.dart';
+import 'lilypond_parser.dart';
 import 'mei_exporter.dart';
 import 'mei_parser.dart';
 import 'musescore_exporter.dart';
@@ -49,6 +51,10 @@ enum NotationFileFormat {
 
   /// Humdrum `**kern` (`.krn`). Read and written.
   humdrum(canRead: true, canWrite: true, extensions: ['krn', 'kern']),
+
+  /// LilyPond input (`.ly`): a documented subset is read, every model
+  /// element LilyPond can hold is written.
+  lilyPond(canRead: true, canWrite: true, extensions: ['ly', 'ily']),
 
   /// Standard MIDI file (`.mid`, `.midi`). Written only.
   midi(canRead: false, canWrite: true, extensions: ['mid', 'midi']),
@@ -146,6 +152,11 @@ class NotationConverter {
         return AbcParser.scoreFromAbc(_text(bytes), warnings: warnings);
       case NotationFileFormat.humdrum:
         return KernParser.scoreFromKern(_text(bytes), warnings: warnings);
+      case NotationFileFormat.lilyPond:
+        return LilyPondParser.scoreFromLilyPond(
+          _text(bytes),
+          warnings: warnings,
+        );
       case NotationFileFormat.midi:
         throw UnsupportedError('MIDI files cannot be read, only written.');
       case NotationFileFormat.guitarPro:
@@ -176,6 +187,10 @@ class NotationConverter {
         return _utf8(AbcExporter.scoreToAbc(score, warnings: warnings));
       case NotationFileFormat.humdrum:
         return _utf8(KernExporter.scoreToKern(score, warnings: warnings));
+      case NotationFileFormat.lilyPond:
+        return _utf8(
+          LilyPondExporter.scoreToLilyPond(score, warnings: warnings),
+        );
       case NotationFileFormat.midi:
         final sequence = MidiMapper.fromScore(score);
         warnings?.addAll(sequence.warnings);

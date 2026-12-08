@@ -230,7 +230,10 @@ class _LyWriter {
       ..writeln()
       ..writeln('\\score {')
       ..writeln('  \\unfoldRepeats \\music')
-      ..writeln('  \\midi { }')
+      ..writeln('  \\midi {')
+      ..writeln('    % One channel per instrument: never more than 16.')
+      ..writeln("    \\context { \\Score midiChannelMapping = #'instrument }")
+      ..writeln('  }')
       ..writeln('}');
     return out.toString();
   }
@@ -1289,7 +1292,8 @@ class _VoiceWriter {
   /// The staff the voice is drawn on now, relative to its own.
   int _cross = 0;
 
-  /// `\voiceOne`... or `\oneVoice` in force.
+  /// `\voiceOne`... or `\oneVoice` in force, and the one for this bar
+  /// on the voice's own staff.
   String _stems = 'oneVoice';
 
   /// The measure an open `\ottava` ends with.
@@ -1433,6 +1437,7 @@ class _VoiceWriter {
       }
     }
     _lastDuration = null;
+    _barTime = w.starts[m];
     // Timing: pickup, irregular bars, bar numbers, breaks.
     final timing = <String>[];
     final e = w.nominal[m];
@@ -1449,7 +1454,12 @@ class _VoiceWriter {
         '\\set Timing.measureLength = #(ly:make-moment '
         '${l.numerator}/${l.denominator})',
       );
-    } else if (m > 1 && w.actual[m - 1] != w.nominal[m - 1]) {
+    } else if ((m > 0 &&
+            w.actual[m - 1] != w.nominal[m - 1] &&
+            !(m == 1 && w.actual[0] < w.nominal[0])) ||
+        w._opensAlt(m)) {
+      // Back to the meter after an irregular bar; and at every ending,
+      // where LilyPond rewinds the timing to the first ending's start.
       timing.add(
         '\\set Timing.measureLength = #(ly:make-moment '
         '${e.numerator}/${e.denominator})',
@@ -1481,7 +1491,9 @@ class _VoiceWriter {
     }
     if (v.staff == 0 && v.rank == 0 && m > 0 && measure != null) {
       if (measure.breakBefore == MeasureBreak.page) {
-        timing.add('\\pageBreak');
+        // LilyPond picks its own pages: a forced page break would
+        // overfill them. The bar still starts a system.
+        timing.add('\\break ${lyMagicPrefix}pagebreak$lyMagicSuffix');
       } else if (measure.breakBefore == MeasureBreak.system) {
         timing.add('\\break');
       }
@@ -1492,6 +1504,7 @@ class _VoiceWriter {
         _emit(t);
       }
       _emit('s1*${l.numerator}/${l.denominator}');
+      _barTime = w.starts[m] + l;
       _hairpinTimed = _hairpinTimed || _hairpinOpen;
       _endBar(m);
       return;
@@ -1540,6 +1553,7 @@ class _VoiceWriter {
     if (length < l) {
       final gap = l - length;
       _emit('s1*${gap.numerator}/${gap.denominator}');
+      _barTime = w.starts[m] + l;
       if (_hairpinOpen) _hairpinTimed = true;
     } else if (length > l) {
       w._warn('A voice longer than its bar was written as it is.');
@@ -1571,7 +1585,10 @@ class _VoiceWriter {
         _hairpinAt != null &&
         end - _hairpinAt! < LyFraction(1, 4) &&
         m + 1 < w.measureCount;
-    if (_hairpinOpen && _hairpinTimed && !_hairpinEndsItself && !tooShort) {
+    final last = m == w.measureCount - 1;
+    if (_hairpinOpen &&
+        _hairpinTimed &&
+        (last || (!_hairpinEndsItself && !tooShort))) {
       _emit('<>\\!');
       _hairpinOpen = false;
     }
@@ -1838,7 +1855,8 @@ class _VoiceWriter {
     }
     final command = trailing
         ? "#'((volta #f))"
-        : "#'((volta ${lyString(e.label ?? '${e.number}.')}))";
+        // A start ends any ending still open at the same moment.
+        : "#'((volta #f) (volta ${lyString(e.label ?? '${e.number}.')}))";
     _scoreEvent('\\set Score.repeatCommands = $command');
   }
 
@@ -2035,14 +2053,18 @@ class _VoiceWriter {
     if (_next < v.events.length && v.events[_next].measure == _measure) {
       return v.events[_next].onset;
     }
-    return w.starts[_measure] + w.actual[_measure];
+    return _barTime;
   }
+
+  /// Where the voice is in the bar being written, past its last event.
+  LyFraction _barTime = LyFraction.zero;
 
   /// Marks the next event as written.
   void _event(MusicalElement e) {
     if (_next < v.events.length && identical(v.events[_next].element, e)) {
       final ev = v.events[_next];
       _eventAt = ev.onset;
+      _barTime = ev.end;
       _pendingTimed = ev.end > ev.onset;
       _next++;
     } else {
@@ -2078,8 +2100,17 @@ class _VoiceWriter {
       move = 0;
     }
     if (move == _cross) return;
+    // A hairpin cannot run from one staff to another: it ends here.
+    if (_hairpinOpen && _hairpinTimed) {
+      _flushPending();
+      _emit('<>\\!');
+      _hairpinOpen = false;
+    }
     _emit('\\change Staff = "s${target + 1}"');
     _cross = move;
+    // On another staff the voice meets that staff's own music: its note
+    // columns shift aside (turning its stems would break its beams).
+    _emit(move == 0 ? '\\shiftOff' : '\\shiftOn');
   }
 
   bool _sameGroup(int a, int b) {
