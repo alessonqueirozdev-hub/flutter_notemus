@@ -457,7 +457,6 @@ Measure _playbackCopy(Measure measure) {
     ..autoBeaming = measure.autoBeaming
     ..beamingMode = measure.beamingMode
     ..manualBeamGroups = measure.manualBeamGroups
-    ..inheritedTimeSignature = measure.inheritedTimeSignature
     ..number = measure.number
     ..isImplicit = measure.isImplicit
     ..isIrregular = measure.isIrregular;
