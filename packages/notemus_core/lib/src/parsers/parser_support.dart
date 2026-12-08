@@ -769,15 +769,26 @@ class _MeasureCursor {
     // quarter) or than half a tick is taken for drift.
     final int divisions = parser._divisions > 0 ? parser._divisions : 1;
     final int ticks = ((onset - current) * divisions).round();
-    if ((filled[lane] ?? 0.0) < onset) filled[lane] = onset;
+    final double fileEnd = filled[lane] ?? 0.0;
+    if (fileEnd < onset) filled[lane] = onset;
     if (ticks < 1 || onset - current < 1 / 64) return;
     accumulator.closeTupletIfPending();
     final double target = current + ticks / divisions;
+    // Padding the file did not ask for: the voice's note values fell short
+    // of its `<duration>`s (a `<type>` too short, a note dropped).
+    final double unasked = (target - current) - math.max(0.0, onset - fileEnd);
+    if (unasked >= math.max(1 / 64, 0.5 / divisions)) {
+      shortfall[lane] = (shortfall[lane] ?? 0.0) + unasked;
+    }
     final double reached = parser._padVoice(accumulator, lane, current, target);
     if (reached < target - _cursorTolerance) _capped.add(lane);
   }
 
   final Set<int> _capped = <int>{};
+
+  /// Per voice: quarter notes of padding that stand for `<duration>`s its
+  /// note values did not cover (see [padTo]).
+  final Map<int, double> shortfall = <int, double>{};
 
   /// Puts every [pending] element where it was read, just before the note
   /// about to be placed in voice [lane] at [onset] (whose voice now ends
@@ -3228,6 +3239,16 @@ class _MusicXmlImportParser {
             );
             if (advancesTime) {
               state.filled[lane] = state.cursor + length;
+              // A whole-bar rest no single note value can hold (5/4, 9/8) is
+              // drawn as the longest that fits plus invisible space, by
+              // design (_musicXmlMeasureRestDuration): not a shortfall.
+              final rest = child.findElements('rest').firstOrNull;
+              if (rest != null &&
+                  _normalizeToken(rest.getAttribute('measure')) == 'yes') {
+                final double before = state.shortfall[lane] ?? 0.0;
+                state.padTo(lane, state.cursor + length, this);
+                state.shortfall[lane] = before;
+              }
             }
           }
           state.advance(length);
@@ -3407,14 +3428,20 @@ class _MusicXmlImportParser {
       for (final element in accumulator.elements) {
         modelWhole += Measure.musicalValueOf(element);
       }
-      if ((modelWhole - encodedWhole).abs() <=
+      // Padding the file did not ask for is not music: the voice's own
+      // values are what is compared.
+      final double ownWhole = modelWhole - (state.shortfall[lane] ?? 0.0) / 4;
+      if ((ownWhole - encodedWhole).abs() <=
           encodedWhole * _durationMatchTolerance) {
         return;
       }
       _warn(
         'Measure $_measureLabel: voice $lane is'
-        ' ${modelWhole.toStringAsFixed(4)} whole notes long but its <duration>'
-        ' values add up to ${encodedWhole.toStringAsFixed(4)}.',
+        ' ${ownWhole.toStringAsFixed(4)} whole notes long but its <duration>'
+        ' values add up to ${encodedWhole.toStringAsFixed(4)}'
+        '${ownWhole < encodedWhole ? '; the difference was filled with'
+                  ' invisible space, so the notes after it keep their'
+                  ' places' : ''}.',
       );
     });
   }
@@ -3493,8 +3520,8 @@ class _MusicXmlImportParser {
         // disappeared leaving the bar short by its own <duration>.
         _warn(
           'Measure $_measureLabel: a <note> has neither <pitch>, <unpitched>'
-          ' nor <rest>; it was dropped, and the bar is shorter by its'
-          ' <duration>.',
+          ' nor <rest>; it was dropped, and its <duration> was kept as'
+          ' invisible space.',
         );
         return;
       }
