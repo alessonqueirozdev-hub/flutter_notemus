@@ -185,11 +185,17 @@ void main() {
         File(fixture('repeats.musicxml')).readAsBytesSync(),
         NotationFileFormat.musicXml,
       );
+      // Formats the CLI can read must be recognized from their content. A
+      // write-only format needs no detection, beyond MIDI's magic number.
       for (final format in NotationFileFormat.values) {
-        if (!format.canWrite) continue;
+        if (!format.canWrite || !format.canRead) continue;
         final bytes = NotationConverter.write(score, format);
         expect(sniffFormat(bytes), format, reason: format.name);
       }
+      expect(
+        sniffFormat(NotationConverter.write(score, NotationFileFormat.midi)),
+        NotationFileFormat.midi,
+      );
     });
   });
 }
