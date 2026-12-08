@@ -986,6 +986,17 @@ class _TupletEventInfo {
 
   bool sameRatioAs(_TupletAccumulator other) =>
       other.actualNotes == actualNotes && other.normalNotes == normalNotes;
+
+  _TupletEventInfo withNormalNotes(int normal) => _TupletEventInfo(
+    startsTuplet: startsTuplet,
+    endsTuplet: endsTuplet,
+    actualNotes: actualNotes,
+    normalNotes: normal,
+    hasTimeModification: hasTimeModification,
+    bracketConfig: bracketConfig,
+    numberConfig: numberConfig,
+    unit: unit,
+  );
 }
 
 /// Notated value of a rhythmic element in whole notes, or 0 for anything that
@@ -3503,7 +3514,12 @@ class _MusicXmlImportParser {
       }
     }
 
-    final tuplets = _musicXmlTupletInfo(noteElement);
+    final tuplets = _durationConsistentTuplet(
+      _musicXmlTupletInfo(noteElement),
+      written: duration,
+      ticks: _asInt(_childText(noteElement, 'duration')),
+      divisions: divisions,
+    );
 
     // ── Tuplet grouping (M-03) ────────────────────────────────────────────
     // The RATIO opens and closes the group; `<notations><tuplet>` only draws
@@ -3564,6 +3580,38 @@ class _MusicXmlImportParser {
       accumulator.finishTupletIfComplete();
     }
   }
+}
+
+/// [tuplet] with its ratio made to agree with the note's `<duration>`.
+///
+/// `<duration>` is what the note lasts; `<time-modification>` only explains
+/// it. When the two disagree and the duration implies the same
+/// `actual-notes` over another whole `normal-notes`, the duration wins. The
+/// case in the wild is a nested tuplet whose notes declare a product ratio
+/// counted in another unit: LilyPond's MusicXML test 23d writes a 5:4 of
+/// sixteenths inside a 3:2 of eighths as `15:4` with `<duration>` 4 at
+/// `<divisions>30`, which is the 15:8 a sixteenth needs — read as 15:4, the
+/// bar came out a sixth short.
+_TupletEventInfo _durationConsistentTuplet(
+  _TupletEventInfo tuplet, {
+  required Duration written,
+  required int? ticks,
+  required int divisions,
+}) {
+  if (!tuplet.hasTimeModification || ticks == null || ticks <= 0) {
+    return tuplet;
+  }
+  if (divisions <= 0 || written.realValue <= 0) return tuplet;
+  final double implied = ticks / divisions / 4.0 / written.realValue;
+  final double declared = tuplet.normalNotes / tuplet.actualNotes;
+  if ((implied / declared - 1).abs() <= 0.02) return tuplet;
+  final double normal = implied * tuplet.actualNotes;
+  final int rounded = normal.round();
+  if ((normal - rounded).abs() > 0.02 * normal || !_isValidRatioTerm(rounded)) {
+    return tuplet;
+  }
+  if (rounded == tuplet.actualNotes) return tuplet;
+  return tuplet.withNormalNotes(rounded);
 }
 
 List<MusicalElement> _parseMusicXmlAttributes(

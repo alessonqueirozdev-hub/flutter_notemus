@@ -9,21 +9,18 @@
 import 'package:notemus_core/notemus_core.dart';
 import 'package:test/test.dart';
 
-/// A one-part, `<divisions>`-[div] document around [measures].
-String _doc(String measures, {int staves = 1, String part = ''}) =>
+/// A one-part document around [measures].
+String _doc(String measures) =>
     '''
 <score-partwise version="4.0">
-  <part-list><score-part id="P1"><part-name>P</part-name></score-part>$part</part-list>
+  <part-list><score-part id="P1"><part-name>P</part-name></score-part></part-list>
   <part id="P1">$measures</part>
 </score-partwise>''';
 
 String _attrs({
   int div = 2,
   String time = '<time><beats>4</beats><beat-type>4</beat-type></time>',
-  int staves = 1,
-}) =>
-    '<attributes><divisions>$div</divisions>$time'
-    '${staves > 1 ? '<staves>$staves</staves>' : ''}</attributes>';
+}) => '<attributes><divisions>$div</divisions>$time</attributes>';
 
 String _n(
   String step,
@@ -148,6 +145,30 @@ void main() {
         _onsets(m),
         ['C4@0.000', 'D4@0.333', 'E4@0.667', 'F4@1.000', 'G4@0.667']..sort(),
       );
+    });
+  });
+
+  group('nested tuplets', () {
+    // LilyPond's MusicXML test 23d (MIT): a 5:4 of sixteenths inside a 3:2
+    // of eighths, whose notes declare `15:4` where their `<duration>` says
+    // 15:8. The duration decides; the bar used to come out a sixth short.
+    test('a ratio that contradicts <duration> yields to it', () {
+      String tm(int a, int n) =>
+          '<time-modification><actual-notes>$a</actual-notes>'
+          '<normal-notes>$n</normal-notes></time-modification>';
+      final e = _n('B', 4, 10, 'eighth', extra: tm(3, 2));
+      final s = _n('B', 4, 4, '16th', extra: tm(15, 4));
+      final xml = _doc('''
+<measure number="1">${_attrs(div: 30, time: '<time><beats>2</beats><beat-type>4</beat-type></time>')}
+  $e$e$s$s$s$s$s$e$e
+</measure>''');
+      final warnings = <String>[];
+      final m = MusicXMLParser.scoreFromMusicXML(
+        xml,
+        warnings: warnings,
+      ).allStaves.single.measures.single;
+      expect(_longestVoice(m), closeTo(0.5, 1e-9));
+      expect(warnings, isEmpty);
     });
   });
 
