@@ -1,0 +1,150 @@
+name: CLI release binaries
+
+# Native `notemus` executables (packages/notemus_cli), built with
+# `dart compile exe` on each platform and smoke-tested before they are kept.
+#
+#   * A `v*` tag (the same tag publish.yml releases to pub.dev) builds them and
+#     attaches them to that tag's GitHub release. If the release does not exist
+#     yet, a DRAFT release is created for a maintainer to review and publish.
+#   * A pull request that touches the CLI or this file, and a manual
+#     `workflow_dispatch`, only build, test and upload them as workflow
+#     artifacts. Nothing is released or published from those runs: the attach
+#     job is guarded on a tag push.
+#
+# `workflow_dispatch` can only be started once this file is on the default
+# branch (GitHub's rule); until then the pull_request trigger is what proves
+# the build.
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+  pull_request:
+    paths:
+      - 'packages/notemus_cli/**'
+      - 'packages/notemus_core/lib/**'
+      - '.github/workflows/cli-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-release-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: notemus ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            os: ubuntu-latest
+          - target: macos-arm64
+            os: macos-latest
+          - target: macos-x64
+            os: macos-15-intel
+          - target: windows-x64
+            os: windows-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # The workspace root is a Flutter package, so resolving notemus_cli
+      # needs the Flutter SDK even though the CLI itself is pure Dart.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Compile
+        shell: bash
+        run: |
+          version="$(sed -n 's/^version:[[:space:]]*//p' packages/notemus_cli/pubspec.yaml | tr -d '[:space:]')"
+          exe=notemus
+          if [ "$RUNNER_OS" = "Windows" ]; then exe=notemus.exe; fi
+          mkdir -p "$RUNNER_TEMP/dist"
+          dart compile exe packages/notemus_cli/bin/notemus.dart -o "$RUNNER_TEMP/dist/$exe"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "EXE=$exe" >> "$GITHUB_ENV"
+
+      - name: Smoke test
+        working-directory: packages/notemus_cli
+        shell: bash
+        run: tool/smoke_test.sh "$RUNNER_TEMP/dist/$EXE"
+
+      - name: Archive
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/dist"
+          cp "$GITHUB_WORKSPACE/packages/notemus_cli/LICENSE" LICENSE
+          cp "$GITHUB_WORKSPACE/packages/notemus_cli/README.md" README.md
+          name="notemus-$VERSION-${{ matrix.target }}"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z a -tzip "$name.zip" "$EXE" LICENSE README.md > /dev/null
+            archive="$name.zip"
+          else
+            tar -czf "$name.tar.gz" "$EXE" LICENSE README.md
+            archive="$name.tar.gz"
+          fi
+          if command -v sha256sum > /dev/null; then
+            sha256sum "$archive" > "$archive.sha256"
+          else
+            shasum -a 256 "$archive" > "$archive.sha256"
+          fi
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notemus-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/dist/${{ env.ARCHIVE }}
+            ${{ runner.temp }}/dist/${{ env.ARCHIVE }}.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  attach:
+    name: Attach to the GitHub release
+    needs: build
+    # The only job that touches a release, and only for a version tag.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tag matches the CLI version
+        shell: bash
+        run: |
+          version="$(sed -n 's/^version:[[:space:]]*//p' packages/notemus_cli/pubspec.yaml | tr -d '[:space:]')"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match packages/notemus_cli/pubspec.yaml version ${version}"
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: notemus-*
+          merge-multiple: true
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          ls -l dist
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag \
+              --title "$GITHUB_REF_NAME" \
+              --notes "Native notemus executables. Review, then publish this draft."
+          fi
