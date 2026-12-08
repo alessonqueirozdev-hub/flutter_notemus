@@ -14,18 +14,29 @@ name: Publish to pub.dev
 # has to point at a commit that already contains it: a tag on an older commit
 # starts no run at all.
 #
-# Two packages, one order. flutter_notemus depends on notemus_core
-# (packages/notemus_core), released in lockstep with the same version, so the
-# core has to be on pub.dev BEFORE flutter_notemus is published, or no one
-# could resolve it. This workflow publishes flutter_notemus only, and checks
-# that order first. The core is published by hand, from packages/notemus_core:
+# Three packages, one version, one order. They are released in lockstep:
+#
+#   1. notemus_core   (packages/notemus_core)  - the pure-Dart core
+#   2. notemus_cli    (packages/notemus_cli)   - the `notemus` command, which
+#                                                depends on notemus_core
+#   3. flutter_notemus (this directory)        - depends on notemus_core
+#
+# notemus_core has to be on pub.dev BEFORE either of the others is published,
+# or no one could resolve them. This workflow publishes flutter_notemus only,
+# and checks that the core is there first. The core and the CLI are published
+# by hand, in that order:
 #
 #   cd packages/notemus_core && dart pub publish
+#   cd packages/notemus_cli && dart pub publish
 #
-# Its first upload cannot be automated: pub.dev offers "Automated publishing"
-# only on the admin page of a package that already exists. Once it does, the
-# core can get a workflow of its own (with its own tag pattern, such as
-# `notemus_core-v{{version}}`), and this check stays as the guard.
+# Their first uploads cannot be automated: pub.dev offers "Automated
+# publishing" only on the admin page of a package that already exists. Once
+# they do, each can get a workflow of its own (with its own tag pattern, such
+# as `notemus_core-v{{version}}`), and this check stays as the guard.
+#
+# The same `v*` tag also starts .github/workflows/cli-release.yml, which builds
+# the native `notemus` executables and attaches them to the GitHub release.
+# It publishes nothing to pub.dev.
 on:
   push:
     tags:

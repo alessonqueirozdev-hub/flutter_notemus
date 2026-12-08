@@ -1,0 +1,15 @@
+%abc-2.1
+X:1
+T:First Tune
+C:Trad.
+M:4/4
+L:1/8
+Q:1/4=120
+K:D
+|: D2 F2 A2 d2 | c2 B2 A4 :|
+X:2
+T:Second Tune
+M:6/8
+L:1/8
+K:Em
+E2 G B2 e | d2 B A3 |]

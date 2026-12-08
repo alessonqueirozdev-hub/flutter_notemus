@@ -32,6 +32,18 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   per corpus pass against 6.2-7.1 ms). Rasterized by Chrome, the SVG differs
   from the PNG export by at most 0.10 % of its ink.
 
+### Added — `notemus`, the command-line tool (`packages/notemus_cli`)
+
+- A third workspace package, pure Dart, released in lockstep with
+  `notemus_core` and `flutter_notemus`. Its commands are `info`, `convert`
+  (every core format to every other, generic over `NotationFileFormat`),
+  `timeline` (repeats, endings, D.C., D.S., Fine and Coda followed; text,
+  CSV or JSON), `midi`, `validate` (exit 0/1/2 for CI, with globs and
+  directories) and `render`. `render` is an extension point; until the
+  pure-Dart SVG writer lands it reports "not available yet". Prebuilt
+  binaries for Linux, macOS and Windows are attached to GitHub releases by
+  `.github/workflows/cli-release.yml`. See `packages/notemus_cli/CHANGELOG.md`.
+
 ### Added — Humdrum **kern import and export
 
 - `KernParser` reads Humdrum `**kern` (spines and manipulators, voices,

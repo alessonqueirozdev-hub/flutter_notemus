@@ -1,0 +1,104 @@
+{
+  "file": "test/fixtures/repeats.musicxml",
+  "format": "musicXml",
+  "formatDetectedBy": "extension",
+  "title": "Repeat Study",
+  "subtitle": null,
+  "composer": "A. Notemus",
+  "arranger": null,
+  "lyricist": null,
+  "copyright": "Public domain",
+  "metadata": {
+    "transpositions": [
+      {
+        "partId": "P1",
+        "staffIndex": 0,
+        "diatonic": -1,
+        "chromatic": -2,
+        "octaveChange": 0,
+        "double": false,
+        "doubleAbove": false
+      }
+    ]
+  },
+  "parts": [
+    {
+      "number": 1,
+      "name": "Clarinet in B-flat",
+      "abbreviation": null,
+      "staves": [
+        {
+          "number": 1,
+          "name": "Clarinet in B-flat",
+          "clef": "treble",
+          "lines": 5,
+          "transposition": {
+            "semitones": -2,
+            "chromatic": -2,
+            "diatonic": -1,
+            "octaveChange": 0
+          }
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "name": "Piano",
+      "abbreviation": null,
+      "staves": [
+        {
+          "number": 2,
+          "name": null,
+          "clef": "treble",
+          "lines": 5
+        },
+        {
+          "number": 3,
+          "name": null,
+          "clef": "bass",
+          "lines": 5
+        }
+      ]
+    }
+  ],
+  "keys": [
+    {
+      "bar": 1,
+      "fifths": 3,
+      "mode": null,
+      "name": "A major (3 sharps)"
+    }
+  ],
+  "meters": [
+    {
+      "bar": 1,
+      "signature": "3/4",
+      "numerator": 3,
+      "denominator": 4
+    }
+  ],
+  "tempos": [
+    {
+      "bar": 1,
+      "bpm": 90,
+      "beatUnit": "quarter",
+      "text": null
+    }
+  ],
+  "counts": {
+    "parts": 2,
+    "staves": 3,
+    "measures": 6,
+    "notes": 32,
+    "graceNotes": 0,
+    "chords": 6,
+    "rests": 7,
+    "tuplets": 0
+  },
+  "duration": {
+    "playedMeasures": 9,
+    "quarters": 27.0,
+    "seconds": 18.0
+  },
+  "warnings": []
+}
