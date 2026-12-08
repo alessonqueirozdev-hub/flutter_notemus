@@ -132,4 +132,62 @@ void main() {
       }
     }
   });
+
+  test("a beam clears the other voice's noteheads under it", () {
+    // Voice 1 beams G4-A4 eighths with stems up; voice 2 holds a high chord
+    // (E5-G5) right under where that beam would go. Clearing only its own
+    // heads, the beam ran through the chord.
+    final upper = [
+      for (final step in ['G', 'A', 'G', 'A'])
+        Note(
+          pitch: Pitch(step: step, octave: 4),
+          duration: const Duration(DurationType.eighth),
+          voice: 1,
+        ),
+    ];
+    final chordNotes = [
+      Note(
+        pitch: const Pitch(step: 'E', octave: 5),
+        duration: const Duration(DurationType.half),
+      ),
+      Note(
+        pitch: const Pitch(step: 'G', octave: 5),
+        duration: const Duration(DurationType.half),
+      ),
+    ];
+    final measure = MultiVoiceMeasure()
+      ..elements.add(Clef(clefType: ClefType.treble))
+      ..elements.add(TimeSignature(numerator: 2, denominator: 4))
+      ..addVoice(Voice(number: 1, elements: upper))
+      ..addVoice(
+        Voice(
+          number: 2,
+          elements: [
+            Chord(
+              notes: chordNotes,
+              duration: const Duration(DurationType.half),
+            ),
+          ],
+        ),
+      );
+    final engine = LayoutEngine(
+      Staff(measures: [measure]),
+      availableWidth: 800,
+      metadata: metrics,
+      staffSpace: ss,
+    );
+    engine.layout();
+    final group = engine.advancedBeamGroups.firstWhere(
+      (g) => g.notes.contains(upper.first),
+    );
+    expect(group.stemDirection, StemDirection.up);
+    final xs = engine.noteXPositions;
+    final offset = group.leftX - xs[group.notes.first]!;
+    // The chord's top head is G5; the beam's inner edge (half a space below
+    // the outer edge for one beam) stays above it.
+    final topHeadY = engine.noteYPositions[chordNotes.last]!;
+    final chordX = xs[chordNotes.last]! + offset;
+    final beamInnerEdge = group.interpolateBeamY(chordX) + 0.5 * ss;
+    expect(beamInnerEdge, lessThanOrEqualTo(topHeadY - 0.5 * ss));
+  });
 }

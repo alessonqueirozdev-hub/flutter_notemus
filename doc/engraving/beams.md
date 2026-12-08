@@ -81,6 +81,14 @@ noteheads.
   stem longer than that is allowed only when no legal slant avoids it; the
   search below then prefers a steeper slant (up to 1.5 spaces past the
   table's, never past the width limit).
+- **Other voices.** In a bar with two or more voices on the staff, the
+  noteheads and rests of the other voices under the beam's span are
+  obstacles: the innermost beam clears each by a quarter space
+  (`kObstacleClearance`). Gould's two-part writing keeps the parts' beams off
+  each other's notes. An obstacle that would lift the beam more than two and a
+  half spaces above where its own notes put it (`kMaximumObstacleLift`) is
+  ignored: parts that cross that far need an editorial fix, not an absurdly
+  long stem.
 - **Middle line.** When the stems point into the staff from notes far outside
   it, the innermost beam reaches the middle line, measured at the middle of
   the group (Gould: stems of notes on ledger lines extend to the middle
@@ -110,7 +118,8 @@ only one position works. The search checks every level.
 ideal slant, plus the steeper ones from section 3) and each height on the
 quarter-space grid above the lowest legal one:
 
-1. Reject it if any stem is shorter than the minimum.
+1. Reject it if any stem is shorter than the minimum, or if the beam does not
+   clear another voice's notehead or rest under it (section 3).
 2. Reject it if any end of any level breaks the quantization rule.
 3. Score the rest:
    `|height - ideal height| + 1.5 × |slant - ideal slant| + 3 × (total stem
@@ -146,5 +155,7 @@ quarter-space grid above the lowest legal one:
 
 - Dynamics, text and slurs read the beam from the `AdvancedBeamGroup`
   (`leftX`/`leftY`/`rightX`/`rightY`, `interpolateBeamY`) after alignment.
-- Rests inside a beamed group and tuplet numbers are placed by their own
-  renderers; the beam is placed from the notes only.
+- Rests are placed by `RestGlyphs.staffPositionFor` (voice 1 on the middle
+  line, voice 2 below it); a beam of another voice clears them, and the
+  automatic grouping never beams over a rest of its own voice. Tuplet
+  numerals and brackets clear the beam actually drawn (`TupletRenderer`).

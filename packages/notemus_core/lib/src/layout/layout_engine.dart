@@ -1639,6 +1639,57 @@ class LayoutEngine {
       }
     }
 
+    // What another voice puts under a beam, per bar: its noteheads and rests
+    // (doc/engraving/beams.md, section 3). Only polyphonic bars need it.
+    final obstaclesByMeasure =
+        <int, List<({int voice, BeamObstacle obstacle})>>{};
+    final headHalfWidth = _noteheadHalfWidthPixels();
+    for (final positioned in positionedElements) {
+      final voice = positioned.voiceNumber;
+      if (voice == null) continue;
+      if ((voicesByMeasure[positioned.measureIndex]?.length ?? 0) < 2) {
+        continue;
+      }
+      final list = obstaclesByMeasure[positioned.measureIndex] ??= [];
+      final element = positioned.element;
+      void head(Note note) {
+        final p = _noteStaffPositions[note];
+        final x = _noteXPositions[note];
+        if (p == null || x == null) return;
+        list.add((
+          voice: voice,
+          obstacle: (
+            x: x + headHalfWidth,
+            top: p / 2 + 0.5,
+            bottom: p / 2 - 0.5,
+          ),
+        ));
+      }
+
+      if (element is Note) {
+        head(element);
+      } else if (element is Chord) {
+        element.notes.forEach(head);
+      } else if (element is Rest) {
+        final box = metadata?.glyphBox(
+          RestGlyphs.glyphNameFor(element.duration.type),
+        );
+        if (box == null) continue;
+        final p = RestGlyphs.staffPositionFor(
+          element.duration.type,
+          voiceNumber: voice,
+        );
+        list.add((
+          voice: voice,
+          obstacle: (
+            x: positioned.position.dx + box.width * staffSpace / 2,
+            top: p / 2 + box.northEast.dy,
+            bottom: p / 2 + box.southWest.dy,
+          ),
+        ));
+      }
+    }
+
     final open = <int?, List<Note>>{};
     final openVoice = <int?, int?>{};
     final openMeasure = <int?, int>{};
@@ -1674,6 +1725,16 @@ class LayoutEngine {
                             ? beam_types.StemDirection.up
                             : beam_types.StemDirection.down)
                       : null,
+                  obstacles: polyphonic && voice != null
+                      ? [
+                          for (final o
+                              in obstaclesByMeasure[openMeasure[key]] ??
+                                  const <
+                                    ({int voice, BeamObstacle obstacle})
+                                  >[])
+                            if (o.voice != voice) o.obstacle,
+                        ]
+                      : const [],
                 );
                 _advancedBeamGroups.add(advancedGroup);
               } catch (_) {
@@ -1685,6 +1746,16 @@ class LayoutEngine {
           open.remove(key);
       }
     }
+  }
+
+  /// Half the width of a black notehead, in pixels: where an obstacle's
+  /// centre sits relative to the note X the layout registers.
+  double _noteheadHalfWidthPixels() {
+    final width =
+        metadata?.glyphBox('noteheadBlack')?.width ??
+        metadata?.glyphAdvanceWidth('noteheadBlack') ??
+        1.18;
+    return width * staffSpace / 2;
   }
 
   /// Justifica horizontalmente os measures for preencher a width disponível

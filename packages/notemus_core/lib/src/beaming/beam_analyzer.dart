@@ -36,6 +36,7 @@ class BeamAnalyzer {
     Map<Note, int>? noteStaffPositions,
     Map<Note, double>? noteYPositions, // absolute Y in pixels
     StemDirection? stemDirection,
+    List<BeamObstacle> obstacles = const [],
   }) {
     if (notes.isEmpty) {
       throw ArgumentError('Beam group cannot be empty');
@@ -53,6 +54,7 @@ class BeamAnalyzer {
       noteStaffPositions,
       noteYPositions,
       stemXPositions,
+      obstacles,
     );
     _analyzeSecondaryBeams(group, timeSignature);
     return group;
@@ -187,6 +189,7 @@ class BeamAnalyzer {
     Map<Note, int>? noteStaffPositions,
     Map<Note, double>? noteYPositions, // absolute Y in pixels
     List<double> stemXPositions,
+    List<BeamObstacle> obstacles,
   ) {
     if (noteStaffPositions == null || noteStaffPositions.isEmpty) {
       throw ArgumentError(
@@ -233,6 +236,10 @@ class BeamAnalyzer {
       ],
       stemUp: stemUp,
       beamCount: maxBeams,
+      obstacles: [
+        for (final o in obstacles)
+          (x: o.x / staffSpace, reach: stemUp ? o.top : -o.bottom),
+      ],
     );
 
     // Heights are measured from the middle line, which every notehead of the
@@ -263,6 +270,18 @@ class BeamAnalyzer {
 
   /// Grid the beam ends are placed on, in staff spaces.
   static const double kBeamQuantum = 0.25;
+
+  /// White space, in staff spaces, between a beam and a notehead or rest of
+  /// another voice under it.
+  static const double kObstacleClearance = 0.25;
+
+  /// How far, in staff spaces, another voice may push a beam away from its
+  /// own notes before the beam gives up clearing it.
+  static const double kMaximumObstacleLift = 2.5;
+
+  /// How far past the outer stems, in staff spaces, an obstacle still counts
+  /// as under the beam (about a notehead).
+  static const double kObstacleReachX = 1.0;
 
   /// The slant, in staff spaces of HEIGHT (positive = the beam rises from left
   /// to right), that a group with these staff positions and this width should
@@ -353,6 +372,7 @@ class BeamAnalyzer {
     required List<double> stemXSpaces,
     required bool stemUp,
     required int beamCount,
+    List<({double x, double reach})> obstacles = const [],
   }) {
     final n = staffPositions.length;
     final beams = math.max(1, beamCount);
@@ -406,6 +426,8 @@ class BeamAnalyzer {
     // Middle-line rule: an outer edge this high puts the innermost beam's
     // centre on the middle line.
     final innermostOffset = thickness / 2 + (beams - 1) * stack;
+    // From the outer edge to the inner edge of the whole stack.
+    final innerDepth = thickness + (beams - 1) * stack;
     final half = thickness / 2;
     // A level whose centre is farther than this from the middle line is clear
     // of the staff and needs no quantization (see [isQuantizedBeamCentre]).
@@ -445,7 +467,25 @@ class BeamAnalyzer {
         // Lowest base (outer edge at the first stem) that keeps every stem at
         // least the minimum, and the one that gives the nearest note the
         // standard length.
-        final floor = floorOffset + minStem;
+        var floor = floorOffset + minStem;
+        // Another voice's noteheads and rests under the beam: the innermost
+        // beam clears each by [kObstacleClearance], unless that would lift
+        // the beam more than [kMaximumObstacleLift] (two parts crossing that
+        // far are better served by a collision than by absurd stems).
+        if (obstacles.isNotEmpty) {
+          final noteFloor = floor;
+          for (final o in obstacles) {
+            if (o.x < x0 - kObstacleReachX ||
+                o.x > x0 + width + kObstacleReachX) {
+              continue;
+            }
+            final at = o.x.clamp(x0, x0 + width) - x0;
+            final need = o.reach + kObstacleClearance + innerDepth - slope * at;
+            if (need > floor && need - noteFloor <= kMaximumObstacleLift) {
+              floor = need;
+            }
+          }
+        }
         // The innermost beam reaches the middle line at the group's centre.
         final middleLineBase = innermostOffset - slope * width / 2;
         final idealBase = math.max(
@@ -760,3 +800,11 @@ class BeamAnalyzer {
     };
   }
 }
+
+/// Something of another voice that a beam has to clear: a notehead or a rest.
+///
+/// [x] is the horizontal centre, in the same pixel space as the note X
+/// positions handed to [BeamAnalyzer.analyzeAdvancedBeamGroup]; [top] and
+/// [bottom] are its vertical extent in staff spaces above the middle line
+/// (up is positive).
+typedef BeamObstacle = ({double x, double top, double bottom});

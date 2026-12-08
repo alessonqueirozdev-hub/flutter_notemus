@@ -19,8 +19,9 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   and the tuplet numeral and bracket clear the beam actually drawn. See the
   `notemus_core` changelog.
 - In a bar with two voices on one staff, a beamed group's stems follow its
-  voice (odd up, even down), like unbeamed notes. A low second voice was
-  beamed upwards through the first voice's noteheads.
+  voice (odd up, even down), like unbeamed notes, and its beam clears the
+  other voices' noteheads and rests under it. A low second voice was beamed
+  upwards through the first voice's noteheads.
 - An eighth-note chord is a beat of the beaming timeline: the notes on either
   side of it are no longer beamed together over it.
 - Cross-staff (kneed) beams sit halfway between the lowest notehead on the
