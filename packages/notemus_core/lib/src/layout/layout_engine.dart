@@ -3829,7 +3829,9 @@ class LayoutEngine {
           .fold<int>(0, (a, b) => a > b ? a : b);
       return sung > 0 ? staffSpace * (4.0 + 1.1 * sung) : staffSpace * 2.2;
     }
-    if (element is Dynamic) return staffSpace * 4.5;
+    if (element is Dynamic) {
+      return _dynamicAbove(element) ? staffSpace * 2.0 : staffSpace * 4.5;
+    }
     if (element is Rest) return staffSpace * 2.2;
     return staffSpace * 2.0;
   }
@@ -3875,6 +3877,31 @@ class LayoutEngine {
       }
     }
     return 0.0;
+  }
+
+  /// Whether [dynamic] is drawn above the staff: its own placement, else the
+  /// renderer's default (`MarkPlacementStyle.dynamicsAboveVocalStaves`):
+  /// above a staff that carries lyrics.
+  bool _dynamicAbove(Dynamic dynamic) {
+    if (!dynamic.visible) return false;
+    final placement = dynamic.placement;
+    if (placement != null) return placement == TextPlacement.above;
+    return _staffIsSung;
+  }
+
+  late final bool _staffIsSung = staff.measures.any(
+    (measure) =>
+        (measure is MultiVoiceMeasure ? measure.allElements : measure.elements)
+            .any(_isSungElement),
+  );
+
+  static bool _isSungElement(MusicalElement element) {
+    if (element is Note) return element.syllables?.isNotEmpty ?? false;
+    if (element is Chord) {
+      return element.notes.any((n) => n.syllables?.isNotEmpty ?? false);
+    }
+    if (element is Tuplet) return element.elements.any(_isSungElement);
+    return false;
   }
 
   /// Stacking level for each mark that floats ABOVE the staff, per system.
@@ -3975,6 +4002,10 @@ class LayoutEngine {
       }
     }
     if (element is TempoMark && !element.visible) return staffSpace * 2.0;
+    if (element is Dynamic) {
+      // Centre 2.2 staff spaces above the top line, plus the letters.
+      return _dynamicAbove(element) ? staffSpace * 5.0 : staffSpace * 2.0;
+    }
     if (element is TempoMark) {
       // 5.0 was not enough and never had been: a tempo mark's centre sits 3.95
       // staff spaces above the top line, and the metronome NOTE GLYPH drawn
