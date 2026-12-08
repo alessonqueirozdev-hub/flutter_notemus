@@ -1,0 +1,251 @@
+// lib/src/rendering/deferred_marks.dart
+//
+// Marks that float outside the staff (dynamics, hairpins, expression, tempo
+// and rehearsal text, lyrics) are not drawn where the renderers meet them.
+// While `StaffRenderer.renderStaff` draws everything else, the renderers hand
+// each such mark to [DeferredMarks.current] instead; once the staff's ink is
+// known, [DeferredMarks.resolveAndPaint] measures every mark, places it with
+// `MarkPlacer` (notemus_core) and only then paints it.
+//
+// The collector is reached through a static, not threaded through the dozen
+// renderer constructors that can draw a dynamic or a syllable: painting is
+// synchronous and single-threaded, and `renderStaff` installs and removes it
+// around its own body (restoring any outer one).
+
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter/painting.dart';
+import 'package:notemus_core/notemus_core.dart' as core;
+
+import '../export/display_list_canvas.dart';
+import '../../core/core.dart' show TextPlacement;
+import '../smufl/smufl_metadata_loader.dart';
+import '../theme/mark_placement_style.dart';
+import 'ink_tracking_canvas.dart';
+
+/// Paints a mark on [canvas], moved down by [dy] (up when negative).
+typedef MarkPainter = void Function(Canvas canvas, double dy);
+
+/// One postponed mark.
+class DeferredMark {
+  DeferredMark({
+    required this.kind,
+    required this.side,
+    required this.painter,
+    this.scope,
+    this.alignable = true,
+    this.hairpinStart,
+    this.hairpinLength,
+  });
+
+  final core.MarkKind kind;
+  final core.MarkSide side;
+
+  /// Draws the mark. Not final: [DeferredMarks.add] wraps it in the canvas
+  /// transform the renderer reported it under.
+  MarkPainter painter;
+
+  /// The display-list element scope the mark is painted in, so a vector
+  /// export still knows what it is.
+  final ({String kind, Object? source, Map<String, String> data})? scope;
+
+  final bool alignable;
+
+  /// For a hairpin: where it starts and how long it is. [DeferredMarks]
+  /// shortens it so it does not run into the dynamics at either end, and the
+  /// painter reads the values back.
+  double? hairpinStart;
+  double? hairpinLength;
+
+  /// Ink box at offset zero (set while resolving).
+  core.Rect2D? box;
+
+  /// Offset chosen by the placer.
+  double dy = 0.0;
+}
+
+/// The collector for one `renderStaff` call.
+class DeferredMarks {
+  DeferredMarks({
+    required this.target,
+    required this.metadata,
+    required this.staffSpace,
+    required this.style,
+    this.vocal = false,
+  });
+
+  /// The collector the renderers report to, or null when marks are drawn in
+  /// place (no staff renderer is collecting).
+  static DeferredMarks? current;
+
+  /// The canvas whose marks are collected. A renderer drawing on any other
+  /// canvas — the measuring canvas, the final paint — draws for real.
+  final InkTrackingCanvas target;
+
+  final SmuflMetadata metadata;
+  final double staffSpace;
+  final MarkPlacementStyle style;
+
+  /// Whether the staff carries lyrics in this system.
+  final bool vocal;
+
+  /// The side a dynamic goes on: the source's own placement, else above a
+  /// sung staff (when [MarkPlacementStyle.dynamicsAboveVocalStaves]) and
+  /// below any other.
+  core.MarkSide sideForDynamic(TextPlacement? placement) => switch (placement) {
+    TextPlacement.above => core.MarkSide.above,
+    TextPlacement.below => core.MarkSide.below,
+    _ =>
+      vocal && style.dynamicsAboveVocalStaves
+          ? core.MarkSide.above
+          : core.MarkSide.below,
+  };
+
+  /// The display-list scope for a mark owned by [source]: the standalone
+  /// element being rendered when there is one, else a scope of its own.
+  ({String kind, Object? source, Map<String, String> data}) scopeFor(
+    String kind,
+    Object source,
+  ) {
+    final scope = elementScope;
+    if (scope != null && identical(scope.source, source)) return scope;
+    return (kind: kind, source: source, data: const <String, String>{});
+  }
+
+  final List<DeferredMark> marks = <DeferredMark>[];
+
+  /// Scope for the marks added while a standalone element is being rendered
+  /// (set by `StaffRenderer` around the element).
+  ({String kind, Object? source, Map<String, String> data})? elementScope;
+
+  /// Vertical offset applied to the lyric lines, for the passes that draw
+  /// hyphens and melisma lines after the syllables.
+  double lyricDy = 0.0;
+
+  /// Whether a renderer drawing on [canvas] should hand its mark over.
+  bool collects(Canvas canvas) => identical(canvas, target);
+
+  /// Collects [mark]. A renderer that moved the canvas before reporting it
+  /// (a `translate` around a group) gets the same move when it is painted.
+  void add(DeferredMark mark) {
+    final t = target.currentTransform;
+    if (t.a == 1 && t.b == 0 && t.c == 0 && t.d == 1 && t.e == 0 && t.f == 0) {
+      marks.add(mark);
+      return;
+    }
+    final inner = mark.painter;
+    mark.painter = (canvas, dy) {
+      canvas.save();
+      canvas.transform(
+        Float64List.fromList([
+          t.a, t.b, 0, 0, //
+          t.c, t.d, 0, 0, //
+          0, 0, 1, 0, //
+          t.e, t.f, 0, 1, //
+        ]),
+      );
+      inner(canvas, dy);
+      canvas.restore();
+    };
+    marks.add(mark);
+  }
+
+  /// Measures, places and paints every collected mark on [canvas].
+  void resolveAndPaint(
+    Canvas canvas, {
+    required core.InkProfile profile,
+    required core.MarkPlacementMetrics metrics,
+  }) {
+    if (marks.isEmpty) return;
+    final measure = (DeferredMark m) {
+      final probe = InkTrackingCanvas(
+        inner: null,
+        metadata: metadata,
+        resolution: staffSpace / 4,
+      );
+      m.painter(probe, 0.0);
+      return probe.bounds;
+    };
+
+    // Dynamics first: the hairpins are trimmed against them.
+    for (final m in marks) {
+      if (m.kind != core.MarkKind.hairpin) m.box = measure(m);
+    }
+    for (final m in marks) {
+      if (m.kind == core.MarkKind.hairpin) {
+        _trimHairpin(m);
+        m.box = measure(m);
+      }
+    }
+
+    final floating = <core.FloatingMark>[];
+    final owners = <core.FloatingMark, DeferredMark>{};
+    for (final m in marks) {
+      final box = m.box;
+      if (box == null) continue;
+      final f = core.FloatingMark(
+        kind: m.kind,
+        side: m.side,
+        box: box,
+        alignable: m.alignable,
+      );
+      floating.add(f);
+      owners[f] = m;
+    }
+    core.MarkPlacer(metrics).place(floating, profile);
+    for (final f in floating) {
+      owners[f]!.dy = f.dy;
+      if (f.kind == core.MarkKind.lyric) lyricDy = f.dy;
+    }
+
+    final rec = DisplayListCanvas.of(canvas);
+    for (final m in marks) {
+      if (m.box == null) continue;
+      final scope = m.scope;
+      if (scope != null) {
+        rec?.beginElement(scope.kind, source: scope.source, data: scope.data);
+      }
+      try {
+        m.painter(canvas, m.dy);
+      } finally {
+        if (scope != null) rec?.endElement();
+      }
+    }
+  }
+
+  /// Keeps a hairpin clear of the dynamics it connects (Gould: the hairpin
+  /// starts just after the dynamic that opens it and stops just before the
+  /// one that closes it).
+  void _trimHairpin(DeferredMark hairpin) {
+    final from = hairpin.hairpinStart;
+    final length = hairpin.hairpinLength;
+    if (from == null || length == null) return;
+    var start = from;
+    var end = from + length;
+    final gap = staffSpace * 0.5;
+    final minimum = staffSpace * 1.5;
+    for (final m in marks) {
+      if (m.kind != core.MarkKind.dynamic || m.side != hairpin.side) continue;
+      final box = m.box;
+      if (box == null) continue;
+      // The dynamic at the hairpin's own note.
+      if (box.left <= start + staffSpace * 0.5 && box.right > start) {
+        start = math.max(start, box.right + gap);
+      }
+      // The dynamic it runs into.
+      if (box.left > start &&
+          box.left < end + staffSpace * 0.5 &&
+          box.right > end - staffSpace * 3) {
+        end = math.min(end, box.left - gap);
+      }
+    }
+    if (end - start < minimum) {
+      // Not enough room between the two dynamics: keep the hairpin legible
+      // and let the placer's final pass separate what still touches.
+      end = start + minimum;
+    }
+    hairpin.hairpinStart = start;
+    hairpin.hairpinLength = end - start;
+  }
+}

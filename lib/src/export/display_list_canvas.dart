@@ -13,6 +13,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:notemus_core/notemus_core.dart' as core;
 
+import '../rendering/ink_tracking_canvas.dart';
+
 /// Paints [painter] at [offset] on [canvas].
 ///
 /// On a real canvas this is exactly `painter.paint(canvas, offset)`. On a
@@ -25,6 +27,14 @@ void paintTextPainter(
   Offset offset, {
   String? glyphName,
 }) {
+  // Unwrap ink tracking (see `InkTrackingCanvas`), recording the text's ink
+  // box on the way, then paint on whatever it wraps.
+  while (canvas is InkTrackingCanvas) {
+    canvas.recordText(painter, offset, glyphName: glyphName);
+    final inner = canvas.inner;
+    if (inner == null) return;
+    canvas = inner;
+  }
   if (canvas is DisplayListCanvas) {
     canvas.drawTextPainter(painter, offset, glyphName: glyphName);
     return;
@@ -96,8 +106,15 @@ class DisplayListCanvas implements Canvas {
   }
 
   /// The recorder [canvas] is, or null for a real canvas.
-  static DisplayListCanvas? of(Canvas canvas) =>
-      canvas is DisplayListCanvas ? canvas : null;
+  static DisplayListCanvas? of(Canvas canvas) {
+    var c = canvas;
+    while (c is InkTrackingCanvas) {
+      final inner = c.inner;
+      if (inner == null) return null;
+      c = inner;
+    }
+    return c is DisplayListCanvas ? c : null;
+  }
 
   /// Number of recorders currently open (see [newPath]).
   static int _recording = 0;

@@ -30,6 +30,11 @@ import 'staff_position_calculator.dart';
 import 'text_font.dart';
 import 'lyric_layout.dart';
 import '../export/display_list_canvas.dart';
+import 'deferred_marks.dart';
+import 'ink_tracking_canvas.dart';
+import 'package:notemus_core/notemus_core.dart'
+    as core
+    show InkProfile, MarkPlacementMetrics;
 
 class StaffRenderer {
   // CONSTANTES DE AJUSTE MANUAL
@@ -308,6 +313,110 @@ class StaffRenderer {
     bool renderMeasureNumbers = true,
     bool drawStaffLines = true,
   }) {
+    final style = theme.markPlacement;
+    if (!style.enabled) {
+      _renderStaffBody(
+        canvas,
+        elements,
+        size,
+        layoutEngine: layoutEngine,
+        renderBarlines: renderBarlines,
+        skipNotes: skipNotes,
+        renderMeasureNumbers: renderMeasureNumbers,
+        drawStaffLines: drawStaffLines,
+      );
+      return;
+    }
+
+    // Dynamics, hairpins, text and lyrics are placed against the ink the
+    // staff really carries (see `deferred_marks.dart`): everything else is
+    // drawn first through a canvas that records where its ink went, the
+    // floating marks are collected instead of drawn, and only then are they
+    // placed and painted.
+    final staffSpace = coordinates.staffSpace;
+    final profile = core.InkProfile(resolution: staffSpace / 4);
+    final tracker = InkTrackingCanvas(
+      inner: canvas,
+      metadata: metadata,
+      profile: profile,
+      resolution: staffSpace / 4,
+    );
+    final marks = DeferredMarks(
+      target: tracker,
+      metadata: metadata,
+      staffSpace: staffSpace,
+      style: style,
+      vocal: elements.any(_isSung),
+    );
+    final outer = DeferredMarks.current;
+    DeferredMarks.current = marks;
+    try {
+      _renderStaffBody(
+        tracker,
+        elements,
+        size,
+        layoutEngine: layoutEngine,
+        renderBarlines: renderBarlines,
+        skipNotes: skipNotes,
+        renderMeasureNumbers: renderMeasureNumbers,
+        drawStaffLines: drawStaffLines,
+        lyricExtras: false,
+      );
+    } finally {
+      DeferredMarks.current = outer;
+    }
+
+    marks.resolveAndPaint(
+      canvas,
+      profile: profile,
+      metrics: core.MarkPlacementMetrics(
+        staffTop: coordinates.getStaffLineY(5),
+        staffBottom: coordinates.getStaffLineY(1),
+        dynamicPadding: style.dynamicPadding * staffSpace,
+        textPadding: style.textPadding * staffSpace,
+        lyricPadding: style.lyricPadding * staffSpace,
+        horizontalPadding: style.horizontalPadding * staffSpace,
+        alignmentGap: style.alignmentGap * staffSpace,
+        alignDynamics: style.alignDynamics,
+        lyricsBelowDynamics: style.lyricsBelowDynamics,
+      ),
+    );
+
+    // Hyphens and melisma lines follow the lyric line wherever it went.
+    if (currentClef != null) {
+      final rec = DisplayListCanvas.of(canvas);
+      canvas.save();
+      canvas.translate(0, marks.lyricDy);
+      rec?.beginElement('lyricHyphen');
+      _renderLyricHyphens(canvas, elements);
+      rec?.endElement();
+      rec?.beginElement('melisma');
+      _renderMelismaLines(canvas, elements);
+      rec?.endElement();
+      canvas.restore();
+    }
+  }
+
+  static bool _isSung(PositionedElement positioned) {
+    final element = positioned.element;
+    if (element is Note) return element.syllables?.isNotEmpty ?? false;
+    if (element is Chord) {
+      return element.notes.any((n) => n.syllables?.isNotEmpty ?? false);
+    }
+    return false;
+  }
+
+  void _renderStaffBody(
+    Canvas canvas,
+    List<PositionedElement> elements,
+    Size size, {
+    LayoutEngine? layoutEngine,
+    bool renderBarlines = true,
+    Set<Note> skipNotes = const {},
+    bool renderMeasureNumbers = true,
+    bool drawStaffLines = true,
+    bool lyricExtras = true,
+  }) {
     _skipNotes = skipNotes;
     // Limpar set de notes beamed
     _notesInAdvancedBeams.clear();
@@ -346,9 +455,14 @@ class StaffRenderer {
     // and passes `drawStaffLines: false` for the marks it borrows from here.
     final rec = DisplayListCanvas.of(canvas);
     if (drawStaffLines) {
+      // The staff itself is not ink a mark has to clear: the placer keeps
+      // every mark outside the five lines anyway.
+      final tracker = canvas is InkTrackingCanvas ? canvas : null;
+      tracker?.tracking = false;
       rec?.beginElement('staffLines');
       _drawStaffLinesBySystem(canvas, elements);
       rec?.endElement();
+      tracker?.tracking = true;
     }
     currentClef = Clef(clefType: ClefType.treble); // Default clef
 
@@ -400,12 +514,14 @@ class StaffRenderer {
       rec?.beginElement('lines');
       _renderLineOrnaments(canvas, elements);
       rec?.endElement();
-      rec?.beginElement('lyricHyphen');
-      _renderLyricHyphens(canvas, elements);
-      rec?.endElement();
-      rec?.beginElement('melisma');
-      _renderMelismaLines(canvas, elements);
-      rec?.endElement();
+      if (lyricExtras) {
+        rec?.beginElement('lyricHyphen');
+        _renderLyricHyphens(canvas, elements);
+        rec?.endElement();
+        rec?.beginElement('melisma');
+        _renderMelismaLines(canvas, elements);
+        rec?.endElement();
+      }
 
       // Pular beams simples if temos advanced beams
       if (layoutEngine == null || layoutEngine.advancedBeamGroups.isEmpty) {
@@ -1129,6 +1245,37 @@ class StaffRenderer {
       return;
     }
     final element = positioned.element;
+    final marks = DeferredMarks.current;
+    if (marks != null &&
+        marks.collects(canvas) &&
+        (element is Dynamic || element is MusicText || element is TempoMark)) {
+      // The mark is painted later, by `DeferredMarks`, inside this scope.
+      marks.elementScope = (
+        kind: notemusElementKind(element),
+        source: element,
+        data: {
+          'system': '${positioned.system}',
+          if (positioned.measureIndex >= 0)
+            'measure': '${positioned.measureIndex + 1}',
+          'onset': '${positioned.onset}',
+          if (positioned.voiceNumber != null)
+            'voice': '${positioned.voiceNumber}',
+          ...notemusElementData(element),
+        },
+      );
+      try {
+        _renderElementBody(
+          canvas,
+          positioned,
+          allElements,
+          index,
+          renderBarlines: renderBarlines,
+        );
+      } finally {
+        marks.elementScope = null;
+      }
+      return;
+    }
     rec.beginElement(
       notemusElementKind(element),
       source: element,
