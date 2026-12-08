@@ -86,10 +86,10 @@ abstract final class Renderers {
       name: 'svg',
       extensions: ['svg'],
       unavailableReason:
-          'SVG output is not available yet: it needs the pure-Dart SVG '
-          'writer of notemus_core, which has not been released. Until then, '
-          'render from a Flutter app with flutter_notemus (ScoreRasterizer '
-          'for PNG, PdfExporter for PDF).',
+          'SVG output is not available yet. Engraving still measures and '
+          'draws text through dart:ui, so SVG will come through '
+          '`render --flutter` once flutter_notemus ships its vector export. '
+          'Until then, `render --flutter` writes PNG and PDF.',
     ),
     const UnavailableRenderer(
       name: 'pdf',
