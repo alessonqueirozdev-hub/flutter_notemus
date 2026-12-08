@@ -59,17 +59,11 @@ class RestRenderer extends BaseGlyphRenderer {
   /// Staff position the rest glyph hangs from / sits on, per Behind Bars
   /// (Gould p.109-110) and the SMuFL baseline convention documented in
   /// [render]. Even voice numbers are placed below the middle line.
-  static int staffPositionFor(DurationType durationType, {int? voiceNumber}) {
-    final isVoiceDown = voiceNumber != null && voiceNumber.isEven;
-    switch (durationType) {
-      case DurationType.whole:
-        return isVoiceDown ? -2 : 2;
-      case DurationType.half:
-        return isVoiceDown ? -4 : 0;
-      default:
-        return isVoiceDown ? -4 : 0;
-    }
-  }
+  ///
+  /// Delegates to [RestGlyphs.staffPositionFor], which the layout also reads
+  /// to keep beams of another voice clear of the rest.
+  static int staffPositionFor(DurationType durationType, {int? voiceNumber}) =>
+      RestGlyphs.staffPositionFor(durationType, voiceNumber: voiceNumber);
 
   void render(Canvas canvas, Rest rest, Offset position, {int? voiceNumber}) {
     String glyphName;

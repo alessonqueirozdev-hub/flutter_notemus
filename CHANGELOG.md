@@ -6,6 +6,30 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — beam placement follows the engraving rules
+
+- Beams are placed by the rules written out in `doc/engraving/beams.md`
+  (Gould, *Behind Bars*; Ross; SMuFL `engravingDefaults`): slant from the
+  interval and limited by the group's width, horizontal for concave groups,
+  equal end notes and alternating figures; the note nearest the beam gets a
+  standard stem and no stem is shorter than the minimum, so the beam clears
+  every notehead of the group; and wherever a beam lies on the staff its ends
+  straddle, sit on or hang from a line (quantization), never leaving a thin
+  wedge of white against a line. Beams inside tuplets follow the same rules,
+  and the tuplet numeral and bracket clear the beam actually drawn. See the
+  `notemus_core` changelog.
+- In a bar with two voices on one staff, a beamed group's stems follow its
+  voice (odd up, even down), like unbeamed notes, and its beam clears the
+  other voices' noteheads and rests under it. A low second voice was beamed
+  upwards through the first voice's noteheads.
+- An eighth-note chord is a beat of the beaming timeline: the notes on either
+  side of it are no longer beamed together over it.
+- Cross-staff (kneed) beams sit halfway between the lowest notehead on the
+  upper staff and the highest on the lower one, carry secondary beams for
+  sixteenths and shorter, and use the theme's beam colour. A group whose
+  notes all landed on one staff gets an ordinary beam instead of one drawn
+  through its noteheads.
+
 ### Fixed — grand-staff beams stay on their stems
 
 - On a grand staff, a sloped beam is no longer drawn away from its own stems
