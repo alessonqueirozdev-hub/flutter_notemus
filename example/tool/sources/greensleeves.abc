@@ -1,0 +1,16 @@
+%abc-2.1
+% Greensleeves, traditional English melody (16th century), public domain.
+% Lead sheet (melody and chord symbols) written for the flutter_notemus
+% playground, CC0-1.0.
+X:1
+T:Greensleeves
+C:Traditional
+R:Lead sheet
+M:6/8
+L:1/8
+Q:3/8=60
+K:Am
+A | "Am"c2 d e>fe | "G"d2 B G>AB | "Am"c2 A A>^GA | "E"B2 ^G E2 A |
+"Am"c2 d e>fe | "G"d2 B G>AB | "Am"c>BA "E"^G>FG | "Am"A3- A2 :|
+g | "C"g3 g>fe | "G"d2 B G>AB | "Am"c2 A A>^GA | "E"B2 ^G E3 |
+"C"g3 g>fe | "G"d2 B G>AB | "Am"c>BA "E"^G>FG | "Am"A3- A2 |]

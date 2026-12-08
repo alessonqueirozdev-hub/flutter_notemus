@@ -240,6 +240,17 @@ jobs:
         working-directory: example
         run: flutter analyze
 
+      # The example's widget tests: the playground (open, samples, deep
+      # links, export menu), a smoke test of every example page, and the
+      # Live Editor's seeds. test/_debug_complete_piece_test.dart is a layout
+      # probe, not a test, and does not finish; it is left out.
+      - name: Test
+        working-directory: example
+        run: >-
+          flutter test --reporter=expanded
+          test/playground_test.dart test/widget_test.dart
+          test/live_editor_test.dart
+
       - name: Build web (proves the showcase still compiles)
         working-directory: example
         run: flutter build web --release

@@ -6,6 +6,19 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — playback follows D.C., D.S., Fine and Coda
+
+- `MidiGenerationOptions.followJumps` (default false): `MidiMapper` and
+  `PlaybackPlan` also follow D.C., D.S., Fine, To Coda and Coda, not only
+  repeat barlines and endings. `MidiSequence.playedMeasures` and `noteSpans`
+  still name the written bars, with their repeat pass, so a playhead keeps
+  working. After a jump, repeats are not taken again and only the last
+  ending plays; a plain D.C./D.S. stops at Fine, else takes the coda.
+- `unfoldScore` returns the score in playing order (`UnfoldedScore`: a
+  linear score with no repeats or jumps left, and the written bar each
+  played bar comes from as a `PlayedBar`). It moved here from `notemus_cli`.
+  A repeat with no count plays as many times as its endings number.
+
 ### Added — Display list and pure-Dart SVG / PDF writers (ADR-006)
 
 - `DisplayList` and its commands (`DlLine`, `DlRect`, `DlOval`,

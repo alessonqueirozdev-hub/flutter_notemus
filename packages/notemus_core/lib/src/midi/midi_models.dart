@@ -283,6 +283,19 @@ class MidiGenerationOptions {
   /// precedence over [mutedStaves].
   final Set<int>? soloStaves;
 
+  /// When true, playback also follows D.C., D.S., Fine, To Coda and Coda
+  /// (see `unfoldScore`), not only repeat barlines and endings. The score is
+  /// unfolded into playing order before it is mapped, and
+  /// [MidiSequence.playedMeasures] and [MidiSequence.noteSpans] still name the
+  /// WRITTEN bars, with the pass through a repeat, so a playhead keeps working.
+  ///
+  /// The conventions are the usual ones: after a jump, repeats are not taken
+  /// again and only the last ending plays; a plain D.C./D.S. stops at Fine
+  /// when there is one, else takes the coda.
+  ///
+  /// Defaults to false, which keeps the historical behaviour.
+  final bool followJumps;
+
   const MidiGenerationOptions({
     this.ticksPerQuarter = 960,
     this.defaultBpm = 120,
@@ -308,6 +321,7 @@ class MidiGenerationOptions {
     this.soloVoices,
     this.mutedStaves = const <int>{},
     this.soloStaves,
+    this.followJumps = false,
   });
 
   /// Whether the voice numbered [voiceNumber] should sound.
@@ -354,6 +368,7 @@ class MidiGenerationOptions {
     Set<int>? soloVoices,
     Set<int>? mutedStaves,
     Set<int>? soloStaves,
+    bool? followJumps,
   }) {
     return MidiGenerationOptions(
       ticksPerQuarter: ticksPerQuarter ?? this.ticksPerQuarter,
@@ -380,6 +395,7 @@ class MidiGenerationOptions {
       soloVoices: soloVoices ?? this.soloVoices,
       mutedStaves: mutedStaves ?? this.mutedStaves,
       soloStaves: soloStaves ?? this.soloStaves,
+      followJumps: followJumps ?? this.followJumps,
     );
   }
 }

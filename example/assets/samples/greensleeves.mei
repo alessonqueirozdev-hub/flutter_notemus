@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mei meiversion="5.1" xmlns="http://www.music-encoding.org/ns/mei">
+  <meiHead>
+    <fileDesc>
+      <titleStmt>
+        <title>Greensleeves</title>
+        <composer>Traditional</composer>
+      </titleStmt>
+      <pubStmt/>
+    </fileDesc>
+    <encodingDesc>
+      <appInfo>
+        <application>
+          <name>Notemus</name>
+        </application>
+      </appInfo>
+    </encodingDesc>
+  </meiHead>
+  <music>
+    <body>
+      <mdiv>
+        <score>
+          <scoreDef>
+            <staffGrp bar.thru="false">
+              <staffDef n="1" lines="5" clef.shape="G" clef.line="2" keysig="0" key.mode="minor" meter.count="6" meter.unit="8"/>
+            </staffGrp>
+          </scoreDef>
+          <section>
+            <measure n="0" metcon="false">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="e1" pname="a" oct="4" dur="8"/>
+                </layer>
+              </staff>
+              <tempo staff="1" startid="#e1" mm="60" mm.unit="4" midi.bpm="60"/>
+            </measure>
+            <measure n="1">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="e2" pname="c" oct="5" dur="4"/>
+                  <note xml:id="e3" pname="d" oct="5" dur="8"/>
+                  <beam>
+                    <note xml:id="e4" pname="e" oct="5" dur="8" dots="1"/>
+                    <note xml:id="e5" pname="f" oct="5" dur="16"/>
+                    <note xml:id="e6" pname="e" oct="5" dur="8"/>
+                  </beam>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#e2">Am</harm>
+            </measure>
+            <measure n="2">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="e7" pname="d" oct="5" dur="4"/>
+                  <note xml:id="e8" pname="b" oct="4" dur="8"/>
+                  <beam>
+                    <note xml:id="e9" pname="g" oct="4" dur="8" dots="1"/>
+                    <note xml:id="ea" pname="a" oct="4" dur="16"/>
+                    <note xml:id="eb" pname="b" oct="4" dur="8"/>
+                  </beam>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#e7">G</harm>
+            </measure>
+            <measure n="3">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="ec" pname="c" oct="5" dur="4"/>
+                  <note xml:id="ed" pname="a" oct="4" dur="8"/>
+                  <beam>
+                    <note xml:id="ee" pname="a" oct="4" dur="8" dots="1"/>
+                    <note xml:id="ef" pname="g" oct="4" dur="16" accid="s"/>
+                    <note xml:id="eg" pname="a" oct="4" dur="8"/>
+                  </beam>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#ec">Am</harm>
+            </measure>
+            <measure n="4">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="eh" pname="b" oct="4" dur="4"/>
+                  <note xml:id="ei" pname="g" oct="4" dur="8" accid="s"/>
+                  <note xml:id="ej" pname="e" oct="4" dur="4"/>
+                  <note xml:id="ek" pname="a" oct="4" dur="8"/>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#eh">E</harm>
+            </measure>
+            <sb/>
+            <measure n="5">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="el" pname="c" oct="5" dur="4"/>
+                  <note xml:id="em" pname="d" oct="5" dur="8"/>
+                  <beam>
+                    <note xml:id="en" pname="e" oct="5" dur="8" dots="1"/>
+                    <note xml:id="eo" pname="f" oct="5" dur="16"/>
+                    <note xml:id="ep" pname="e" oct="5" dur="8"/>
+                  </beam>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#el">Am</harm>
+            </measure>
+            <measure n="6">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="eq" pname="d" oct="5" dur="4"/>
+                  <note xml:id="er" pname="b" oct="4" dur="8"/>
+                  <beam>
+                    <note xml:id="es" pname="g" oct="4" dur="8" dots="1"/>
+                    <note xml:id="et" pname="a" oct="4" dur="16"/>
+                    <note xml:id="eu" pname="b" oct="4" dur="8"/>
+                  </beam>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#eq">G</harm>
+            </measure>
+            <measure n="7">
+              <staff n="1">
+                <layer n="1">
+                  <beam>
+                    <note xml:id="ev" pname="c" oct="5" dur="8" dots="1"/>
+                    <note xml:id="ew" pname="b" oct="4" dur="16"/>
+                    <note xml:id="ex" pname="a" oct="4" dur="8"/>
+                  </beam>
+                  <beam>
+                    <note xml:id="ey" pname="g" oct="4" dur="8" dots="1" accid="s"/>
+                    <note xml:id="ez" pname="f" oct="4" dur="16"/>
+                    <note xml:id="e10" pname="g" oct="4" dur="8" accid.ges="s"/>
+                  </beam>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#ev">Am</harm>
+              <harm staff="1" startid="#ey">E</harm>
+            </measure>
+            <measure n="8" right="rptend">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="e11" pname="a" oct="4" dur="4" dots="1" tie="i"/>
+                  <note xml:id="e12" pname="a" oct="4" dur="4" tie="t"/>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#e11">Am</harm>
+            </measure>
+            <sb/>
+            <measure n="9">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="e13" pname="g" oct="5" dur="8"/>
+                </layer>
+              </staff>
+            </measure>
+            <measure n="10">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="e14" pname="g" oct="5" dur="4" dots="1"/>
+                  <beam>
+                    <note xml:id="e15" pname="g" oct="5" dur="8" dots="1"/>
+                    <note xml:id="e16" pname="f" oct="5" dur="16"/>
+                    <note xml:id="e17" pname="e" oct="5" dur="8"/>
+                  </beam>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#e14">C</harm>
+            </measure>
+            <measure n="11">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="e18" pname="d" oct="5" dur="4"/>
+                  <note xml:id="e19" pname="b" oct="4" dur="8"/>
+                  <beam>
+                    <note xml:id="e1a" pname="g" oct="4" dur="8" dots="1"/>
+                    <note xml:id="e1b" pname="a" oct="4" dur="16"/>
+                    <note xml:id="e1c" pname="b" oct="4" dur="8"/>
+                  </beam>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#e18">G</harm>
+            </measure>
+            <measure n="12">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="e1d" pname="c" oct="5" dur="4"/>
+                  <note xml:id="e1e" pname="a" oct="4" dur="8"/>
+                  <beam>
+                    <note xml:id="e1f" pname="a" oct="4" dur="8" dots="1"/>
+                    <note xml:id="e1g" pname="g" oct="4" dur="16" accid="s"/>
+                    <note xml:id="e1h" pname="a" oct="4" dur="8"/>
+                  </beam>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#e1d">Am</harm>
+            </measure>
+            <measure n="13">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="e1i" pname="b" oct="4" dur="4"/>
+                  <note xml:id="e1j" pname="g" oct="4" dur="8" accid="s"/>
+                  <note xml:id="e1k" pname="e" oct="4" dur="4" dots="1"/>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#e1i">E</harm>
+            </measure>
+            <sb/>
+            <measure n="14">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="e1l" pname="g" oct="5" dur="4" dots="1"/>
+                  <beam>
+                    <note xml:id="e1m" pname="g" oct="5" dur="8" dots="1"/>
+                    <note xml:id="e1n" pname="f" oct="5" dur="16"/>
+                    <note xml:id="e1o" pname="e" oct="5" dur="8"/>
+                  </beam>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#e1l">C</harm>
+            </measure>
+            <measure n="15">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="e1p" pname="d" oct="5" dur="4"/>
+                  <note xml:id="e1q" pname="b" oct="4" dur="8"/>
+                  <beam>
+                    <note xml:id="e1r" pname="g" oct="4" dur="8" dots="1"/>
+                    <note xml:id="e1s" pname="a" oct="4" dur="16"/>
+                    <note xml:id="e1t" pname="b" oct="4" dur="8"/>
+                  </beam>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#e1p">G</harm>
+            </measure>
+            <measure n="16">
+              <staff n="1">
+                <layer n="1">
+                  <beam>
+                    <note xml:id="e1u" pname="c" oct="5" dur="8" dots="1"/>
+                    <note xml:id="e1v" pname="b" oct="4" dur="16"/>
+                    <note xml:id="e1w" pname="a" oct="4" dur="8"/>
+                  </beam>
+                  <beam>
+                    <note xml:id="e1x" pname="g" oct="4" dur="8" dots="1" accid="s"/>
+                    <note xml:id="e1y" pname="f" oct="4" dur="16"/>
+                    <note xml:id="e1z" pname="g" oct="4" dur="8" accid.ges="s"/>
+                  </beam>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#e1u">Am</harm>
+              <harm staff="1" startid="#e1x">E</harm>
+            </measure>
+            <measure n="17" right="end">
+              <staff n="1">
+                <layer n="1">
+                  <note xml:id="e20" pname="a" oct="4" dur="4" dots="1" tie="i"/>
+                  <note xml:id="e21" pname="a" oct="4" dur="4" tie="t"/>
+                </layer>
+              </staff>
+              <harm staff="1" startid="#e20">Am</harm>
+            </measure>
+          </section>
+        </score>
+      </mdiv>
+    </body>
+  </music>
+</mei>
