@@ -337,12 +337,22 @@ List<List<double>> _flatten(
 /// Everything the exact collision rule needs from one recording, in staff
 /// spaces, plus the spacing rows read from it.
 class ExactExport {
-  ExactExport(this.list, this.fonts, this.metadata, this.staffSpace);
+  ExactExport(
+    this.list,
+    this.fonts,
+    this.metadata,
+    this.staffSpace,
+    this.systemRanges,
+  );
 
   final core.DisplayList list;
   final core.VectorFontSet fonts;
   final SmuflMetadata metadata;
   final double staffSpace;
+
+  /// First and last score measure of each system: the layout numbers
+  /// measures (and counts onsets) from the start of the system.
+  final List<({int start, int end})> systemRanges;
 
   /// Glyph outlines used, by `<family>:<codepoint>`, in em units (y up).
   final Map<String, List<List<double>>?> outlines = {};
@@ -429,9 +439,14 @@ class ExactExport {
       e.id,
       system,
       staff,
-      // 0-based measure index (the data attribute is 1-based), -1 unknown.
-      measure == null ? -1 : (int.tryParse(measure) ?? 0) - 1,
-      onsetWhole == null ? null : _r3(onsetWhole * 4),
+      // 0-based score measure index: the data attribute is 1-based and
+      // counts from the first measure of the system. Made score-wide here;
+      // the onset (whole notes from the start of the system) is made
+      // measure-relative in [build].
+      measure == null || system < 0 || system >= systemRanges.length
+          ? -1
+          : systemRanges[system].start + (int.tryParse(measure) ?? 1) - 1,
+      onsetWhole == null ? null : onsetWhole * 4,
       voice == null ? null : int.tryParse(voice),
       grace ? 1 : 0,
       // Beams carry their group: stems drawn by a beam painter belong to the
@@ -713,6 +728,24 @@ class ExactExport {
       }
       _shape(layer, owner, item);
     }
+    // Onsets from the start of each measure: the earliest event of the
+    // measure (in any staff) is its downbeat.
+    final starts = <(int, int), double>{};
+    for (final o in owners) {
+      final onset = o[5] as double?;
+      final measure = o[4]! as int;
+      if (onset == null || measure < 0) continue;
+      if (o[0] != 'note' && o[0] != 'chord' && o[0] != 'rest') continue;
+      final key = (o[2]! as int, measure);
+      final known = starts[key];
+      if (known == null || onset < known) starts[key] = onset;
+    }
+    for (final o in owners) {
+      final onset = o[5] as double?;
+      if (onset == null) continue;
+      final start = starts[(o[2]! as int, o[4]! as int)];
+      o[5] = start == null ? null : _r3(onset - start);
+    }
   }
 
   /// `[system, staff, x0, y0, x1, y1]` per drawn five-line staff, in sp.
@@ -936,7 +969,13 @@ class _Bench {
         // exporter does; the category of a glyph comes from its name.
         glyphNameOf: metadata.glyphNameForCodepoint,
       );
-      final export = ExactExport(list, fonts, metadata, staffSpace)..build();
+      final export = ExactExport(
+        list,
+        fonts,
+        metadata,
+        staffSpace,
+        painter.systemRanges,
+      )..build();
       result['recordMs'] = watch.elapsedMicroseconds / 1000.0;
       result['spacing'] = export.spacing;
       result['staffRects'] = export.staves;
@@ -1021,8 +1060,11 @@ class _Bench {
         )
         ..scale(ratio)
         ..translate(-rect.left, -rect.top)
-        ..clipRect(rect);
+        ..clipRect(rect)
+        // `paint` leaves its own translation on the canvas.
+        ..save();
       painter.paint(canvas, size);
+      canvas.restore();
       const colors = [Color(0xFFE0262B), Color(0xFF1F5FD6)];
       final marks = crop['marks']! as List<Object?>;
       for (var i = 0; i < marks.length && i < 2; i++) {
