@@ -160,6 +160,7 @@ class DeferredMarks {
     double belowOffset = 0.0,
     core.InkProfile? above,
     double aboveOffset = 0.0,
+    List<({double left, double right})> barlines = const [],
   }) {
     if (marks.isEmpty) return;
     final measure = (DeferredMark m) {
@@ -175,6 +176,42 @@ class DeferredMarks {
     // Dynamics first: the hairpins are trimmed against them.
     for (final m in marks) {
       if (m.kind != core.MarkKind.hairpin) m.box = measure(m);
+    }
+    // A barline crosses the whole height around the staff, so no vertical
+    // move gets a mark off it: a dynamic or a word that touches one is moved
+    // sideways, to the side of the barline its own centre is on.
+    if (barlines.isNotEmpty) {
+      final gap = staffSpace * 0.3;
+      for (final m in marks) {
+        if (m.kind == core.MarkKind.hairpin || m.kind == core.MarkKind.lyric) {
+          continue;
+        }
+        final box = m.box;
+        if (box == null) continue;
+        var dx = 0.0;
+        for (final bar in barlines) {
+          final left = box.left + dx, right = box.right + dx;
+          if (left >= bar.right + gap || right <= bar.left - gap) continue;
+          final centre = (left + right) / 2;
+          dx += centre >= (bar.left + bar.right) / 2
+              ? bar.right + gap - left
+              : bar.left - gap - right;
+        }
+        if (dx == 0.0) continue;
+        m.box = core.Rect2D.fromLTRB(
+          box.left + dx,
+          box.top,
+          box.right + dx,
+          box.bottom,
+        );
+        final inner = m.painter;
+        m.painter = (canvas, dy) {
+          canvas.save();
+          canvas.translate(dx, 0);
+          inner(canvas, dy);
+          canvas.restore();
+        };
+      }
     }
     for (final m in marks) {
       if (m.kind == core.MarkKind.hairpin) {

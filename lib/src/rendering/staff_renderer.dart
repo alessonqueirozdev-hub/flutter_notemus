@@ -430,10 +430,27 @@ class StaffRenderer {
     core.InkProfile? above,
     double aboveOffset = 0.0,
   }) {
+    final staffSpace = coordinates.staffSpace;
     marks.resolveAndPaint(
       canvas,
       profile: profile,
       metrics: _placementMetrics(marks.style),
+      barlines: [
+        for (final pe in elements)
+          if (pe.element case final Barline bar
+              when bar.type != BarlineType.none)
+            (
+              left: pe.position.dx - staffSpace * 0.25,
+              right:
+                  pe.position.dx +
+                  (bar.type == BarlineType.single ||
+                          bar.type == BarlineType.dashed ||
+                          bar.type == BarlineType.tick ||
+                          bar.type == BarlineType.short_
+                      ? staffSpace * 0.25
+                      : staffSpace * 1.1),
+            ),
+      ],
       below: below,
       belowOffset: belowOffset,
       above: above,
