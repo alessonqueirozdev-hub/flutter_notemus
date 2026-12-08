@@ -79,6 +79,21 @@ jobs:
         working-directory: packages/notemus_core
         run: dart test --exclude-tags fuzz --reporter=expanded
 
+      # packages/notemus_cli is pure Dart as well. Its tests run on all three
+      # platforms because a CLI is where path separators, line endings and
+      # glob expansion differ; the smoke test then runs every command on the
+      # compiled executable, the same binary the release workflow ships.
+      - name: Test notemus_cli (dart test, no Flutter)
+        working-directory: packages/notemus_cli
+        run: dart test --reporter=expanded
+
+      - name: Smoke-test the compiled notemus executable
+        working-directory: packages/notemus_cli
+        shell: bash
+        run: |
+          dart compile exe bin/notemus.dart -o "$RUNNER_TEMP/notemus.exe"
+          tool/smoke_test.sh "$RUNNER_TEMP/notemus.exe"
+
   # ---------------------------------------------------------------------------
   # Goldens run only on the platform they were recorded on. If you re-record
   # them on a different OS, change this and say so in the PR.
@@ -255,6 +270,10 @@ jobs:
         working-directory: packages/notemus_core
         run: dart analyze --fatal-infos
 
+      - name: Analyze notemus_cli (strict — infos are fatal)
+        working-directory: packages/notemus_cli
+        run: dart analyze --fatal-infos
+
       - name: Run the example on the Dart VM
         working-directory: packages/notemus_core
         run: dart run example/notemus_core_example.dart
@@ -342,6 +361,20 @@ jobs:
           set -e
           if grep -qE "^\* .*(error|Error)|found the following error" /tmp/dryrun-core.log; then
             echo "::error::pub publish --dry-run reported a validation error in notemus_core"
+            exit 1
+          fi
+          echo "No validation errors. Warnings and hints above are informational."
+
+      # Released right after the core, before flutter_notemus (see
+      # publish.yml). Same gate.
+      - name: pub publish --dry-run (notemus_cli)
+        working-directory: packages/notemus_cli
+        run: |
+          set +e
+          dart pub publish --dry-run 2>&1 | tee /tmp/dryrun-cli.log
+          set -e
+          if grep -qE "^\* .*(error|Error)|found the following error" /tmp/dryrun-cli.log; then
+            echo "::error::pub publish --dry-run reported a validation error in notemus_cli"
             exit 1
           fi
           echo "No validation errors. Warnings and hints above are informational."
