@@ -4,6 +4,7 @@
 // export menu offers every format the core writes.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 // ignore: deprecated_member_use
@@ -11,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_notemus/flutter_notemus.dart' hide Duration;
+import 'package:flutter_notemus_example/playground/export_targets.dart';
+import 'package:flutter_notemus_example/playground/exports.dart';
 import 'package:flutter_notemus_example/playground/host/playground_host.dart';
 import 'package:flutter_notemus_example/playground/playground_page.dart';
 import 'package:flutter_notemus_example/playground/samples.dart';
@@ -358,6 +361,33 @@ void main() {
     final back = NotationConverter.read(bytes, NotationFileFormat.musicXml);
     expect(back.title, 'Für Elise');
   });
+
+  for (final rendered in RenderedExport.values) {
+    testWidgets('the ${rendered.name} export renders the pages', (
+      tester,
+    ) async {
+      final bytes =
+          File('assets/samples/ode_to_joy.musicxml').readAsBytesSync();
+      final score = NotationConverter.read(bytes, NotationFileFormat.musicXml);
+      // Rasterising is real work on the engine, outside the fake clock.
+      final output = await tester.runAsync(
+        () => exportScore(
+          ExportTarget.rendered(rendered),
+          score,
+          pageFormat: const PageFormat(paper: PaperSize.letter),
+        ),
+      );
+
+      expect(output, isNotNull);
+      expect(output!.bytes.length, greaterThan(1000));
+      switch (rendered) {
+        case RenderedExport.pdf:
+          expect(String.fromCharCodes(output.bytes.take(5)), '%PDF-');
+        case RenderedExport.png:
+          expect(output.bytes.take(4), [0x89, 0x50, 0x4E, 0x47]);
+      }
+    });
+  }
 
   testWidgets('a Guitar Pro file offers tab and notation toggles and tracks', (
     tester,
