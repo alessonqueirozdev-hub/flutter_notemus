@@ -171,6 +171,15 @@ class GrandStaffPainter extends CustomPainter {
         for (final layout in _systems[systemIndex]) layout.elements,
       ], (_) => true);
 
+  /// The layout engine of every staff of system [systemIndex], after the
+  /// staves were aligned on the shared grid and justified: its
+  /// `advancedBeamGroups`, `noteXPositions` and `noteYPositions` are what the
+  /// staff renderers draw the beams from.
+  @visibleForTesting
+  List<LayoutEngine> alignedEngines(int systemIndex) => [
+    for (final layout in _systems[systemIndex]) layout.engine,
+  ];
+
   /// Number of wrapped systems this painter produced.
   ///
   /// Public because the PDF rasterizer reports it on each page it emits; it was
@@ -1496,11 +1505,8 @@ class GrandStaffPainter extends CustomPainter {
     double map(double x) => x <= start ? x : start + (x - start) * factor;
 
     final engines = [for (final l in layouts) l.engine];
-    // How far each note moved, so the beams can follow: a beam group keeps
-    // the x of its first and last note from layout time, and the renderer
-    // reads the beam's height there. Left alone, a stretched group's beam
-    // was extrapolated past its own ends and ran through the noteheads.
-    final shifts = <Note, double>{};
+    // `overrideNoteX` moves the ends of the beam groups anchored on each note
+    // too, so a stretched group's beam is not extrapolated past its own ends.
     for (var s = 0; s < layouts.length; s++) {
       final moved = <PositionedElement>[];
       for (final pe in layouts[s].elements) {
@@ -1511,14 +1517,12 @@ class GrandStaffPainter extends CustomPainter {
         final e = pe.element;
         final shift = nx - x;
         if (e is Note) {
-          shifts[e] = shift;
           for (final engine in engines) {
             final old = engine.noteXPositions[e];
             if (old != null) engine.overrideNoteX(e, old + shift);
           }
         } else if (e is Chord) {
           for (final note in e.notes) {
-            shifts[note] = shift;
             for (final engine in engines) {
               final old = engine.noteXPositions[note];
               if (old != null) engine.overrideNoteX(note, old + shift);
@@ -1529,13 +1533,6 @@ class GrandStaffPainter extends CustomPainter {
         }
       }
       layouts[s] = _StaffLayout(moved, layouts[s].engine);
-    }
-    for (final engine in engines) {
-      for (final group in engine.advancedBeamGroups) {
-        if (group.notes.isEmpty) continue;
-        group.leftX += shifts[group.notes.first] ?? 0.0;
-        group.rightX += shifts[group.notes.last] ?? 0.0;
-      }
     }
   }
 
@@ -1917,6 +1914,8 @@ class GrandStaffPainter extends CustomPainter {
       }
 
       final remapped = <PositionedElement>[];
+      // One snapshot per staff: the getter copies the map.
+      final noteXs = layouts[s].engine.noteXPositions;
       for (final pe in layouts[s].elements) {
         final nx = remap(pe.position.dx);
         remapped.add(pe.movedTo(Offset(nx, pe.position.dy)));
@@ -1924,8 +1923,12 @@ class GrandStaffPainter extends CustomPainter {
         if (pe.element is Note) {
           layouts[s].engine.overrideNoteX(pe.element as Note, nx);
         } else if (pe.element is Chord) {
+          // By the chord's own move, not to its origin: a head displaced
+          // across the stem (a second in the chord) keeps its offset.
+          final shift = nx - pe.position.dx;
           for (final n in (pe.element as Chord).notes) {
-            layouts[s].engine.overrideNoteX(n, nx);
+            final old = noteXs[n];
+            if (old != null) layouts[s].engine.overrideNoteX(n, old + shift);
           }
         } else if (pe.element is Tuplet) {
           // A tuplet's children sit on their own grid anchored on the tuplet;

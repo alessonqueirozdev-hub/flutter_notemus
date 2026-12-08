@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Fixed — `overrideNoteX` moves the beam ends with the note
+
+- `LayoutEngine.overrideNoteX` also moves the end of every
+  `AdvancedBeamGroup` anchored on the note (the left end on its first note,
+  the right end on its last), so a caller that moves notes after layout no
+  longer leaves a sloped beam extrapolated away from its stems.
+
 ### Added — LilyPond import and export
 
 - `LilyPondExporter.scoreToLilyPond` / `staffToLilyPond` write a

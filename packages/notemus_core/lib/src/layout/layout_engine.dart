@@ -1218,8 +1218,49 @@ class LayoutEngine {
   /// Overrides a note's horizontal position after layout (used by the
   /// multi-staff aligner so beams follow re-aligned noteheads). No-op for notes
   /// the engine never positioned.
+  ///
+  /// A beam group whose first or last note moves has that end of its beam
+  /// moved by the same amount, so the beam stays attached to its own stems.
+  /// Callers used to have to do that themselves, and the multi-staff aligner
+  /// did not: it moved the noteheads and left `leftX`/`rightX` where layout
+  /// had put them, so [AdvancedBeamGroup.interpolateBeamY] EXTRAPOLATED a
+  /// sloped beam to the new stem positions. Measured on Für Elise bar 3, the
+  /// left-hand group E2-E3-G#3 (an ascending 10th, so a steep beam) was moved
+  /// right by the alignment and its beam climbed far above its own stems, up
+  /// towards the treble staff.
   void overrideNoteX(Note note, double x) {
-    if (_noteXPositions.containsKey(note)) _noteXPositions[note] = x;
+    final old = _noteXPositions[note];
+    if (old == null) return;
+    _noteXPositions[note] = x;
+    final delta = x - old;
+    if (delta == 0) return;
+    for (final end in _beamEndsOf(note)) {
+      if (end.isLeft) {
+        end.group.leftX += delta;
+      } else {
+        end.group.rightX += delta;
+      }
+    }
+  }
+
+  /// The beam ends anchored on each note: the first note of a group anchors
+  /// its left end, the last note its right end. Built on first use after each
+  /// layout pass, so [overrideNoteX] stays O(1) per call even when the whole
+  /// score is aligned as one line.
+  Map<Note, List<({AdvancedBeamGroup group, bool isLeft})>>? _beamEnds;
+
+  List<({AdvancedBeamGroup group, bool isLeft})> _beamEndsOf(Note note) {
+    final ends = _beamEnds ??= () {
+      final map =
+          Map<Note, List<({AdvancedBeamGroup group, bool isLeft})>>.identity();
+      for (final group in _advancedBeamGroups) {
+        if (group.notes.isEmpty) continue;
+        (map[group.notes.first] ??= []).add((group: group, isLeft: true));
+        (map[group.notes.last] ??= []).add((group: group, isLeft: false));
+      }
+      return map;
+    }();
+    return ends[note] ?? const [];
   }
 
   /// Re-anchors every note inside [tuplet] after the tuplet itself has moved.
@@ -1284,6 +1325,7 @@ class LayoutEngine {
     // per frame.
     warnings.clear();
     _advancedBeamGroups.clear();
+    _beamEnds = null;
     _chordGeometryCache.clear();
     _widthClef = null;
     _widthOctaveShift = 0;
