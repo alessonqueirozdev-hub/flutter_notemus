@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — beamed chords
+
+- `BeamGrouper` beams chords like notes; `BeamGrouper.chordBeamKey` names the
+  note that stands for a chord in the beam maps (`LayoutEngine.beams`,
+  `beamOf`), and `AdvancedBeamGroup.stemStartY` / `stemNoteXOffset` record
+  where a chord's stem starts. Without a voice forcing it, a group's stem
+  direction counts every notehead of its chords.
+
 ### Changed — beam placement
 
 - `BeamAnalyzer` places the primary beam with a scored search on a

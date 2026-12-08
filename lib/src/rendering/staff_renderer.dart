@@ -5,6 +5,7 @@
 import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import '../../core/core.dart'; // 🆕 Tipos do core
+import '../layout/beam_grouper.dart';
 import '../layout/layout_engine.dart';
 import 'accidental_resolver.dart';
 import '../smufl/smufl_metadata_loader.dart';
@@ -232,6 +233,10 @@ class StaffRenderer {
 
   // Set de notes that are in advanced beam groups
   final Set<Note> _notesInAdvancedBeams = {};
+
+  /// Beam keys (`BeamGrouper.chordBeamKey`) of the chords whose stems the
+  /// beam pass draws in this [renderStaff] call.
+  final Set<Note> _beamedChordKeys = Set<Note>.identity();
   final Map<Note, Clef> _noteClefs = {};
 
   /// 8va/8vb displacement in force at each note, filled during the first pass.
@@ -339,6 +344,19 @@ class StaffRenderer {
     if (layoutEngine != null) {
       for (final group in layoutEngine.advancedBeamGroups) {
         _notesInAdvancedBeams.addAll(group.notes);
+      }
+    }
+    // Chords whose stem the beam pass draws: a member of a group that is
+    // drawn here (a group with a cross-staff note is not, and its chords keep
+    // their own stems).
+    _beamedChordKeys.clear();
+    if (layoutEngine != null) {
+      for (final group in layoutEngine.advancedBeamGroups) {
+        if (group.stemStartY.isEmpty) continue;
+        if (skipNotes.isNotEmpty && group.notes.any(skipNotes.contains)) {
+          continue;
+        }
+        _beamedChordKeys.addAll(group.stemStartY.keys);
       }
     }
 
@@ -1277,6 +1295,10 @@ class StaffRenderer {
         voiceNumber: positioned.voiceNumber,
         accidentalDecisions: _accidentalDecisions,
         extraOctaveShift: extraOctaveShift,
+        // A beamed chord's stem runs to the beam, drawn by the beam pass.
+        suppressStem:
+            element.notes.isNotEmpty &&
+            _beamedChordKeys.contains(BeamGrouper.chordBeamKey(element)),
       );
     } else if (element is Tuplet && currentClef != null) {
       _recordTupletOctaveShifts(element, extraOctaveShift);
