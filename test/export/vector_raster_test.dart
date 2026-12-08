@@ -1,7 +1,8 @@
-// Vector output (ADR-006): the SVG is checked for structure, and rasterized
-// by Chrome to compare against the PNG export of the same score at the same
-// scale. The raster comparison is skipped when Chrome is not installed (the
-// Linux CI runner has it).
+// Vector output (ADR-006): the SVG and the vector PDF are checked for
+// structure, and rasterized by an external renderer (Chrome for SVG,
+// pdftoppm for PDF) to compare against the PNG export of the same score at
+// the same scale. The raster comparisons are skipped when the renderer is not
+// installed; CI installs both on Linux.
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -29,6 +30,12 @@ String? _chrome() {
     if (r.exitCode == 0) return (r.stdout as String).trim();
   }
   return null;
+}
+
+String? _pdftoppm() {
+  if (!Platform.isLinux && !Platform.isMacOS) return null;
+  final r = Process.runSync('which', ['pdftoppm']);
+  return r.exitCode == 0 ? (r.stdout as String).trim() : null;
 }
 
 /// The text face the golden harness registers, embedded in the vector output
@@ -162,6 +169,35 @@ Future<Uint8List> _chromeRaster(
   }
 }
 
+Future<List<Uint8List>> _pdfRaster(
+  String pdftoppm,
+  Uint8List pdf,
+  int dpi,
+) async {
+  final dir = await Directory.systemTemp.createTemp('notemus_pdf_');
+  try {
+    File('${dir.path}/score.pdf').writeAsBytesSync(pdf);
+    final r = await Process.run(pdftoppm, [
+      '-r',
+      '$dpi',
+      '-png',
+      '${dir.path}/score.pdf',
+      '${dir.path}/page',
+    ]);
+    if (r.exitCode != 0) throw StateError('pdftoppm failed: ${r.stderr}');
+    final pages =
+        dir
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.png'))
+            .toList()
+          ..sort((x, y) => x.path.compareTo(y.path));
+    return [for (final p in pages) p.readAsBytesSync()];
+  } finally {
+    dir.deleteSync(recursive: true);
+  }
+}
+
 /// With NOTEMUS_VECTOR_OUT set, writes the SVG and both rasters (as PNG)
 /// there for inspection.
 Future<void> _dump(
@@ -205,6 +241,7 @@ const _rasterCases = [
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final chrome = _chrome();
+  final pdftoppm = _pdftoppm();
   late Map<String, Uint8List> textFonts;
 
   setUpAll(() async {
@@ -367,5 +404,72 @@ void main() {
         );
       }
     }
+  });
+
+  group('vector PDF', () {
+    Score pagedScore() => Score(
+      title: 'Ode to Joy',
+      composer: 'L. van Beethoven',
+      staffGroups: [
+        StaffGroup(
+          staves: [corpus.firstWhere((c) => c.id == 's02_ode_to_joy').build()],
+        ),
+        StaffGroup(
+          staves: [
+            corpus.firstWhere((c) => c.id == 'm04e_multi_system').build(),
+          ],
+        ),
+      ],
+    );
+
+    test('has real pages, embedded font subsets and selectable text', () async {
+      final exporter = PdfExporter(
+        score: pagedScore(),
+        metadata: SmuflMetadata(),
+      );
+      final bytes = await exporter.exportPages(
+        vector: true,
+        textFonts: textFonts,
+      );
+      expect(exporter.warnings, isEmpty);
+      final text = String.fromCharCodes(bytes);
+      expect(text, startsWith('%PDF-1.6'));
+      // A4 in points.
+      expect(text, contains('/MediaBox [0 0 595.2756 841.8898]'));
+      expect(text, contains('/FontFile3'));
+      expect(text, contains('/ToUnicode'));
+      expect(text, isNot(contains('/Subtype /Image')));
+      expect(bytes.length, lessThan(200 * 1024));
+    });
+
+    test(
+      'rasterizes like the PNG pages',
+      () async {
+        final score = pagedScore();
+        final metadata = SmuflMetadata();
+        final pages = ScorePages(score: score, metadata: metadata);
+        final bytes = await PdfExporter(
+          score: score,
+          metadata: metadata,
+        ).exportPages(vector: true, textFonts: textFonts);
+        // 144 dpi = 2 device pixels per point.
+        final rasters = await _pdfRaster(pdftoppm!, bytes, 144);
+        expect(rasters, hasLength(pages.pageCount));
+        for (var i = 0; i < pages.pageCount; i++) {
+          final reference = await _decode(await pages.toPng(i, pixelRatio: 2));
+          final shot = await _decode(rasters[i]);
+          await _dump('pdf-page${i + 1}', a: reference, b: shot);
+          final d = _compare(reference, shot);
+          // ignore: avoid_print
+          print(
+            'PDF page ${i + 1}: ink ${d.inkA} vs ${d.inkB}, '
+            'mismatch ${(d.inkMismatch * 100).toStringAsFixed(2)} %',
+          );
+          expect(d.inkB, greaterThan(d.inkA * 0.9));
+          expect(d.inkMismatch, lessThan(0.02));
+        }
+      },
+      skip: pdftoppm == null ? 'pdftoppm not found' : false,
+    );
   });
 }

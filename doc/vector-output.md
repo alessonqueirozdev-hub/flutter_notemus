@@ -1,10 +1,11 @@
-# Vector output: SVG
+# Vector output: SVG and vector PDF
 
 Design and rationale: [ADR-006](adr/ADR-006-vector-output-through-a-display-list.md).
 
 The painters that draw a score on screen also draw it for export. A
 `DisplayListCanvas` records what they draw into a `DisplayList` (pure Dart,
-in `notemus_core`), and the pure-Dart `SvgWriter` serializes it. Nothing in the on-screen path changes.
+in `notemus_core`), and two pure-Dart writers serialize it: `SvgWriter` and
+`PdfVectorWriter`. Nothing in the on-screen path changes.
 
 ## SVG
 
@@ -53,9 +54,23 @@ What the document contains:
   subsets in documents; the subsets are renamed (`NotemusFont0`, ...) because
   both fonts reserve their names.
 
+## Vector PDF
+
+```dart
+final bytes = await PdfExporter(score: score, metadata: metadata)
+    .exportPages(format: const PageFormat(), vector: true);
+```
+
+Pages are the same `ScorePages` pages the raster path rasterizes. Lines,
+beams, slurs and shapes are PDF paths; glyphs and words are text in embedded
+CFF subsets (`/FontFile3 /Type1C`, up to 255 glyphs per font object) with a
+`/ToUnicode` map, so titles and lyrics are selectable and searchable. Text
+whose face is not given in `textFonts` uses a standard PDF font (Times or
+Helvetica, not embedded). The raster path stays the default.
+
 ## Without Flutter
 
-The writer is pure Dart. A display list built by hand, or by any other
+The writers are pure Dart. A display list built by hand, or by any other
 painter, is serialized on the Dart VM:
 
 ```dart
@@ -63,6 +78,7 @@ import 'package:notemus_core/notemus_core.dart';
 
 final fonts = VectorFontSet()..addBytes('Bravura', bravuraBytes);
 final svg = SvgWriter(fonts: fonts).write(displayList);
+final pdf = PdfVectorWriter(fonts: fonts).write([PdfVectorPage(displayList)]);
 ```
 
 Producing the display list from a `Score` still runs the Flutter painters
