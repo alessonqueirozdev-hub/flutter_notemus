@@ -819,12 +819,15 @@ on top of `notemus_core`. It can:
 - `timeline`: list the notes as they play, with repeats, D.C., D.S. and Coda
   followed;
 - `midi`: write a MIDI file;
-- `validate`: batch-check files in CI.
+- `validate`: batch-check files in CI;
+- `render --flutter`: engrave to SVG, vector PDF or PNG, through the Flutter
+  SDK and a checkout of this repository.
 
 ```bash
 dart pub global activate notemus_cli
 notemus convert song.gp5 song.musicxml --track 2
 notemus validate "scores/**.musicxml"
+notemus render --flutter score.musicxml score.svg
 ```
 
 Native executables for Linux, macOS and Windows are attached to each GitHub

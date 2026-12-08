@@ -78,6 +78,14 @@ class UnavailableRenderer implements ScoreRenderer {
       throw UnsupportedError(unavailableReason);
 }
 
+/// Why SVG, PDF and PNG are not drawn by the pure-Dart CLI itself.
+const String _needsFlutter =
+    'This output is engraved by flutter_notemus, which measures and draws '
+    'through dart:ui, so the pure-Dart CLI cannot draw it on its own. Run '
+    'the same command with --flutter: it renders through the Flutter SDK '
+    '(`flutter` on PATH and a flutter_notemus checkout; see '
+    '`notemus help render`).';
+
 /// The renderers `notemus render` knows.
 abstract final class Renderers {
   /// Every renderer, available or not, in the order `--help` lists them.
@@ -85,27 +93,18 @@ abstract final class Renderers {
     const UnavailableRenderer(
       name: 'svg',
       extensions: ['svg'],
-      unavailableReason:
-          'SVG output is not available yet. Engraving still measures and '
-          'draws text through dart:ui, so SVG will come through '
-          '`render --flutter` once flutter_notemus ships its vector export. '
-          'Until then, `render --flutter` writes PNG and PDF.',
+      unavailableReason: _needsFlutter,
     ),
     const UnavailableRenderer(
       name: 'pdf',
       extensions: ['pdf'],
       multiPage: true,
-      unavailableReason:
-          'PDF output is not available from the pure-Dart CLI yet. Use '
-          'flutter_notemus\'s PdfExporter from a Flutter app.',
+      unavailableReason: _needsFlutter,
     ),
     const UnavailableRenderer(
       name: 'png',
       extensions: ['png'],
-      unavailableReason:
-          'PNG output needs Flutter\'s rasterizer, which the pure-Dart CLI '
-          'cannot load. Use flutter_notemus\'s ScoreRasterizer from a '
-          'Flutter app.',
+      unavailableReason: _needsFlutter,
     ),
   ];
 
