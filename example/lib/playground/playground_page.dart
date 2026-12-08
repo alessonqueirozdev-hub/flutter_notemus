@@ -554,8 +554,7 @@ class PlaygroundPageState extends State<PlaygroundPage> {
         output = (scoreOutput.bytes, scoreOutput.warnings);
       }
       final (bytes, warnings) = output;
-      final suffix =
-          target.rendered == RenderedExport.png ? '_page${page + 1}' : '';
+      final suffix = target.onePage ? '_page${page + 1}' : '';
       final name = '$_baseFileName$suffix.${target.extension}';
       final where = await _host.saveFile(name, bytes, target.mimeType);
       if (!mounted) return;
@@ -1786,11 +1785,14 @@ class _ExportDialog extends StatelessWidget {
               ListTile(
                 key: ValueKey(target.id),
                 leading: Icon(
-                  target.rendered != null
-                      ? Icons.picture_as_pdf
-                      : target.format?.name == 'midi'
-                          ? Icons.piano
-                          : Icons.description,
+                  target.rendered == RenderedExport.png ||
+                          target.rendered == RenderedExport.svg
+                      ? Icons.image
+                      : target.rendered != null
+                          ? Icons.picture_as_pdf
+                          : target.format?.name == 'midi'
+                              ? Icons.piano
+                              : Icons.description,
                 ),
                 title: Text('${target.label}  (.${target.extension})'),
                 subtitle: Text(target.description),

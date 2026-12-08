@@ -1,6 +1,7 @@
 // Running an export: the format writers, the PDF exporter and the page
 // rasteriser. Loaded on demand (`deferred as exports`): the PDF library and
 // the writers stay out of the first download.
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_notemus/flutter_notemus.dart' hide Duration;
@@ -31,9 +32,20 @@ Future<ExportOutput> exportScore(
   }
   switch (target.rendered!) {
     case RenderedExport.pdf:
+    case RenderedExport.pdfVector:
       final exporter = PdfExporter(score: score);
-      final bytes = await exporter.exportPages(format: pageFormat);
+      final bytes = await exporter.exportPages(
+        format: pageFormat,
+        vector: target.rendered == RenderedExport.pdfVector,
+      );
       return ExportOutput(bytes, List.of(exporter.warnings));
+    case RenderedExport.svg:
+      final svgPages = await exportScorePagesToSvg(score, format: pageFormat);
+      final index = page.clamp(0, svgPages.length - 1);
+      return ExportOutput(
+        Uint8List.fromList(utf8.encode(svgPages[index])),
+        const [],
+      );
     case RenderedExport.png:
       final metadata = SmuflMetadata();
       await metadata.load();

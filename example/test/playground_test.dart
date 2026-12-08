@@ -328,8 +328,8 @@ void main() {
       );
       expect(tile, findsOneWidget, reason: format.name);
     }
-    for (final rendered in ['pdf', 'png']) {
-      final tile = find.byKey(ValueKey('export-$rendered'));
+    for (final rendered in RenderedExport.values) {
+      final tile = find.byKey(ValueKey('export-${rendered.name}'));
       await tester.scrollUntilVisible(
         tile,
         80,
@@ -338,7 +338,7 @@ void main() {
           matching: find.byType(Scrollable),
         ),
       );
-      expect(tile, findsOneWidget, reason: rendered);
+      expect(tile, findsOneWidget, reason: rendered.name);
     }
   });
 
@@ -384,6 +384,14 @@ void main() {
       switch (rendered) {
         case RenderedExport.pdf:
           expect(String.fromCharCodes(output.bytes.take(5)), '%PDF-');
+        case RenderedExport.pdfVector:
+          expect(String.fromCharCodes(output.bytes.take(5)), '%PDF-');
+          // Glyphs as embedded fonts, not a picture of the page.
+          expect(latin1.decode(output.bytes), contains('/FontFile'));
+        case RenderedExport.svg:
+          final svg = utf8.decode(output.bytes);
+          expect(svg, contains('<svg'));
+          expect(svg, contains('</svg>'));
         case RenderedExport.png:
           expect(output.bytes.take(4), [0x89, 0x50, 0x4E, 0x47]);
       }

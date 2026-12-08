@@ -6,9 +6,9 @@ import 'package:flutter_notemus/flutter_notemus.dart' hide Duration;
 import 'playground_document.dart';
 
 /// Outputs drawn from the engraving rather than written by a format
-/// exporter. When the library gains vector output (SVG), it is one more
-/// value here and one more case in exports.dart.
-enum RenderedExport { pdf, png }
+/// exporter: a new one is one more value here and one more case in
+/// exports.dart.
+enum RenderedExport { pdf, pdfVector, svg, png }
 
 /// One entry of the export menu.
 class ExportTarget {
@@ -29,6 +29,8 @@ class ExportTarget {
     if (format != null) return formatLabel(format);
     return switch (rendered!) {
       RenderedExport.pdf => 'PDF',
+      RenderedExport.pdfVector => 'PDF (vector)',
+      RenderedExport.svg => 'SVG',
       RenderedExport.png => 'PNG',
     };
   }
@@ -36,8 +38,16 @@ class ExportTarget {
   String get extension {
     final format = this.format;
     if (format != null) return formatExtension(format);
-    return rendered!.name;
+    return switch (rendered!) {
+      RenderedExport.pdf || RenderedExport.pdfVector => 'pdf',
+      RenderedExport.svg => 'svg',
+      RenderedExport.png => 'png',
+    };
   }
+
+  /// Whether this saves the page on screen rather than the whole score.
+  bool get onePage =>
+      rendered == RenderedExport.png || rendered == RenderedExport.svg;
 
   String get mimeType {
     final format = this.format;
@@ -45,7 +55,8 @@ class ExportTarget {
       return _mimeTypes[format.name] ?? 'application/octet-stream';
     }
     return switch (rendered!) {
-      RenderedExport.pdf => 'application/pdf',
+      RenderedExport.pdf || RenderedExport.pdfVector => 'application/pdf',
+      RenderedExport.svg => 'image/svg+xml',
       RenderedExport.png => 'image/png',
     };
   }
@@ -57,8 +68,12 @@ class ExportTarget {
           'Written by NotationConverter (.${formatExtension(format)}).';
     }
     return switch (rendered!) {
-      RenderedExport.pdf => 'Every page, at the paper size chosen in the '
-          'page view.',
+      RenderedExport.pdf => 'Every page as an image, at the paper size '
+          'chosen in the page view.',
+      RenderedExport.pdfVector => 'Every page as vector graphics with '
+          'embedded fonts: sharp at any zoom, text selectable.',
+      RenderedExport.svg => 'The page on screen in the page view (page 1 '
+          'otherwise), as SVG with SMuFL glyphs and one group per element.',
       RenderedExport.png => 'The page on screen in the page view (page 1 '
           'otherwise), at twice the paper resolution.',
     };

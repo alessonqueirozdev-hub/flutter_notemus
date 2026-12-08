@@ -16,8 +16,9 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   choose tracks of a Guitar Pro file, or the tune of a multi-tune ABC file;
   play it with a moving playhead and a tempo control; edit it with the Score
   Editor's palette, undo/redo and shortcuts; and download it as every format
-  `NotationFileFormat` can write, plus PDF pages and a PNG page. The export
-  menu is built from the enum, so a new format appears without changes.
+  `NotationFileFormat` can write, plus PDF pages (raster or vector), and the
+  page on screen as SVG or PNG. The export menu is built from the enum, so a
+  new format appears without changes.
   Import warnings, metadata, parts and counts are shown; a file that cannot
   be read is reported in a banner, never a crash.
 - Sound on the web comes from a small Web Audio synthesiser inside the
