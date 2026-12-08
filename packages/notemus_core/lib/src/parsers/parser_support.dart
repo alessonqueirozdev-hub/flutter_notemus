@@ -2078,6 +2078,8 @@ class _JsonImportParser {
       customText: _asString(map['customText']) ?? _asString(map['text']),
       isHairpin: _asBool(map['isHairpin']) ?? false,
       length: _asDouble(map['length']),
+      placement: _parseTextPlacement(map['placement']),
+      visible: _asBool(map['visible']) ?? true,
     );
   }
 
@@ -2091,6 +2093,7 @@ class _JsonImportParser {
       bpm: _asInt(map['bpm']),
       text: _asString(map['text']),
       showMetronome: _asBool(map['showMetronome']) ?? true,
+      visible: _asBool(map['visible']) ?? true,
     );
   }
 
@@ -2105,6 +2108,7 @@ class _JsonImportParser {
       fontSize: _asDouble(map['fontSize']),
       bold: _asBool(map['bold']),
       italic: _asBool(map['italic']),
+      visible: _asBool(map['visible']) ?? true,
     );
   }
 }

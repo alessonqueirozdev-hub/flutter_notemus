@@ -343,13 +343,27 @@ class _MeiImportExtras {
       'within' => TextPlacement.inside,
       _ => TextPlacement.above,
     };
+    // A dynamic without @place is left to the engraver (below an
+    // instrument, above a sung staff); MEI's default of "above" applies to
+    // text directions only.
+    final dynamicPlace = switch (_normalizeToken(
+      control.getAttribute('place'),
+    )) {
+      'above' => TextPlacement.above,
+      'below' => TextPlacement.below,
+      _ => null,
+    };
     switch (control.name.local) {
       case 'dynam':
         if (text.isEmpty) return null;
         final type = _meiDynamicType(text);
         return type == null
-            ? Dynamic(type: DynamicType.custom, customText: text)
-            : Dynamic(type: type);
+            ? Dynamic(
+                type: DynamicType.custom,
+                customText: text,
+                placement: dynamicPlace,
+              )
+            : Dynamic(type: type, placement: dynamicPlace);
       case 'hairpin':
         final form = _normalizeToken(control.getAttribute('form'));
         return Dynamic(
@@ -357,6 +371,7 @@ class _MeiImportExtras {
               ? DynamicType.diminuendo
               : DynamicType.crescendo,
           isHairpin: true,
+          placement: dynamicPlace,
         );
       case 'dir':
         if (text.isEmpty) return null;
