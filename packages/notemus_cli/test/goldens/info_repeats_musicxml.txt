@@ -1,0 +1,20 @@
+File:       test/fixtures/repeats.musicxml
+Format:     musicXml (from the extension)
+Title:      Repeat Study
+Composer:   A. Notemus
+Copyright:  Public domain
+Metadata:
+  transpositions: [{"partId":"P1","staffIndex":0,"diatonic":-1,"chromatic":-2,"octave...
+Parts:      2
+  1. Clarinet in B-flat
+     staff 1: "Clarinet in B-flat", treble clef, 5 lines, sounds -2 semitones
+  2. Piano (2 staves)
+     staff 2: treble clef, 5 lines
+     staff 3: bass clef, 5 lines
+Key:        A major (3 sharps) (bar 1)
+Meter:      3/4 (bar 1)
+Tempo:      quarter = 90 (bar 1)
+Bars:       6
+Notes:      32, 6 chords, 7 rests
+Duration:   27 quarter notes in 9 played bars, 18.000 s
+Warnings:   none

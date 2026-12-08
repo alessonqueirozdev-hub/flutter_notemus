@@ -29,6 +29,7 @@ environment:
 # resolves on its own (see example/pubspec.yaml).
 workspace:
   - packages/notemus_core
+  - packages/notemus_cli
 
 dependencies:
   # The model, parsers and MIDI mapping. Held to one minor version: the two

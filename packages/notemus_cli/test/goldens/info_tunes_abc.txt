@@ -1,0 +1,17 @@
+File:       test/fixtures/tunes.abc
+Format:     abc (from the extension)
+Tunes:      2 (X: 1, 2); pick one with --tune
+Title:      First Tune
+Composer:   Trad.
+Metadata:
+  abc.X: 1
+Parts:      1
+  1. (unnamed)
+     staff 1: treble clef, 5 lines
+Key:        D major (2 sharps) (bar 1)
+Meter:      4/4 (bar 1)
+Tempo:      quarter = 120 (bar 1)
+Bars:       2
+Notes:      7, 0 chords, 0 rests
+Duration:   16 quarter notes in 4 played bars, 8.000 s
+Warnings:   none

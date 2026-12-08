@@ -1,0 +1,4 @@
+# Fixtures are read byte for byte and goldens compared as LF text on every
+# platform: keep git from rewriting their line endings on Windows checkouts.
+test/fixtures/** -text
+test/goldens/** text eol=lf
