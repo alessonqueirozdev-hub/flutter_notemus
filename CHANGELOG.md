@@ -12,13 +12,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   are no longer drawn at fixed offsets from the staff. `StaffRenderer` records
   the exact ink of everything else it draws (glyph boxes from SMuFL, beams at
   their slope, slurs along their curve, ledger lines, articulations, tuplet
-  brackets) and places each mark clear of it, only ever moving it away from
-  the staff. Dynamics and hairpins of a passage share one line, hairpins stop
-  short of the dynamics they connect, text above the staff stacks outward
-  (expression, tempo, rehearsal), and every lyric verse stays one straight
-  line across the system, below the dynamics. On a staff with lyrics,
-  dynamics without an explicit placement go above the staff. The rules and
-  their sources are in `doc/engraving/placement.md`.
+  brackets) and places each mark clear of it, moving it away from the staff
+  (and, on a grand staff, keeping it clear of the neighbouring staff too).
+  Dynamics and hairpins of a passage share one line, hairpins stop short of
+  the dynamics they connect, text above the staff stacks outward (expression,
+  tempo, rehearsal), and every lyric verse stays one straight line across the
+  system, below the dynamics. On a staff with lyrics, dynamics without an
+  explicit placement go above the staff. The rules and their sources are in
+  `doc/engraving/placement.md`.
 - New `MusicScoreTheme.markPlacement` (`MarkPlacementStyle`): turn the
   placement off, keep dynamics below sung staves, put lyrics above the
   dynamics, or change the paddings and the alignment distance.

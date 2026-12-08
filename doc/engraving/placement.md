@@ -38,9 +38,19 @@ offset from the staff lines.
    until it clears the profile, and it is painted. Each placed mark is added
    to the profile, so the next one clears it too.
 
-A mark only ever moves away from the staff. Its nominal position (the one
-flutter_notemus always used) is the closest it may come, so a passage with
-nothing in the way looks as it did before.
+4. On a system of several staves (`GrandStaffPainter`), every staff is drawn
+   before any mark is placed, and the staves are finished top to bottom. The
+   space between two staves is shared: a mark below a staff must also stay
+   clear of the ink of the staff under it, and a mark above a staff clear of
+   the staff over it (including the marks that staff has just placed below
+   itself). When there is no clear place at all (a run of low ledger notes
+   over a high left hand, say), the mark takes the middle of the gap rather
+   than land on the other staff's notes; the staff gap itself is fixed.
+
+Unless the staff below (or above) leaves it no room, a mark only ever moves
+away from its staff. Its nominal position (the one flutter_notemus always
+used) is the closest it comes, so a passage with nothing in the way looks as
+it did before.
 
 All distances are options of `MarkPlacementStyle` (`MusicScoreTheme.markPlacement`),
 in staff spaces.
@@ -62,6 +72,10 @@ in staff spaces.
   line of the one that has to go furthest out. A run of dynamics therefore
   reads as a line and does not zigzag with the notes (Gould: dynamics within
   a phrase are aligned). A mark far from its neighbours keeps its own line.
+* **Barlines.** A dynamic or a word that touches a barline is moved
+  sideways, to the side of the barline its own centre is on: a barline
+  crosses the whole height around the staff (between the staves of a grand
+  staff too), so no vertical move gets a mark off it.
 * **Hairpins.** A hairpin starts at its note and ends at the next dynamic or
   at the barline. It starts half a staff space after a dynamic standing at
   its own note, and stops half a staff space before the dynamic it runs into,

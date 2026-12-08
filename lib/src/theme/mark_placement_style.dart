@@ -5,7 +5,8 @@
 ///
 /// Every mark is placed against the ink the staff really carries (noteheads,
 /// ledger lines, stems, beams, slurs and ties, articulations, tuplet
-/// brackets), never inside the staff, and only ever moved away from it. The
+/// brackets), never inside the staff, and moved away from it (closer only
+/// when the neighbouring staff of a grand staff leaves no room). The
 /// defaults follow Elaine Gould, *Behind Bars* (2011); the rules and their
 /// sources are in `doc/engraving/placement.md`.
 ///

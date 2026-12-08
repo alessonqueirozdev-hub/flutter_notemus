@@ -198,9 +198,11 @@ class MarkPlacementMetrics {
 
 /// Places [FloatingMark]s against an [InkProfile].
 ///
-/// Marks only ever move AWAY from the staff: the offset at which a caller
-/// measured a mark is its nearest allowed position, so a score with nothing in
-/// the way keeps the placement it always had.
+/// Marks move AWAY from the staff: the offset at which a caller measured a
+/// mark is its nearest position, so a score with nothing in the way keeps the
+/// placement it always had. The one exception is a mark squeezed by the
+/// neighbouring staff, which may come closer to its own staff as long as it
+/// still clears that staff's ink.
 class MarkPlacer {
   MarkPlacer(this.metrics);
 
@@ -445,12 +447,16 @@ class MarkPlacer {
     List<FloatingMark> placed,
   ) {
     if (marks.isEmpty) return;
-    // The lyric line only clears its own staff: it is text that must stay a
-    // line, and the marks of the staff below are placed after it, around it.
-    var dy = 0.0;
+    // One range for the whole line: it must clear every syllable's ink and
+    // stay above the staff below wherever a syllable is.
+    var lo = double.negativeInfinity;
+    var hi = double.infinity;
     for (final m in marks) {
-      dy = math.max(dy, _range(m, profile, MarkSide.below).lo);
+      final range = _range(m, profile, MarkSide.below);
+      lo = math.max(lo, range.lo);
+      hi = math.min(hi, range.hi);
     }
+    final dy = _choose((lo: lo, hi: hi));
     for (final m in marks) {
       m.dy = dy;
     }
