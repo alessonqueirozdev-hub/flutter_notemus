@@ -17,11 +17,12 @@
 // imports the file with `MusicXMLParser.scoreFromBytes`. It then reports, per
 // staff and bar:
 //
-// * bar length against the meter: OVERFULL (a voice longer than the meter),
-//   SHORT (no voice fills it) and PICKUP (a short first bar), each split by
-//   whether the FILE's own durations say the same ("as written") or the
-//   importer made it so ("import"); a short pickup the model does not mark
-//   implicit is counted on its own;
+// * bar length against the meter, per part (a piano voice crosses staves):
+//   OVERFULL (a voice longer than the meter), SHORT (no voice fills it) and
+//   PICKUP (a short first bar), each split by whether the FILE's own
+//   durations say the same ("as written") or the importer made it so
+//   ("import"); a short pickup the model does not mark implicit is counted
+//   on its own;
 // * voices: the model's voices with rhythmic content against the distinct
 //   `<voice>` numbers of that staff's notes in the file (more = excess), and
 //   voices left without any rhythmic content;
@@ -114,6 +115,7 @@ class _Tally {
   int failed = 0;
   String? error;
   int staffBars = 0;
+  int partBars = 0;
   int overfullImport = 0;
   int overfullWritten = 0;
   int shortImport = 0;
@@ -150,6 +152,7 @@ class _Tally {
   void add(_Tally o) {
     failed += o.failed;
     staffBars += o.staffBars;
+    partBars += o.partBars;
     overfullImport += o.overfullImport;
     overfullWritten += o.overfullWritten;
     shortImport += o.shortImport;
@@ -181,6 +184,7 @@ class _Tally {
     if (failed > 0) 'failed': failed,
     'error': ?error,
     'staffBars': staffBars,
+    'partBars': partBars,
     'overfullImport': overfullImport,
     'overfullWritten': overfullWritten,
     'shortImport': shortImport,
@@ -220,6 +224,7 @@ String _summary(_Tally t, int files, bool withVerovio) {
     ..writeln('| files | $files |')
     ..writeln('| files that failed to import | ${t.failed} |')
     ..writeln('| staff-bars | ${t.staffBars} |')
+    ..writeln('| part-bars | ${t.partBars} |')
     ..writeln('| overfull, by the import | ${t.overfullImport} |')
     ..writeln('| overfull, as written in the file | ${t.overfullWritten} |')
     ..writeln('| short (not first bar), by the import | ${t.shortImport} |')
@@ -543,7 +548,6 @@ void _measureFile(File file, _Tally tally, String? verovioDir, int examples) {
     for (var s = 0; s < partStaves.length; s++) {
       final staff = partStaves[s];
       final staffNumber = staffCounts[p] == 1 ? null : s + 1;
-      TimeSignature? meter;
       for (var b = 0; b < staff.measures.length; b++) {
         final m = staff.measures[b];
         final rawBar = b < raw.length ? raw[b] : null;
@@ -551,7 +555,6 @@ void _measureFile(File file, _Tally tally, String? verovioDir, int examples) {
             'p${p + 1}${staffNumber == null ? '' : 's$staffNumber'}'
             ' m${rawBar?.label ?? b + 1}';
         tally.staffBars++;
-        meter = m.timeSignature ?? meter;
         final v = _voiceValues(m);
         tally.emptyVoices += v.empty;
         if (v.empty > 0) tally.example('emptyVoice', label, examples);
@@ -571,40 +574,58 @@ void _measureFile(File file, _Tally tally, String? verovioDir, int examples) {
           tally.excessVoices += modelVoices - fileVoices;
           tally.example('excessVoice', label, examples);
         }
+      }
+    }
 
-        final meterNow = meter;
-        if (meterNow == null || meterNow.isFreeTime) continue;
-        final capacity = meterNow.measureValue;
-        final longest = v.values.values.fold<double>(
-          0,
-          (a, e) => e > a ? e : a,
-        );
-        // The file's view, in whole notes, for this staff.
-        final ends =
-            rawBar?.voiceEnds[staffNumber ?? 1]?.values ?? const <double>[];
-        final fileLongest = ends.fold<double>(0, (a, e) => e > a ? e : a) / 4;
-        final fileCapacity = (rawBar?.capacity ?? capacity * 4) / 4;
-        if (longest > capacity + _tol) {
-          if (fileLongest > fileCapacity + _tol) {
-            tally.overfullWritten++;
-            tally.example('overfullWritten', label, examples);
-          } else {
-            tally.overfullImport++;
-            tally.example('overfullImport', label, examples);
+    // Bar length per PART: a voice may cross to the other staff of a piano
+    // (its notes live on the staff its beam starts on), so one staff alone
+    // can be short where the part is not.
+    TimeSignature? meter;
+    final barCount = partStaves.isEmpty ? 0 : partStaves.first.measures.length;
+    for (var b = 0; b < barCount; b++) {
+      final rawBar = b < raw.length ? raw[b] : null;
+      final label = 'p${p + 1} m${rawBar?.label ?? b + 1}';
+      tally.partBars++;
+      final first = partStaves.first.measures[b];
+      meter = first.timeSignature ?? meter;
+      final meterNow = meter;
+      if (meterNow == null || meterNow.isFreeTime) continue;
+      final capacity = meterNow.measureValue;
+      var longest = 0.0;
+      for (final staff in partStaves) {
+        if (b >= staff.measures.length) continue;
+        for (final value in _voiceValues(staff.measures[b]).values.values) {
+          if (value > longest) longest = value;
+        }
+      }
+      var fileLongest = 0.0;
+      for (final ends
+          in rawBar?.voiceEnds.values ?? const <Map<String, double>>[]) {
+        for (final end in ends.values) {
+          if (end / 4 > fileLongest) fileLongest = end / 4;
+        }
+      }
+      final fileCapacity = (rawBar?.capacity ?? capacity * 4) / 4;
+      if (longest > capacity + _tol) {
+        if (fileLongest > fileCapacity + _tol) {
+          tally.overfullWritten++;
+          tally.example('overfullWritten', label, examples);
+        } else {
+          tally.overfullImport++;
+          tally.example('overfullImport', label, examples);
+        }
+      } else if (longest < capacity - _tol && longest > 0) {
+        if (b == 0) {
+          tally.pickups++;
+          if (!first.isImplicit) {
+            tally.pickupsUnmarked++;
+            tally.example('pickupUnmarked', label, examples);
           }
-        } else if (longest < capacity - _tol && longest > 0) {
-          if (b == 0) {
-            tally.pickups++;
-            if (!m.isImplicit) {
-              tally.pickupsUnmarked++;
-              tally.example('pickupUnmarked', label, examples);
-            }
-          } else if (fileLongest < fileCapacity - _tol) {
-            tally.shortWritten++;
-          } else {
-            tally.shortImport++;
-            tally.example('shortImport', label, examples);
-          }
+        } else if (fileLongest < fileCapacity - _tol) {
+          tally.shortWritten++;
+        } else {
+          tally.shortImport++;
+          tally.example('shortImport', label, examples);
         }
       }
     }

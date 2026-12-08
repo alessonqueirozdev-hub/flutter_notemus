@@ -464,7 +464,11 @@ void main() {
       ).listSync().whereType<File>()) {
         if (!file.path.endsWith('.mei')) continue;
         final score = MEIParser.scoreFromMei(file.readAsStringSync());
-        final diff = SigDiff(score, _reimport(score));
+        // By rank, as above: MuseScore numbers a staff's voices 1-4 by
+        // position, so a staff whose only layer is n="3" comes back as voice
+        // 1. That used to be hidden by an empty voice 1 the MEI importer
+        // created for the bar's clef and barlines.
+        final diff = SigDiff(score, _reimport(score), rankedVoices: true);
         total += diff.total;
         matched += diff.matched;
       }

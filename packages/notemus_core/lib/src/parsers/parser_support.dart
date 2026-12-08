@@ -208,7 +208,11 @@ Staff _museScoreStaff(Score score, int staffIndex) {
 ///
 /// Capacity is per VOICE, matching [Measure.add] — two independent voices may
 /// each fill the bar without either overflowing.
-void warnOverfullMeasures(Staff staff, List<String>? warnings) {
+void warnOverfullMeasures(
+  Staff staff,
+  List<String>? warnings, {
+  String? staffLabel,
+}) {
   if (warnings == null) return;
 
   TimeSignature? inForce;
@@ -224,8 +228,9 @@ void warnOverfullMeasures(Staff staff, List<String>? warnings) {
       if (value <= capacity + Measure.capacityTolerance) return;
       final excess = value - capacity;
       warnings.add(
-        'Measure ${index + 1} holds ${value.toStringAsFixed(4)} whole notes in'
-        ' voice $voice but ${meter.numerator}/${meter.denominator} allows'
+        'Measure ${measure.number ?? index + 1}'
+        '${staffLabel == null ? '' : ' ($staffLabel)'} holds'
+        ' ${value.toStringAsFixed(4)} whole notes in voice $voice but ${meter.numerator}/${meter.denominator} allows'
         ' ${capacity.toStringAsFixed(4)} — an excess of'
         ' ${excess.toStringAsFixed(4)}. The music was imported as written;'
         ' nothing was moved to the next bar or dropped.',
@@ -528,8 +533,32 @@ class _VoiceAccumulator {
     elements.add(element);
   }
 
-  /// Closes an open tuplet whose notated content has reached the length the
-  /// ratio calls for, and reports whether it did.
+  /// Whether the open tuplet has received its last event and only waits for
+  /// that event's chord tones (see [markTupletEnd]).
+  bool _closePending = false;
+
+  /// Marks the open tuplet as finished after the current event.
+  ///
+  /// It is not closed right away: the chord tones of its last note come AFTER
+  /// that note in a MusicXML file (`<chord/>`), and they have to land in the
+  /// same chord, inside the tuplet. Closing on the base note's
+  /// `<tuplet type="stop">` sent every other tone of a chord ending a tuplet
+  /// out of it as a note of its own — one triplet eighth more in the bar per
+  /// tone (OpenScore Lieder, sextuplet chords on a piano's lower staff). The
+  /// group closes when the next event of the voice arrives
+  /// ([closeTupletIfPending]) or at the barline ([finishTuplet]).
+  void markTupletEnd() {
+    if (activeTuplet != null) _closePending = true;
+  }
+
+  /// Closes the tuplet [markTupletEnd] left open, if any.
+  void closeTupletIfPending() {
+    if (_closePending) finishTuplet();
+  }
+
+  /// Marks an open tuplet whose notated content has reached the length the
+  /// ratio calls for as finished (see [markTupletEnd]), and reports whether
+  /// it did.
   ///
   /// Only groups opened IMPLICITLY (from `<time-modification>`, with no
   /// `<notations><tuplet>` bracket in the file) are auto-closed: when the file
@@ -540,7 +569,7 @@ class _VoiceAccumulator {
   bool finishTupletIfComplete() {
     final open = activeTuplet;
     if (open == null || !open.implicit || !open.isComplete) return false;
-    finishTuplet();
+    markTupletEnd();
     return true;
   }
 
@@ -572,6 +601,7 @@ class _VoiceAccumulator {
   }
 
   void finishTuplet() {
+    _closePending = false;
     if (activeTuplet == null) return;
     final completed = activeTuplet!.build();
     activeTuplet = null;
@@ -629,6 +659,172 @@ class _VoiceAccumulator {
     }
     return -1;
   }
+}
+
+/// Tolerance, in quarter notes, of the MusicXML time cursor: `<duration>`s
+/// are integers, so two positions closer than this are the same position.
+const double _cursorTolerance = 1e-6;
+
+/// Per-bar state of the MusicXML time walk (see
+/// `_MusicXmlImportParser._parseMeasure`): the cursor, the voices built so far
+/// and where each one ends, and the non-note elements waiting for a note.
+class _MeasureCursor {
+  _MeasureCursor({required int firstFreeVoice}) : _nextVoice = firstFreeVoice;
+
+  /// Musical time from the barline, in quarter notes.
+  double cursor = 0.0;
+
+  /// Furthest point [cursor] reached: the bar's length according to the file.
+  double maxCursor = 0.0;
+
+  /// The model's voices, by number.
+  final Map<int, _VoiceAccumulator> voices = <int, _VoiceAccumulator>{};
+
+  /// Per model voice: where its content ends, in quarter notes.
+  final Map<int, double> filled = <int, double>{};
+
+  /// Per `<voice>` of the file: the model voices its notes went to, the first
+  /// being the voice of the same number.
+  final Map<int, List<int>> _lanes = <int, List<int>>{};
+
+  int _nextVoice;
+
+  /// Voice of the last note placed, where its chord tones go.
+  int? lastNoteLane;
+
+  /// Elements that are not notes — directions, a mid-bar clef/key/meter,
+  /// barlines — with the cursor position they were read at, waiting for the
+  /// note they stand in front of.
+  final List<({MusicalElement element, double at})> pending =
+      <({MusicalElement element, double at})>[];
+
+  /// Per model voice: where its last `<forward>` ended.
+  final Map<int, double> forwardEnds = <int, double>{};
+
+  _VoiceAccumulator voice(int number) =>
+      voices.putIfAbsent(number, () => _VoiceAccumulator(number));
+
+  void advance(double quarters) {
+    cursor += quarters;
+    if (cursor > maxCursor) maxCursor = cursor;
+  }
+
+  /// The model voice for a note of file voice [fileVoice] starting at
+  /// [onset]: the first of that voice's lanes whose content has ended by
+  /// [onset], or a new voice when they all still sound — one `<voice>` number
+  /// carrying two simultaneous lines, or none at all, as in a file that
+  /// writes `<backup>` without `<voice>`.
+  int laneFor(int fileVoice, double onset) {
+    final lanes = _lanes.putIfAbsent(fileVoice, () => <int>[fileVoice]);
+    for (final lane in lanes) {
+      if ((filled[lane] ?? 0.0) <= onset + _cursorTolerance) return lane;
+    }
+    final fresh = _nextVoice++;
+    lanes.add(fresh);
+    return fresh;
+  }
+
+  /// Records a `<forward>` of [fileVoice] from [start] to [end].
+  void forwardEnd(int fileVoice, double start, double end) {
+    final lanes = _lanes[fileVoice] ?? <int>[fileVoice];
+    for (final lane in lanes) {
+      if ((filled[lane] ?? 0.0) <= start + _cursorTolerance) {
+        if ((forwardEnds[lane] ?? 0.0) < end) forwardEnds[lane] = end;
+        return;
+      }
+    }
+  }
+
+  /// Pads voice [lane] with invisible space up to [onset].
+  void padTo(int lane, double onset, _MusicXmlImportParser parser) {
+    final double current = filled[lane] ?? 0.0;
+    if (onset - current <= _cursorTolerance) return;
+    voice(lane).closeTupletIfPending();
+    filled[lane] = parser._padVoice(voice(lane), lane, current, onset);
+  }
+
+  /// Puts every [pending] element in front of the note about to be placed in
+  /// voice [lane] at [onset]. One read at another position (a hairpin end
+  /// after a voice's last note, then a `<backup>`) goes at the end of the
+  /// lowest-numbered voice that ends there instead.
+  void place(int lane, double onset) {
+    if (pending.isEmpty) return;
+    for (final entry in pending) {
+      final target = (entry.at - onset).abs() <= _cursorTolerance
+          ? lane
+          : (_voiceEndingAt(entry.at) ?? lane);
+      voice(target)
+        ..closeTupletIfPending()
+        ..append(entry.element);
+    }
+    pending.clear();
+  }
+
+  /// Puts what is still [pending] at the barline at the end of the
+  /// lowest-numbered voice that ends where it was read (else the
+  /// lowest-numbered voice, or voice 1 in a bar without notes).
+  void flushAtEnd() {
+    for (final entry in pending) {
+      final numbers = voices.keys.toList()..sort();
+      final target =
+          _voiceEndingAt(entry.at) ?? (numbers.isEmpty ? 1 : numbers.first);
+      voice(target)
+        ..closeTupletIfPending()
+        ..append(entry.element);
+    }
+    pending.clear();
+  }
+
+  int? _voiceEndingAt(double at) {
+    final numbers = voices.keys.toList()..sort();
+    for (final number in numbers) {
+      if (((filled[number] ?? 0.0) - at).abs() <= _cursorTolerance) {
+        return number;
+      }
+    }
+    return null;
+  }
+}
+
+/// Invisible padding [gapWhole] whole notes long.
+///
+/// A gap that note values can express (a quarter, a dotted eighth, a half
+/// plus a sixteenth) is plain [Space]s. One that they cannot — a voice that
+/// enters on the second note of a triplet, a third of a quarter after its
+/// last note — is Spaces inside a [Tuplet] whose ratio makes them exact,
+/// with neither bracket nor number: approximating it with the nearest
+/// binary values moved every later note of the voice off its beat.
+List<MusicalElement> _paddingFor(double gapWhole) {
+  for (var odd = 1; odd <= 63; odd += 2) {
+    final double scaled = gapWhole * odd * 4096;
+    if ((scaled - scaled.roundToDouble()).abs() > 1e-6 * odd) continue;
+    if (odd == 1) {
+      return <MusicalElement>[
+        for (final d in _splitWholeNoteValue(gapWhole)) Space(duration: d),
+      ];
+    }
+    var normal = 1;
+    while (normal * 2 < odd) {
+      normal *= 2;
+    }
+    final double written = gapWhole * odd / normal;
+    return <MusicalElement>[
+      Tuplet(
+        actualNotes: odd,
+        normalNotes: normal,
+        elements: <MusicalElement>[
+          for (final d in _splitWholeNoteValue(written)) Space(duration: d),
+        ],
+        bracketConfig: const TupletBracket(show: false),
+        // The number is the deprecated switch the renderer still reads.
+        // ignore: deprecated_member_use_from_same_package
+        showNumber: false,
+      ),
+    ];
+  }
+  return <MusicalElement>[
+    for (final d in _splitWholeNoteValue(gapWhole)) Space(duration: d),
+  ];
 }
 
 class _TupletAccumulator {
@@ -2160,6 +2356,71 @@ class _MusicXmlImportParser {
   /// MusicXML default of 1 tick per quarter. Reset together with [_divisions].
   bool _divisionsDeclared = false;
 
+  /// The meter in force at the bar being read: declared by an earlier bar of
+  /// the same part unless this one declares its own. Reset with [_divisions].
+  TimeSignature? _meterInForce;
+
+  /// How far the time cursor of the bar just read reached, in quarter notes:
+  /// the bar's length according to the file. Used to recognise a pickup.
+  double _lastEncodedQuarters = 0.0;
+
+  /// Restarts the per-part state: `<divisions>` and the meter in force are
+  /// declared per part, so each part/staff pass starts from the defaults.
+  void _resetPartState() {
+    _divisions = 1;
+    _divisionsDeclared = false;
+    _meterInForce = null;
+    _lastEncodedQuarters = 0.0;
+  }
+
+  /// Whether the bar just read — the first of its part — is shorter than its
+  /// meter by the file's own `<duration>`s: an anacrusis. Null when that
+  /// cannot be told (no meter, senza-misura, an empty bar) and true for a bar
+  /// the file already marks `implicit="yes"`.
+  ///
+  /// MusicXML marks a pickup with `implicit="yes"`, but not every file does:
+  /// measured on the engraving bench corpus, 76 of its 316 short first bars
+  /// came in as ordinary bars, so MIDI played them as full bars (beats of
+  /// silence before the music).
+  bool? _firstBarIsShort(Measure measure) {
+    if (measure.isImplicit) return true;
+    final meter = _meterInForce;
+    if (meter == null || meter.isFreeTime) return null;
+    final double length = _lastEncodedQuarters / 4.0;
+    if (length <= 0) return null;
+    return length < meter.measureValue - Measure.capacityTolerance;
+  }
+
+  /// Parses the bars of one part (or one staff of it) into [staff] and
+  /// reports what [_firstBarIsShort] says of the first one.
+  bool? _readBars(
+    Staff staff,
+    Iterable<XmlElement> measureElements, {
+    int? staffFilter,
+  }) {
+    bool? firstShort;
+    var index = 0;
+    for (final element in measureElements) {
+      final measure = _parseMeasure(element, staffFilter: staffFilter);
+      if (index == 0) firstShort = _firstBarIsShort(measure);
+      staff.add(_withMusicXmlBreak(measure, element));
+      index++;
+    }
+    return firstShort;
+  }
+
+  /// Marks the first bar of every staff implicit when [firstShort] (one entry
+  /// per part) says the score opens with a pickup: every part whose first bar
+  /// can be measured has it short. One part written with a full first bar
+  /// (a whole-bar rest priced at the whole meter) leaves the bar alone.
+  static void _markPickup(List<Staff> staves, List<bool?> firstShort) {
+    final known = firstShort.whereType<bool>();
+    if (known.isEmpty || known.contains(false)) return;
+    for (final staff in staves) {
+      if (staff.measures.isNotEmpty) staff.measures.first.isImplicit = true;
+    }
+  }
+
   Staff parse(XmlDocument document) {
     final root = document.rootElement;
     switch (root.name.local) {
@@ -2196,10 +2457,13 @@ class _MusicXmlImportParser {
     // pitch is not altered here.
     final transpositions = <Map<String, dynamic>>[];
     var globalStaffIndex = 0;
+    // How the overfull-bar warnings name each staff.
+    final staffLabels = Map<Staff, String>.identity();
     if (isPartwise) {
       final partList = _parsePartList(root);
       // Build each part's staves first, keeping its id.
       final partsData = <({String? id, List<Staff> staves, int count})>[];
+      final partFirstShort = <bool?>[];
       for (final part in root.findElements('part')) {
         final count = _partStaffCount(part);
         final partStaves = <Staff>[];
@@ -2223,13 +2487,16 @@ class _MusicXmlImportParser {
             abbreviation: count == 1 ? partList.partAbbreviation[partId] : null,
             transposition: _transpositionOf(transposition),
           );
-          _divisions = 1; // <divisions> is per-part state; restart each pass.
-          _divisionsDeclared = false;
-          for (final m in part.findElements('measure')) {
-            staff.add(
-              _withMusicXmlBreak(_parseMeasure(m, staffFilter: filter), m),
-            );
-          }
+          _resetPartState(); // <divisions> is per-part state.
+          final firstShort = _readBars(
+            staff,
+            part.findElements('measure'),
+            staffFilter: filter,
+          );
+          if (s == 1) partFirstShort.add(firstShort);
+          staffLabels[staff] =
+              'part "${partId ?? partsData.length + 1}"'
+              '${count == 1 ? '' : ', staff $s'}';
           if (transposition != null) {
             transpositions.add(
               _musicXmlTranspositionMetadata(
@@ -2248,6 +2515,9 @@ class _MusicXmlImportParser {
           count: count,
         ));
       }
+      _markPickup([
+        for (final part in partsData) ...part.staves,
+      ], partFirstShort);
       // Group consecutive parts that share a <part-group>.
       var i = 0;
       while (i < partsData.length) {
@@ -2303,6 +2573,8 @@ class _MusicXmlImportParser {
       final partMeasures = <int, List<XmlElement>>{};
       final partIds = <int, String>{};
       var partCount = 0;
+      final timewiseFirstShort = <bool?>[];
+      final timewiseStaves = <Staff>[];
       for (final measure in root.findElements('measure')) {
         final parts = measure.findElements('part').toList();
         partCount = parts.length > partCount ? parts.length : partCount;
@@ -2328,11 +2600,10 @@ class _MusicXmlImportParser {
                 : _musicXmlTranspose(partElements.first),
           ),
         );
-        _divisions = 1;
-        _divisionsDeclared = false;
-        for (final m in partElements) {
-          staff.add(_withMusicXmlBreak(_parseMeasure(m), m));
-        }
+        _resetPartState();
+        timewiseFirstShort.add(_readBars(staff, partElements));
+        timewiseStaves.add(staff);
+        staffLabels[staff] = 'part "${partId ?? p + 1}"';
         for (final element in partElements) {
           final transposition = _musicXmlTranspose(element);
           if (transposition != null) {
@@ -2360,9 +2631,15 @@ class _MusicXmlImportParser {
           ),
         );
       }
+      _markPickup(timewiseStaves, timewiseFirstShort);
     }
 
     if (groups.isEmpty) groups.add(StaffGroup(staves: [Staff()]));
+    for (final group in groups) {
+      for (final staff in group.staves) {
+        warnOverfullMeasures(staff, warnings, staffLabel: staffLabels[staff]);
+      }
+    }
     final credits = _musicXmlCredits(root);
     return Score(
       title: credits.title,
@@ -2385,28 +2662,43 @@ class _MusicXmlImportParser {
   /// cross-staff move. A beam group's home staff is the staff of its first
   /// (beam=begin) note; notes that change `<staff>` within the group keep that
   /// home and get `move = ownStaff - homeStaff`.
+  ///
+  /// A chord tone follows its chord's base note, wherever its own `<staff>`
+  /// is: the tones of one chord are one event in one voice. Grace notes beam
+  /// among themselves, so their groups are tracked apart from the main
+  /// notes' — a grace group in the middle of a cross-staff beam used to end
+  /// that beam's home, and the rest of the beam fell back to its own staves.
+  /// A rest without `<beam>` inside a beam group leaves the group open.
   Map<XmlElement, ({int home, int move})> _crossStaffMap(
     XmlElement measureElement,
   ) {
     final map = <XmlElement, ({int home, int move})>{};
-    final groupHome = <int, int>{}; // voice -> home staff while beam group open
+    // (voice, grace) -> home staff while a beam group is open.
+    final groupHome = <(int, bool), int>{};
+    int? baseHome;
     for (final note in measureElement.findElements('note')) {
       final staff = _asInt(_childText(note, 'staff')) ?? 1;
+      if (note.findElements('chord').isNotEmpty && baseHome != null) {
+        map[note] = (home: baseHome, move: staff - baseHome);
+        continue;
+      }
       final voice = _asInt(_childText(note, 'voice')) ?? 1;
+      final key = (voice, note.findElements('grace').isNotEmpty);
       // Level 1 only: the primary beam is what decides the group's home staff.
       final beam = _musicXmlBeamText(note, 1);
       int home;
       if (beam == 'begin') {
-        groupHome[voice] = staff;
+        groupHome[key] = staff;
         home = staff;
       } else if ((beam == 'continue' || beam == 'end') &&
-          groupHome.containsKey(voice)) {
-        home = groupHome[voice]!;
-        if (beam == 'end') groupHome.remove(voice);
+          groupHome.containsKey(key)) {
+        home = groupHome[key]!;
+        if (beam == 'end') groupHome.remove(key);
       } else {
         home = staff;
-        groupHome.remove(voice);
+        if (note.findElements('rest').isEmpty) groupHome.remove(key);
       }
+      baseHome = home;
       map[note] = (home: home, move: staff - home);
     }
     return map;
@@ -2617,21 +2909,16 @@ class _MusicXmlImportParser {
       // `Staff.transposition` closes both halves of that gap.
       transposition: _transpositionOf(_musicXmlTranspose(part)),
     );
-    _divisions = 1;
-    _divisionsDeclared = false;
-    for (final measureElement in part.findElements('measure')) {
-      staff.add(
-        _withMusicXmlBreak(_parseMeasure(measureElement), measureElement),
-      );
-    }
+    _resetPartState();
+    _markPickup([staff], [_readBars(staff, part.findElements('measure'))]);
     return staff;
   }
 
   Staff _parseTimewise(XmlElement root) {
-    _divisions = 1;
-    _divisionsDeclared = false;
+    _resetPartState();
     final selectedParts = <XmlElement>[];
     final measures = <Measure>[];
+    bool? firstShort;
     for (final measureElement in root.findElements('measure')) {
       final parts = measureElement.findElements('part').toList();
       if (parts.isEmpty) continue;
@@ -2644,13 +2931,14 @@ class _MusicXmlImportParser {
       measures.add(
         _withMusicXmlBreak(_parseMeasure(parts[partIndex]), parts[partIndex]),
       );
+      if (measures.length == 1) firstShort = _firstBarIsShort(measures.first);
     }
     // `<part-list>` exists in score-timewise too; the part id lives on each
     // `<part>` inside a `<measure>`.
     final partList = _parsePartList(root);
     final partId = selectedParts.firstOrNull?.getAttribute('id');
     final tab = musicXmlStaffTuning(selectedParts);
-    return Staff(
+    final staff = Staff(
       measures: measures,
       lineCount: _musicXmlStaffLines(selectedParts),
       tabTuning: tab.tuning,
@@ -2661,14 +2949,38 @@ class _MusicXmlImportParser {
         selectedParts.isEmpty ? null : _musicXmlTranspose(selectedParts.first),
       ),
     );
+    _markPickup([staff], [firstShort]);
+    return staff;
   }
 
   /// Parses one MusicXML measure. When [staffFilter] is set (multi-staff part),
-  /// only notes whose `staff` matches and clefs for that staff are kept.
+  /// only the notes, directions and clefs of that staff are kept.
   ///
-  /// A musical time cursor (in `<divisions>` ticks from the barline) is kept
-  /// while walking the children so `<backup>` and `<forward>` reposition the
-  /// following notes instead of being ignored (F-07).
+  /// The children are walked with a musical time cursor that follows the
+  /// MusicXML 4.0 rules: a `<note>` advances it by its `<duration>` unless it
+  /// is a chord tone (`<chord/>`: it shares the onset of the note before it)
+  /// or a grace note (no duration of its own); `<backup>` moves it back and
+  /// `<forward>` on (F-07). Every note is then placed AT the cursor:
+  ///
+  /// * a voice whose next note starts after its content ends is padded with
+  ///   invisible [Space] up to that onset. This used to happen only after a
+  ///   `<forward>`, so a voice that entered mid-bar after a plain `<backup>`,
+  ///   or that continued after notes it had sent to the other staff of a
+  ///   piano, slid back to an earlier beat and its bar came out short;
+  /// * a note that starts BEFORE its voice's content ends opens a new voice
+  ///   ([_MeasureCursor.laneFor]) instead of being appended after the line
+  ///   it overlaps. That is a file reusing one `<voice>` number for two
+  ///   simultaneous lines, or writing no `<voice>` at all, and appending made
+  ///   the bar overfull by a whole layer;
+  /// * a direction, a mid-bar clef/key/meter or a barline is put in front of
+  ///   the next note of THIS staff that starts where it was read, in that
+  ///   note's voice ([_MeasureCursor.place]). They all used to go to voice 1:
+  ///   on a piano's lower staff, whose voices MusicXML numbers 5-8, that made
+  ///   a voice 1 with no notes in it, and every direction of the upper staff
+  ///   was repeated on the lower one.
+  ///
+  /// The cursor counts quarter notes, not `<divisions>` ticks, so a
+  /// `<divisions>` change in the middle of a bar does not move what follows.
   Measure _parseMeasure(XmlElement measureElement, {int? staffFilter}) {
     _measureLabel = measureElement.getAttribute('number') ?? '?';
     // `@number` is a token, not an integer ("X1" is legal); a bar whose
@@ -2676,33 +2988,13 @@ class _MusicXmlImportParser {
     final int? number = int.tryParse(_measureLabel);
     // A pickup, or a bar excluded from the count (MusicXML `@implicit`).
     final bool isImplicit = measureElement.getAttribute('implicit') == 'yes';
-    final Map<int, _VoiceAccumulator> voices = <int, _VoiceAccumulator>{};
-    final List<MusicalElement> metadataElements = <MusicalElement>[];
+    // The meter declared in THIS bar, for whole-bar rests and `<forward>`
+    // checks; [_meterInForce] carries it across bars.
     TimeSignature? currentTimeSignature;
 
-    // Musical time cursor, in <divisions> ticks from the start of the bar.
-    double cursor = 0.0;
-    // Furthest point the cursor ever reached: the bar's encoded length, used
-    // to cross-check the model against the file (see the value validation at
-    // the end of this method).
-    double maxCursor = 0.0;
-    // Per voice: the tick position where its content currently ends.
-    final Map<int, double> voiceFilled = <int, double>{};
-    // Files that never write <voice> get synthetic voice numbers: each
-    // <backup> that rewinds the cursor opens the next voice. Multi-staff parts
-    // are excluded because there <backup> switches staff, not voice.
-    final bool hasExplicitVoice = measureElement
-        .findAllElements('voice')
-        .isNotEmpty;
-    final bool useSyntheticVoices = !hasExplicitVoice && staffFilter == null;
-    int syntheticVoice = 1;
-    // Padding is only emitted for gaps opened by an explicit <forward>.
-    bool sawForward = false;
-    // Per voice: where its latest `<forward>` left the cursor. A forward is
-    // only turned into Space when a later note of that voice needs the gap, so
-    // one ending the bar would otherwise leave no trace — and an implicit bar,
-    // which lasts as long as its content, would end early by the gap.
-    final Map<int, double> forwardEnds = <int, double>{};
+    final state = _MeasureCursor(
+      firstFreeVoice: _firstFreeVoiceNumber(measureElement),
+    );
     // Cross-staff routing (multi-staff parts only): a beamed voice whose notes
     // change <staff> mid-beam is kept on its home (beam-start) staff with a
     // crossStaffMove so the beam survives.
@@ -2710,17 +3002,11 @@ class _MusicXmlImportParser {
         ? _crossStaffMap(measureElement)
         : null;
 
-    _VoiceAccumulator voice(int number) {
-      return voices.putIfAbsent(number, () => _VoiceAccumulator(number));
-    }
-
-    void appendLeadElement(MusicalElement element) {
-      voice(1).append(element);
-      if (_isSystemElement(element)) {
-        metadataElements.add(element);
-      }
+    void readNonNote(MusicalElement element) {
+      state.pending.add((element: element, at: state.cursor));
       if (element is TimeSignature) {
         currentTimeSignature = element;
+        _meterInForce = element;
       }
     }
 
@@ -2754,17 +3040,24 @@ class _MusicXmlImportParser {
                 ? null
                 : (message) => _warn('Measure $_measureLabel: $message'),
           )) {
-            appendLeadElement(element);
+            readNonNote(element);
           }
           break;
         case 'direction':
+          // `<staff>` says which staff of a multi-staff part a direction
+          // belongs to (absent: the first). It was not read, so a piano's
+          // dynamics, hairpins and texts were imported on BOTH staves.
+          if (staffFilter != null &&
+              (_asInt(_childText(child, 'staff')) ?? 1) != staffFilter) {
+            break;
+          }
           for (final element in _parseMusicXmlDirections(child)) {
-            appendLeadElement(element);
+            readNonNote(element);
           }
           break;
         case 'barline':
           for (final element in _parseMusicXmlBarline(child)) {
-            appendLeadElement(element);
+            readNonNote(element);
           }
           break;
         case 'note':
@@ -2775,7 +3068,9 @@ class _MusicXmlImportParser {
           final bool advancesTime = !isChordTone && !isGrace;
           final String? rawDuration = _childText(child, 'duration');
           final int? parsedDuration = _asInt(rawDuration);
-          final int tick = advancesTime ? (parsedDuration ?? 0) : 0;
+          final double length = advancesTime && parsedDuration != null
+              ? _quarters(parsedDuration)
+              : 0.0;
           if (advancesTime) {
             // `<duration>` is the ONLY carrier of a note's position in the bar.
             // Measured, values of -16, 0, missing and "abc" all produced the
@@ -2823,37 +3118,40 @@ class _MusicXmlImportParser {
           }
 
           if (keep) {
-            final int voiceNumber =
-                _asInt(_childText(child, 'voice')) ?? syntheticVoice;
             _warnUnreadableNoteValues(child);
-            if (advancesTime && sawForward) {
-              _padVoiceToOnset(
-                accumulator: voice(voiceNumber),
-                voiceFilled: voiceFilled,
-                voiceNumber: voiceNumber,
-                onset: cursor,
-              );
+            final int lane;
+            if (isChordTone && state.lastNoteLane != null) {
+              lane = state.lastNoteLane!;
+            } else {
+              final int fileVoice = _asInt(_childText(child, 'voice')) ?? 1;
+              lane = state.laneFor(fileVoice, state.cursor);
+              // Settle the voice BEFORE anything else lands in it: a tuplet
+              // whose last note was the previous event closes now that a new
+              // event (not one of its chord tones) arrives.
+              state.voice(lane).closeTupletIfPending();
+              state.padTo(lane, state.cursor, this);
+              state.place(lane, state.cursor);
+              state.lastNoteLane = lane;
             }
             _parseMusicXmlNoteNode(
               child,
-              voiceForNumber: voice,
+              voiceForNumber: state.voice,
               currentTimeSignature: currentTimeSignature,
               crossStaffMove: move,
-              voiceNumber: voiceNumber,
+              voiceNumber: lane,
               divisions: _divisions,
             );
             if (advancesTime) {
-              voiceFilled[voiceNumber] = cursor + tick;
+              state.filled[lane] = state.cursor + length;
             }
           }
-          cursor += tick;
-          if (cursor > maxCursor) maxCursor = cursor;
+          state.advance(length);
           break;
         case 'backup':
           final int backupTicks = _asInt(_childText(child, 'duration')) ?? 0;
           if (backupTicks > 0) {
-            cursor -= backupTicks;
-            if (cursor < 0) {
+            state.cursor -= _quarters(backupTicks);
+            if (state.cursor < -_cursorTolerance) {
               // A `<backup>` reaching before the barline is illegal MusicXML.
               // Measured, `<backup><duration>9999</duration></backup>` at the
               // start of a bar was clamped to 0 AND opened a phantom synthetic
@@ -2863,39 +3161,32 @@ class _MusicXmlImportParser {
               // importable); the overshoot is now reported.
               _warn(
                 'Measure $_measureLabel: <backup> of $backupTicks ticks reaches'
-                ' ${(-cursor).round()} ticks before the start of the bar; it'
-                ' was clamped to the barline.',
+                ' ${(-state.cursor * _divisions).round()} ticks before the'
+                ' start of the bar; it was clamped to the barline.',
               );
-              cursor = 0;
             }
-            // Without <voice> the only signal that a second voice starts is the
-            // rewind itself, so hand out the next synthetic voice number.
-            if (useSyntheticVoices) syntheticVoice++;
+            if (state.cursor < 0) state.cursor = 0;
           }
           break;
         case 'forward':
           final int forwardTicks = _asInt(_childText(child, 'duration')) ?? 0;
           if (forwardTicks > 0) {
-            cursor += forwardTicks;
-            if (cursor > maxCursor) maxCursor = cursor;
-            sawForward = true;
+            final double start = state.cursor;
+            state.advance(_quarters(forwardTicks));
             final int forwardStaff = _asInt(_childText(child, 'staff')) ?? 1;
-            if (staffFilter == null || forwardStaff == staffFilter) {
-              forwardEnds[_asInt(_childText(child, 'voice')) ??
-                      syntheticVoice] =
-                  cursor;
+            final int? forwardVoice = _asInt(_childText(child, 'voice'));
+            if (forwardVoice != null &&
+                (staffFilter == null || forwardStaff == staffFilter)) {
+              state.forwardEnd(forwardVoice, start, state.cursor);
             }
             // A `<forward>` is padded with invisible Space, so an absurd one
             // does not throw — it inflates the bar. Measured,
             // `<forward><duration>400</duration></forward>` at divisions=4
             // injected 25 whole notes of Space into a single 4/4 bar.
-            final double whole = _divisions > 0
-                ? forwardTicks / _divisions / 4.0
-                : 0.0;
-            final double? capacity =
-                currentTimeSignature != null &&
-                    !currentTimeSignature!.isFreeTime
-                ? currentTimeSignature!.measureValue
+            final double whole = _quarters(forwardTicks) / 4.0;
+            final meter = currentTimeSignature ?? _meterInForce;
+            final double? capacity = meter != null && !meter.isFreeTime
+                ? meter.measureValue
                 : null;
             if (capacity != null && whole > capacity) {
               _warn(
@@ -2913,16 +3204,15 @@ class _MusicXmlImportParser {
     // Materialise a gap a trailing `<forward>` left in a voice that has
     // content. A voice made of nothing but forwards is not created: an empty
     // spacer voice would turn a one-voice bar into a two-voice one.
-    forwardEnds.forEach((voiceNumber, end) {
-      final accumulator = voices[voiceNumber];
-      if (accumulator == null) return;
-      _padVoiceToOnset(
-        accumulator: accumulator,
-        voiceFilled: voiceFilled,
-        voiceNumber: voiceNumber,
-        onset: end,
-      );
+    state.forwardEnds.forEach((lane, end) {
+      if (!state.voices.containsKey(lane)) return;
+      state.voice(lane).closeTupletIfPending();
+      state.padTo(lane, end, this);
     });
+    // What is still waiting (a closing barline, a direction after the last
+    // note) goes at the end of a voice that ends where it was read.
+    state.flushAtEnd();
+    _lastEncodedQuarters = state.maxCursor;
 
     // A plain Measure is voice 1 by definition, so only a bar whose sole
     // voice IS voice 1 may become one. Testing `!containsKey(2)` instead sent
@@ -2932,8 +3222,9 @@ class _MusicXmlImportParser {
     // from every bar that opened no clef/key/meter. Reading the lone voice
     // here instead kept the notes but filed them under voice 1, out of reach
     // of MIDI's per-voice solo/mute.
+    final voices = state.voices;
     if (voices.isEmpty || (voices.length == 1 && voices.containsKey(1))) {
-      final only = voice(1);
+      final only = state.voice(1);
       // A tuplet still open at the barline has to be closed here too. The
       // multi-voice branch below always did; this one did not, and once M-03
       // let `<time-modification>` open groups without a `<tuplet type="stop">`
@@ -2943,7 +3234,7 @@ class _MusicXmlImportParser {
       for (final element in only.elements) {
         _appendElementToMeasure(measure, element);
       }
-      _validateMeasureValue(measure, maxCursor);
+      _validateVoiceValues(state);
       return measure;
     }
 
@@ -2955,103 +3246,117 @@ class _MusicXmlImportParser {
     for (final number in voiceNumbers) {
       final accumulator = voices[number]!;
       accumulator.finishTuplet();
-      var elements = accumulator.elements;
-
-      if (number == voiceNumbers.first) {
-        // The bar's OPENING BLOCK is hoisted into the measure itself, and only
-        // there.
-        //
-        // System elements used to be written to BOTH `metadataElements` (which
-        // became `measure.elements`) and voice 1. That duplication existed to
-        // compensate for `LayoutEngine._layoutMultiVoiceMeasure` ignoring
-        // `measure.elements` entirely; now that it reads them, keeping both
-        // copies draws the clef, key and meter TWICE (measured: clefs=2,
-        // keys=2, times=2 on a two-voice import). The pair had to be undone
-        // together.
-        //
-        // Only the LEADING run is hoisted. A clef/key/meter change that comes
-        // after the first rhythmic event is an event in time and stays with the
-        // voice that carries it — hoisting those is exactly the F-01 defect.
-        var lead = 0;
-        while (lead < elements.length && _isSystemElement(elements[lead])) {
-          lead++;
+      // The bar's OPENING BLOCK — the clef, key, meter and tempo in front of
+      // a voice's first rhythmic event — is hoisted into the measure itself.
+      //
+      // System elements used to be written to BOTH `metadataElements` (which
+      // became `measure.elements`) and voice 1. That duplication existed to
+      // compensate for `LayoutEngine._layoutMultiVoiceMeasure` ignoring
+      // `measure.elements` entirely; now that it reads them, keeping both
+      // copies draws the clef, key and meter TWICE (measured: clefs=2,
+      // keys=2, times=2 on a two-voice import). The pair had to be undone
+      // together.
+      //
+      // Only what precedes the first rhythmic event moves. A clef/key/meter
+      // change that comes later is an event in time and stays with the voice
+      // that carries it — hoisting those is exactly the F-01 defect. Every
+      // voice is looked at, not only the lowest-numbered one: the opening
+      // block goes in front of the first note of the staff, whichever voice
+      // that note is in.
+      final elements = <MusicalElement>[];
+      var opening = true;
+      for (final element in accumulator.elements) {
+        if (opening && _isRhythmicElement(element)) opening = false;
+        if (opening && _isSystemElement(element)) {
+          _appendElementToMeasure(measure, element);
+        } else {
+          elements.add(element);
         }
-        for (var i = 0; i < lead; i++) {
-          _appendElementToMeasure(measure, elements[i]);
-        }
-        elements = elements.sublist(lead);
       }
-
       measure.addVoice(Voice(number: number, elements: elements));
     }
-    _validateMeasureValue(measure, maxCursor);
+    _validateVoiceValues(state);
     return measure;
   }
 
-  /// Cross-checks the model the importer just built against the arithmetic the
-  /// FILE states, and reports a mismatch through the diagnostic channel.
+  /// Quarter notes in [ticks] of the current `<divisions>`.
+  double _quarters(int ticks) => _divisions > 0 ? ticks / _divisions : 0.0;
+
+  /// The lowest voice number above every `<voice>` the bar's notes carry, on
+  /// any staff (MusicXML numbers voices per part): where [_MeasureCursor]
+  /// starts numbering the voices it has to open.
+  int _firstFreeVoiceNumber(XmlElement measureElement) {
+    var highest = 1;
+    for (final note in measureElement.findElements('note')) {
+      final v = _asInt(_childText(note, 'voice'));
+      if (v != null && v > highest) highest = v;
+    }
+    return highest + 1;
+  }
+
+  /// Cross-checks every voice the importer just built against the arithmetic
+  /// the FILE states, and reports a mismatch through the diagnostic channel.
   ///
-  /// [encodedTicks] is how far the `<duration>` / `<backup>` / `<forward>`
-  /// cursor ever reached, so `encodedTicks / divisions / 4` is the bar length
-  /// in whole notes according to the source. [Measure.currentMusicalValue] is
-  /// the same length according to the imported elements. They must agree, and
-  /// when they do not exactly one of the two readings is wrong.
+  /// [_MeasureCursor.filled] is where each voice's last `<duration>` ended, in
+  /// quarter notes from the barline (gaps padded, so it is also the voice's
+  /// length). The voice's elements must add up to the same value, and when
+  /// they do not, one of the two readings is wrong: a `<type>` that disagrees
+  /// with its `<duration>`, or a tuplet ratio applied where the file has none.
   ///
   /// This is the check that would have caught M-03 on its own: before
   /// `<time-modification>` opened tuplet groups, a bar of three triplet
   /// quarters plus a half measured 1.25 whole notes against an encoded 1.0.
-  void _validateMeasureValue(Measure measure, double encodedTicks) {
+  /// It used to compare the longest voice with the furthest point of the
+  /// cursor, which on a piano's staff includes the OTHER staff's notes.
+  void _validateVoiceValues(_MeasureCursor state) {
     if (warnings == null) return;
-    if (_divisions <= 0 || encodedTicks <= 0) return;
-    final double encodedWhole = encodedTicks / _divisions / 4.0;
-    final double modelWhole = measure.currentMusicalValue;
-    if ((modelWhole - encodedWhole).abs() <=
-        encodedWhole * _durationMatchTolerance) {
-      return;
-    }
-    _warn(
-      'Measure $_measureLabel: the imported bar is'
-      ' ${modelWhole.toStringAsFixed(4)} whole notes long but its <duration>'
-      ' values add up to ${encodedWhole.toStringAsFixed(4)}'
-      ' (${encodedTicks.round()} ticks at <divisions>$_divisions).',
-    );
+    state.voices.forEach((lane, accumulator) {
+      final double encodedWhole = (state.filled[lane] ?? 0.0) / 4.0;
+      if (encodedWhole <= 0) return;
+      var modelWhole = 0.0;
+      for (final element in accumulator.elements) {
+        modelWhole += Measure.musicalValueOf(element);
+      }
+      if ((modelWhole - encodedWhole).abs() <=
+          encodedWhole * _durationMatchTolerance) {
+        return;
+      }
+      _warn(
+        'Measure $_measureLabel: voice $lane is'
+        ' ${modelWhole.toStringAsFixed(4)} whole notes long but its <duration>'
+        ' values add up to ${encodedWhole.toStringAsFixed(4)}.',
+      );
+    });
   }
 
   /// Pads [accumulator] with invisible [Space] so its next element lands on
-  /// [onset] (in `<divisions>` ticks) instead of directly after the previous
-  /// one.
-  ///
-  /// Only called for gaps opened by an explicit `<forward>` (F-07): a
-  /// `<backup>` that lands past a voice's content is an encoding artefact of
-  /// multi-staff/multi-voice writing and must not shift the notes after it.
-  void _padVoiceToOnset({
-    required _VoiceAccumulator accumulator,
-    required Map<int, double> voiceFilled,
-    required int voiceNumber,
-    required double onset,
-  }) {
-    if (_divisions <= 0) return;
-    final double filled = voiceFilled[voiceNumber] ?? 0.0;
+  /// [onset] (in quarter notes from the barline) instead of directly after
+  /// the previous one, and returns where the voice now ends.
+  double _padVoice(
+    _VoiceAccumulator accumulator,
+    int voiceNumber,
+    double filled,
+    double onset,
+  ) {
     final double gap = onset - filled;
-    if (gap <= 0) return;
+    if (gap <= _cursorTolerance) return filled;
 
-    var gapWhole = gap / _divisions / 4.0;
+    var gapWhole = gap / 4.0;
     if (gapWhole > _maxPaddingWholeNotes) {
       // One `<forward><duration>2147483647</duration>` at divisions=1 asked
       // for 536 million whole notes of Space: 67 million maxima objects
       // before the importer returned, which is a hang and then an
       // out-of-memory. No bar is that long.
       _warn(
-        'Measure $_measureLabel: a <forward> gap of'
-        ' ${gapWhole.toStringAsFixed(1)} whole notes in voice $voiceNumber'
-        ' was cut to $_maxPaddingWholeNotes.',
+        'Measure $_measureLabel: a gap of ${gapWhole.toStringAsFixed(1)}'
+        ' whole notes in voice $voiceNumber was cut to $_maxPaddingWholeNotes.',
       );
       gapWhole = _maxPaddingWholeNotes;
     }
-    for (final duration in _splitWholeNoteValue(gapWhole)) {
-      accumulator.append(Space(duration: duration));
+    for (final element in _paddingFor(gapWhole)) {
+      accumulator.append(element);
     }
-    voiceFilled[voiceNumber] = onset;
+    return filled + gapWhole * 4.0;
   }
 
   void _parseMusicXmlNoteNode(
@@ -3066,6 +3371,7 @@ class _MusicXmlImportParser {
         voiceNumber ?? _asInt(_childText(noteElement, 'voice')) ?? 1;
     final accumulator = voiceForNumber(resolvedVoice);
     final bool isChordTone = noteElement.findElements('chord').isNotEmpty;
+    if (!isChordTone) accumulator.closeTupletIfPending();
     final duration = _musicXmlDurationFromNote(
       noteElement,
       divisions: divisions,
@@ -3136,8 +3442,12 @@ class _MusicXmlImportParser {
     // ── Tuplet grouping (M-03) ────────────────────────────────────────────
     // The RATIO opens and closes the group; `<notations><tuplet>` only draws
     // it. A chord tone is not an event of its own — it merged into the note
-    // that already decided the group — so it never changes the state.
-    if (!isChordTone) {
+    // that already decided the group — so it never changes the state. Nor
+    // does a grace note: it takes no time, and a grace note without
+    // `<time-modification>` in the middle of a triplet written without a
+    // bracket used to end the triplet there.
+    final bool drivesTuplets = !isChordTone && !isGrace;
+    if (drivesTuplets) {
       final open = accumulator.activeTuplet;
       if (tuplets.startsTuplet && open != null && open.elements.isNotEmpty) {
         // An explicit bracket starts HERE, so whatever is still open belongs
@@ -3180,9 +3490,11 @@ class _MusicXmlImportParser {
       accumulator.append(extra);
     }
 
-    if (tuplets.endsTuplet) {
-      accumulator.finishTuplet();
-    } else if (!isChordTone) {
+    // The group ends after this event, but not before the chord tones that
+    // follow it in the file have joined it (see markTupletEnd).
+    if (tuplets.endsTuplet && !isGrace) {
+      accumulator.markTupletEnd();
+    } else if (drivesTuplets) {
       accumulator.finishTupletIfComplete();
     }
   }
@@ -3240,29 +3552,90 @@ List<MusicalElement> _parseMusicXmlAttributes(
         }
         break;
       case 'time':
-        final beats = _asInt(_childText(child, 'beats'));
-        final beatType = _asInt(_childText(child, 'beat-type'));
-        if (beats != null && beatType != null) {
-          final meter = _validatedMeter(
-            TimeSignature(
-              numerator: beats,
-              denominator: beatType,
-              displayCommonTimeSignatureGlyphs: _musicXmlTimeSymbolIsCommon(
-                child,
-                warn,
-              ),
-            ),
-            warn,
-            'A MusicXML <time>',
-          );
-          if (meter != null) result.add(meter);
+        // `<senza-misura>` is a meter too: the bar lasts as long as its
+        // music. Reading nothing kept the previous meter in force, against
+        // which an unmeasured cadenza is one long overfull bar.
+        if (child.findElements('senza-misura').isNotEmpty) {
+          result.add(TimeSignature.free());
+          break;
         }
+        final meter = _musicXmlMeter(child, warn);
+        if (meter != null) result.add(meter);
         break;
     }
   }
 
   return result;
 }
+
+/// The meter a MusicXML `<time>` declares: one `<beats>`/`<beat-type>` pair
+/// (`3/4`), an additive numerator (`<beats>3+2</beats>`, MusicXML's way of
+/// writing (3+2)/8), or several pairs (`2/4` + `3/8`, a composite meter),
+/// summed over their common beat type as an additive meter.
+///
+/// Only a single plain pair was read: `<beats>3+2</beats>` is not an integer,
+/// so an additive meter was dropped and the previous one stayed in force, and
+/// of a composite meter only the first pair was kept — either way every bar
+/// under it measured against the wrong capacity.
+TimeSignature? _musicXmlMeter(
+  XmlElement timeElement,
+  void Function(String message)? warn,
+) {
+  final beats = timeElement.findElements('beats').toList();
+  final types = timeElement.findElements('beat-type').toList();
+  final pairs = <({List<int> terms, int type})>[];
+  for (var i = 0; i < beats.length && i < types.length; i++) {
+    final int? type = _asInt(types[i].innerText.trim());
+    final terms = <int>[];
+    for (final term in beats[i].innerText.split('+')) {
+      final int? value = _asInt(term.trim());
+      if (value == null) return null;
+      terms.add(value);
+    }
+    if (type == null || terms.isEmpty) return null;
+    pairs.add((terms: terms, type: type));
+  }
+  if (pairs.isEmpty) return null;
+  final bool common = _musicXmlTimeSymbolIsCommon(timeElement, warn);
+  if (pairs.length == 1 && pairs.single.terms.length == 1) {
+    return _validatedMeter(
+      TimeSignature(
+        numerator: pairs.single.terms.single,
+        denominator: pairs.single.type,
+        displayCommonTimeSignatureGlyphs: common,
+      ),
+      warn,
+      'A MusicXML <time>',
+    );
+  }
+  var denominator = 1;
+  for (final pair in pairs) {
+    if (!_isValidRatioTerm(pair.type)) {
+      return _validatedMeter(
+        TimeSignature(numerator: 1, denominator: pair.type),
+        warn,
+        'A MusicXML <time>',
+      );
+    }
+    denominator = denominator * pair.type ~/ _gcd(denominator, pair.type);
+  }
+  final groups = <int>[
+    for (final pair in pairs)
+      for (final term in pair.terms) term * (denominator ~/ pair.type),
+  ];
+  return _validatedMeter(
+    TimeSignature(
+      numerator: groups.fold(0, (a, b) => a + b),
+      denominator: denominator,
+      displayCommonTimeSignatureGlyphs: false,
+      additiveGroups: [for (final g in groups) AdditiveMeterGroup(g)],
+    ),
+    warn,
+    'A MusicXML <time>',
+  );
+}
+
+int _gcd(int a, int b) => b == 0 ? a : _gcd(b, a % b);
 
 /// Whether a MusicXML `<time>` asks for the C or cut C glyph.
 ///
@@ -3778,7 +4151,7 @@ Duration? _durationFromWholeNoteValue(
 }
 
 /// Longest gap, in whole notes, that invisible padding may fill (eight
-/// maxima). See `_padVoiceToOnset`.
+/// maxima). See `_MusicXmlImportParser._padVoice`.
 const double _maxPaddingWholeNotes = 64.0;
 
 /// Splits [wholeNoteValue] into the fewest [Duration]s that add up to it.
@@ -4589,11 +4962,29 @@ class _MeiImportParser {
       }
     }
 
+    // The bar's opening block (`@left`, clef/key/meter changes) went to voice
+    // 1 before any layer was read. On a staff whose layers are numbered from
+    // 5 (MuseScore's lower piano staff, and our own export of one) that made
+    // a voice 1 with no notes in it; the block belongs in front of the lowest
+    // layer instead, as the MusicXML importer does.
+    final leadVoice = voices[1];
+    if (leadVoice != null &&
+        voices.length > 1 &&
+        leadVoice.activeTuplet == null &&
+        !leadVoice.elements.any(_isRhythmicElement)) {
+      voices.remove(1);
+      final lowest = voices.keys.reduce((a, b) => a < b ? a : b);
+      voices[lowest]!.elements.insertAll(0, leadVoice.elements);
+    }
+
     final rightBarline = _meiBarlineFromToken(
       measureElement.getAttribute('right'),
     );
     if (rightBarline != null) {
-      appendLead(rightBarline);
+      final numbers = voices.keys.toList()..sort();
+      voice(numbers.isEmpty ? 1 : numbers.first)
+        ..finishTuplet()
+        ..append(rightBarline);
     }
 
     // Only a bar whose sole layer is 1 becomes a plain (voice-1) Measure;

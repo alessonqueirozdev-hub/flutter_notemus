@@ -858,6 +858,8 @@ void _buildMeasureElement(
     _buildChordXml(builder, element, voiceNumber: voiceNumber);
   } else if (element is Tuplet) {
     _buildTupletXml(builder, element, voiceNumber: voiceNumber);
+  } else if (element is Space) {
+    _buildForwardXml(builder, element.duration, voiceNumber: voiceNumber);
   } else if (element is Dynamic) {
     _buildDynamicXml(builder, element);
   } else if (element is TempoMark) {
@@ -906,7 +908,10 @@ List<_TupletLeaf> _flattenTupletLeaves(Tuplet tuplet, TupletRatio inherited) {
   for (final inner in tuplet.elements) {
     if (inner is Tuplet) {
       leaves.addAll(_flattenTupletLeaves(inner, combined));
-    } else if (inner is Note || inner is Rest || inner is Chord) {
+    } else if (inner is Note ||
+        inner is Rest ||
+        inner is Chord ||
+        inner is Space) {
       leaves.add(_TupletLeaf(inner, combined));
     }
   }
@@ -975,8 +980,37 @@ void _buildTupletXml(XmlBuilder builder, Tuplet tuplet, {int? voiceNumber}) {
         tupletBracket: bracket,
         tupletShowNumber: showNumber,
       );
+    } else if (inner is Space) {
+      _buildForwardXml(
+        builder,
+        inner.duration,
+        factor: leaf.ratio.modifier,
+        voiceNumber: voiceNumber,
+      );
     }
   }
+}
+
+/// Writes invisible [Space] as a `<forward>`: time that passes in a voice
+/// with nothing printed, the way the importer reads `<forward>` back.
+///
+/// Space used to be dropped from the export, so a voice that entered after a
+/// gap — the second voice of a bar coming in on beat 3, or a piano voice that
+/// returns after notes written on the other staff — came back from a round
+/// trip on beat 1.
+void _buildForwardXml(
+  XmlBuilder builder,
+  Duration duration, {
+  double factor = 1.0,
+  int? voiceNumber,
+}) {
+  builder.element(
+    'forward',
+    nest: () {
+      builder.element('duration', nest: _durationDivisions(duration, factor));
+      if (voiceNumber != null) builder.element('voice', nest: voiceNumber);
+    },
+  );
 }
 
 /// Total sounding duration of a voice in MusicXML divisions (for `backup`).
@@ -987,7 +1021,9 @@ int _voiceDurationDivisions(Voice voice) {
       total += _durationDivisions(el.duration, factor);
     } else if (el is Rest) {
       total += _durationDivisions(el.duration, factor);
-    } else if (el is Chord) {
+    } else if (el is Chord && !el.isGraceChord) {
+      total += _durationDivisions(el.duration, factor);
+    } else if (el is Space) {
       total += _durationDivisions(el.duration, factor);
     } else if (el is Tuplet) {
       // The factors of nested levels MULTIPLY. Measured before `factor *` was

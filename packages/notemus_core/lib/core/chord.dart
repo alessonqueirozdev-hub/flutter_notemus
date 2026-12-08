@@ -34,6 +34,17 @@ class Chord extends MusicalElement with BoundingBoxSupport {
     this.voice,
   });
 
+  /// Whether this is a grace chord: every note in it is a grace note.
+  ///
+  /// A grace chord, like a grace note, takes no time of its own: it is
+  /// stolen from a neighbouring note ([Measure.musicalValueOf] counts it as
+  /// zero, and MIDI plays it before the beat). It used to count its full
+  /// written value, so a bar opening with a two-note eighth grace chord in
+  /// 2/4 measured 0.625 whole notes, and every note after it in the bar was
+  /// laid out and played an eighth late.
+  bool get isGraceChord =>
+      notes.isNotEmpty && notes.every((note) => note.isGraceNote);
+
   Note get highestNote {
     return notes.reduce(
       (a, b) => a.pitch.midiNumber > b.pitch.midiNumber ? a : b,

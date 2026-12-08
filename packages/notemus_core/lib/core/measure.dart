@@ -381,7 +381,8 @@ class Measure {
       // after the gap were laid out earlier than MIDI plays them.
       return element.duration.realValue;
     } else if (element is Chord) {
-      return element.duration.realValue;
+      // A grace chord takes no time, like a grace note.
+      return element.isGraceChord ? 0.0 : element.duration.realValue;
     } else if (element is Tuplet) {
       double tupletValue = 0.0;
       for (final tupletElement in element.elements) {
