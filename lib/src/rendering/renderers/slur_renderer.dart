@@ -194,8 +194,10 @@ class SlurRenderer {
     final shaper = _shaper(isSlur: true);
 
     // Slur ends already attached to a note side, so a second slur starting
-    // (or ending) on the same note starts outside the first one.
-    final endsInUse = <(int, bool), int>{};
+    // (or ending) on the same note starts outside the first one. A slur that
+    // starts where another ends does not count: the two ends are already
+    // apart, one left and one right of the head's centre.
+    final endsInUse = <(int, bool, bool), int>{};
 
     for (final group in groupList) {
       final startElement = positions[group.first];
@@ -228,8 +230,8 @@ class SlurRenderer {
 
       // A second slur on the same note side starts outside the first.
       final outward = slurAbove ? -1.0 : 1.0;
-      final startKey = (group.first, slurAbove);
-      final endKey = (group.last, slurAbove);
+      final startKey = (group.first, slurAbove, true);
+      final endKey = (group.last, slurAbove, false);
       final startUses = endsInUse[startKey] ?? 0;
       final endUses = endsInUse[endKey] ?? 0;
       startPoint = startPoint.translate(

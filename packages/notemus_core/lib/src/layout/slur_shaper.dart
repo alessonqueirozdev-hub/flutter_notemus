@@ -57,6 +57,10 @@ class InkBox {
 class InkObstacleMap {
   final List<InkBox> _boxes = [];
 
+  /// [_boxes] sorted by left edge, rebuilt after an [add].
+  List<InkBox>? _byLeft;
+  double _widest = 0;
+
   /// Number of boxes.
   int get length => _boxes.length;
 
@@ -74,6 +78,8 @@ class InkObstacleMap {
       return;
     }
     _boxes.add(box);
+    _byLeft = null;
+    _widest = math.max(_widest, box.right - box.left);
   }
 
   /// Adds a rectangle of ordinary ink.
@@ -109,10 +115,27 @@ class InkObstacleMap {
   List<InkBox> overlapping(double x0, double x1) {
     final lo = math.min(x0, x1);
     final hi = math.max(x0, x1);
-    return [
-      for (final box in _boxes)
-        if (box.right >= lo && box.left <= hi) box,
-    ];
+    final sorted = _byLeft ??= List.of(_boxes)
+      ..sort((a, b) => a.left.compareTo(b.left));
+    // First box whose left edge could still reach [lo].
+    var first = 0;
+    var last = sorted.length;
+    final from = lo - _widest;
+    while (first < last) {
+      final mid = (first + last) >> 1;
+      if (sorted[mid].left < from) {
+        first = mid + 1;
+      } else {
+        last = mid;
+      }
+    }
+    final out = <InkBox>[];
+    for (var i = first; i < sorted.length; i++) {
+      final box = sorted[i];
+      if (box.left > hi) break;
+      if (box.right >= lo) out.add(box);
+    }
+    return out;
   }
 }
 
