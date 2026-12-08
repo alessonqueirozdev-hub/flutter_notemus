@@ -1,4 +1,4 @@
-# Vector output: SVG and vector PDF
+# Vector output: SVG, vector PDF and the element map
 
 Design and rationale: [ADR-006](adr/ADR-006-vector-output-through-a-display-list.md).
 
@@ -98,6 +98,47 @@ Third-party painters record faithfully when they paint text through
 `newPath()`; both behave exactly like `painter.paint(canvas, offset)` and
 `Path()` on a real canvas. Anything the recorder could not represent is
 listed in `DisplayList.warnings`.
+
+## The element map (for the engraving bench)
+
+`DisplayList.items` lists every drawn item:
+
+| field | meaning |
+|---|---|
+| `category` | `DlCategory`: `notehead`, `stem`, `flag`, `beam`, `accidental`, `rest`, `articulation`, `dynamic`, `slur`, `text`, `clefkey`, `barline`, `staffLine`, `ledgerLine`, `dot`, `tuplet`, `octave`, `measureNumber`, `lyric`, `ornament`, `bracket`, `other` |
+| `glyphName` | SMuFL name for glyphs |
+| `element` | the innermost `DlElement` (kind, id, `data`, and `source`, the `MusicalElement` itself) |
+| `ownerOfKind({'note', 'chord'})` | nearest enclosing element of a kind |
+| `bounds` | bounding box in page coordinates (glyph ink boxes come from the font outlines) |
+
+Classification uses, in order: the kind of the owning element (a glyph in a
+`clef`, `keySignature` or `timeSignature` scope is `clefkey`; anything in a
+`slur` or `tie` scope is `slur`), the SMuFL glyph name (`notehead*`,
+`accidental*`, `rest*`, `flag*`, `artic*`, `dynamic*`, ...), and geometry for
+strokes inside a note (vertical = stem, horizontal = ledger line); a line
+inside a `beam` scope is a stem (beam painters draw their group's stems).
+
+### Replacing the 11-layer workaround of `tool/engraving_bench`
+
+Today `notemus_runner_test.dart` paints every score 11 more times, each with a
+`MusicScoreTheme` in which only one ink category is opaque, and reads the
+pixels back to get one mask per category. With the element map one pass is
+enough:
+
+1. Record once: `final list = DisplayListCanvas.record(size, (c) =>
+   painter.paint(c, size), fonts: await NotemusVectorFonts.load());`
+2. Group `list.items` by `category` into the bench's layers:
+   `notehead` (+ `notehead` glyphs inside clusters), `stem`, `beam`,
+   `accidental`, `rest`, `articulation` (+ `ornament`), `dynamic`, `slur`,
+   `text` (+ `lyric`), `clefkey`, `barline`.
+3. Either keep the pixel rule (paint each layer's items into its own mask,
+   using the item `bounds` or, for exact ink, the item's command replayed
+   onto a raster canvas), or switch collisions to geometry: intersect the
+   `bounds` of items of different layers, which also names the two elements
+   that collide (`item.element.id`).
+
+The bench switch itself is a follow-up; the display list already carries
+everything listed above.
 
 ## Gregorian chant and Jianpu
 

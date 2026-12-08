@@ -25,6 +25,9 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   any painter be recorded; `SmuflMetadata.glyphNameForCodepoint` names a
   glyph from its code point; `NotemusVectorFonts` loads the bundled fonts for
   embedding.
+- The display list's element map (`DisplayList.items`: category, glyph name,
+  owning element, bounding box) is what `tool/engraving_bench` can read
+  instead of painting 11 themed layers (see `doc/vector-output.md`).
 - On-screen painting and the PNG goldens are unchanged: the helpers call
   exactly what the call sites called before when the canvas is not recording.
   Measured on the 39-case golden corpus against `master`: every raster is

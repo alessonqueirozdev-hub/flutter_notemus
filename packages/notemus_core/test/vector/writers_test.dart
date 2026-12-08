@@ -252,6 +252,52 @@ void main() {
     });
   });
 
+  group('element map', () {
+    test('classifies items for the engraving bench', () {
+      final items = _sample().items;
+      expect(items.map((i) => i.category).toList(), [
+        DlCategory.staffLine,
+        DlCategory.notehead,
+        DlCategory.stem,
+        DlCategory.slur,
+        DlCategory.clefkey,
+        DlCategory.text,
+        DlCategory.other,
+      ]);
+      expect(items[1].glyphName, 'noteheadBlack');
+      // Inside a beam scope a line is a stem, a polygon is the beam.
+      final beamed = DisplayList(
+        size: const Size2D(10, 10),
+        elements: const [
+          DlElement(index: 0, parent: -1, kind: 'beam', id: 'beam-1'),
+        ],
+        commands: [
+          const DlLine(
+            Offset2D(1, 1),
+            Offset2D(1, 9),
+            DlPaint(stroke: true),
+            transform: Affine2D.identity,
+            clip: -1,
+            element: 0,
+          ),
+          DlPathCommand(
+            DlPath.rect(const Rect2D.fromLTWH(1, 1, 8, 1)),
+            const DlPaint(),
+            transform: Affine2D.identity,
+            clip: -1,
+            element: 0,
+          ),
+        ],
+      );
+      expect(beamed.items.map((i) => i.category), [
+        DlCategory.stem,
+        DlCategory.beam,
+      ]);
+      expect(items[1].element!.id, 'n1');
+      expect(items[2].bounds!.left, closeTo(67.25, 1e-9));
+    });
+  });
+
   group('PdfVectorWriter', () {
     test('writes a valid xref and embeds the glyphs as a CFF subset', () {
       final bytes = PdfVectorWriter(

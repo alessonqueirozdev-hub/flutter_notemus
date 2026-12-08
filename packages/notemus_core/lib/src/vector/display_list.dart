@@ -651,4 +651,197 @@ class DisplayList {
     }
     return path.reversed.toList();
   }
+
+  /// Every drawn item with its category, glyph name, owning element and
+  /// bounding box. See [DlItem] and [DlCategory].
+  List<DlItem> get items => [
+    for (var i = 0; i < commands.length; i++)
+      DlItem._(this, i, commands[i], classifyCommand(this, commands[i])),
+  ];
+}
+
+/// Ink categories of the element map, chosen to match the engraving bench's
+/// collision layers (`tool/engraving_bench`), plus the categories the bench
+/// does not count.
+enum DlCategory {
+  notehead,
+  stem,
+  flag,
+  beam,
+  accidental,
+  rest,
+  articulation,
+  dynamic,
+  slur,
+  text,
+  clefkey,
+  barline,
+  staffLine,
+  ledgerLine,
+  dot,
+  tuplet,
+  octave,
+  measureNumber,
+  lyric,
+  ornament,
+  bracket,
+  other,
+}
+
+/// One drawn item of a [DisplayList], resolved for consumers.
+class DlItem {
+  final DisplayList _list;
+
+  /// Index into [DisplayList.commands].
+  final int index;
+
+  final DlCommand command;
+  final DlCategory category;
+
+  DlItem._(this._list, this.index, this.command, this.category);
+
+  /// The SMuFL (or other font) glyph name, for glyphs.
+  String? get glyphName => switch (command) {
+    DlGlyph(:final name) => name,
+    _ => null,
+  };
+
+  /// The innermost element scope, or null.
+  DlElement? get element =>
+      command.element >= 0 ? _list.elements[command.element] : null;
+
+  /// The nearest enclosing scope of one of [kinds], or null.
+  DlElement? ownerOfKind(Set<String> kinds) {
+    var i = command.element;
+    while (i >= 0) {
+      final e = _list.elements[i];
+      if (kinds.contains(e.kind)) return e;
+      i = e.parent;
+    }
+    return null;
+  }
+
+  /// Bounding box in page coordinates.
+  Rect2D? get bounds => command.bounds;
+
+  @override
+  String toString() =>
+      'DlItem(${category.name}, ${glyphName ?? command.runtimeType}, '
+      '${element?.kind}#${element?.id}, $bounds)';
+}
+
+/// Classifies [c] for the element map: by the kind of its owning element
+/// first, then by glyph name, then by geometry (vertical line in a note scope
+/// = stem, horizontal one = ledger line).
+DlCategory classifyCommand(DisplayList list, DlCommand c) {
+  final kinds = <String>[];
+  var i = c.element;
+  while (i >= 0) {
+    kinds.add(list.elements[i].kind);
+    i = list.elements[i].parent;
+  }
+  final kind = kinds.isEmpty ? '' : kinds.first;
+  if (c is DlGlyph) {
+    final byName = _glyphCategory(c.name);
+    switch (kind) {
+      case 'clef':
+      case 'keySignature':
+      case 'timeSignature':
+        return DlCategory.clefkey;
+      case 'dynamic':
+        return DlCategory.dynamic;
+      case 'barline':
+      case 'repeat':
+        return DlCategory.barline;
+      case 'tuplet':
+        return byName == DlCategory.notehead ? byName : DlCategory.tuplet;
+      case 'octave':
+        return DlCategory.octave;
+    }
+    return byName;
+  }
+  if (c is DlText) {
+    if (kinds.contains('dynamic')) return DlCategory.dynamic;
+    if (kinds.contains('measureNumber')) return DlCategory.measureNumber;
+    if (kinds.contains('tuplet')) return DlCategory.tuplet;
+    if (kinds.contains('octave')) return DlCategory.octave;
+    if (kinds.contains('lyric')) return DlCategory.lyric;
+    return DlCategory.text;
+  }
+  switch (kind) {
+    case 'staffLines':
+      return DlCategory.staffLine;
+    case 'beam':
+      // Beam painters draw the stems of their group as lines.
+      return c is DlLine ? DlCategory.stem : DlCategory.beam;
+    case 'slur':
+    case 'tie':
+      return DlCategory.slur;
+    case 'barline':
+    case 'repeat':
+      return DlCategory.barline;
+    case 'tuplet':
+      return DlCategory.tuplet;
+    case 'octave':
+      return DlCategory.octave;
+    case 'bracket':
+    case 'brace':
+      return DlCategory.bracket;
+    case 'dynamic':
+      return DlCategory.dynamic;
+    case 'lyric':
+    case 'lyricHyphen':
+    case 'melisma':
+      return DlCategory.lyric;
+    case 'stem':
+      return DlCategory.stem;
+    case 'ledgerLines':
+      return DlCategory.ledgerLine;
+  }
+  if (kinds.contains('note') || kinds.contains('chord')) {
+    if (c is DlLine) {
+      final dx = (c.p1.dx - c.p2.dx).abs(), dy = (c.p1.dy - c.p2.dy).abs();
+      if (dy > dx) return DlCategory.stem;
+      return DlCategory.ledgerLine;
+    }
+    if (c is DlRect) {
+      return c.rect.height > c.rect.width
+          ? DlCategory.stem
+          : DlCategory.ledgerLine;
+    }
+  }
+  return DlCategory.other;
+}
+
+DlCategory _glyphCategory(String? name) {
+  if (name == null) return DlCategory.other;
+  if (name.startsWith('notehead')) return DlCategory.notehead;
+  if (name.startsWith('accidental')) return DlCategory.accidental;
+  if (name.startsWith('rest')) return DlCategory.rest;
+  if (name.startsWith('flag')) return DlCategory.flag;
+  if (name.startsWith('artic') ||
+      name.startsWith('fermata') ||
+      name.startsWith('caesura') ||
+      name.startsWith('breathMark') ||
+      name.startsWith('stringsUpBow') ||
+      name.startsWith('stringsDownBow')) {
+    return DlCategory.articulation;
+  }
+  if (name.startsWith('dynamic')) return DlCategory.dynamic;
+  if (name.contains('Clef') || name.startsWith('timeSig')) {
+    return DlCategory.clefkey;
+  }
+  if (name.startsWith('barline') || name.startsWith('repeat')) {
+    return DlCategory.barline;
+  }
+  if (name.startsWith('augmentationDot')) return DlCategory.dot;
+  if (name.startsWith('tuplet')) return DlCategory.tuplet;
+  if (name.startsWith('ottava') || name.startsWith('quindicesima')) {
+    return DlCategory.octave;
+  }
+  if (name.startsWith('ornament')) return DlCategory.ornament;
+  if (name.startsWith('brace') || name.startsWith('bracket')) {
+    return DlCategory.bracket;
+  }
+  return DlCategory.other;
 }

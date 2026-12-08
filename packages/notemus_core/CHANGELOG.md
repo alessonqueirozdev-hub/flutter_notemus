@@ -11,7 +11,9 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - `DisplayList` and its commands (`DlLine`, `DlRect`, `DlOval`,
   `DlPathCommand`, `DlGlyph`, `DlText`), `DlPaint`, `DlPath`, `Affine2D`,
   clips and element scopes: a renderer-agnostic record of what a painter drew,
-  with glyph identity.
+  with glyph identity. `DisplayList.items` resolves each command to a
+  `DlCategory` (notehead, stem, beam, slur, ...), its glyph name, its owning
+  element and its bounding box.
 - `SvgWriter` (SVG 1.1; glyphs as `<text>` in an embedded font subset or as
   `<path>` outlines; `<g id class data-*>` per element) and
   `PdfVectorWriter` (PDF 1.6; paths, CFF font subsets as `/FontFile3
