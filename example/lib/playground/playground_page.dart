@@ -657,15 +657,22 @@ class PlaygroundPageState extends State<PlaygroundPage> {
             titleSpacing: wide ? 16 : 0,
             title: Row(
               children: [
-                Icon(Icons.music_note, color: scheme.primary),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    wide ? 'Notemus Playground' : 'Playground',
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
+                Icon(
+                  Icons.music_note,
+                  color: scheme.primary,
+                  semanticLabel: 'Notemus Playground',
                 ),
+                // A phone has room for the actions or the name, not both.
+                if (MediaQuery.sizeOf(context).width >= 520) ...[
+                  const SizedBox(width: 8),
+                  const Flexible(
+                    child: Text(
+                      'Notemus Playground',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
               ],
             ),
             actions: [

@@ -49,8 +49,8 @@ const List<PlaygroundSample> kPlaygroundSamples = [
     id: 'das-wandern',
     title: 'Das Wandern',
     kind: 'Song with lyrics',
-    description: 'Voice and piano from Die schöne Müllerin, with five '
-        'verses, opened from a MuseScore file.',
+    description: 'Voice and piano from Die schöne Müllerin, with two '
+        'verses of lyrics, opened from a MuseScore 2 file.',
     fileName: 'das_wandern.mscx',
     credit: 'Schubert, 1823 · OpenScore Lieder (CC0)',
   ),

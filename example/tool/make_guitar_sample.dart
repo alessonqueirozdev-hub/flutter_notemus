@@ -70,8 +70,8 @@ void main() {
 
   final lead = Staff(name: 'Lead guitar', tabTuning: _guitar)
     ..add(_bar([
-      _g(5, 0, _e, t: pm),
-      _g(5, 0, _e, t: pm),
+      _g(4, 7, _e, t: pm),
+      _g(4, 7, _e, t: pm),
       _g(3, 5, _e, t: hammer),
       _g(3, 7, _e),
       _g(2, 5, _e),
@@ -84,7 +84,7 @@ void main() {
       _g(3, 7, _q),
       _g(4, 7, _e, t: pull),
       _g(4, 5, _e),
-      _g(5, 7, _q, t: vib),
+      _g(4, 7, _q, t: vib),
     ]))
     ..add(_bar([
       _g(1, 5, _e, t: hammer),
@@ -98,7 +98,7 @@ void main() {
     ]))
     ..add(_bar([
       _g(4, 7, _h, t: const TabTechniques(vibrato: true, letRing: true)),
-      _g(5, 12, _q, t: const TabTechniques(harmonic: TabHarmonic.natural)),
+      _g(3, 12, _q, t: const TabTechniques(harmonic: TabHarmonic.natural)),
       Rest(duration: const MusicDuration(_q)),
     ]));
 
