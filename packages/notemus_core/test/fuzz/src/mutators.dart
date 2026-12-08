@@ -811,6 +811,8 @@ String mutateText(
     if (kind == InputKind.abc) ...abcMutators(),
     if (kind == InputKind.kern) ...kernMutators(),
     if (kind == InputKind.kern) ...kernMutators(),
+    if (kind == InputKind.lilyPond) ...lilyPondMutators(),
+    if (kind == InputKind.lilyPond) ...lilyPondMutators(),
   ];
   var out = doc;
   final stack = 1 + r.nextInt(maxStack);
@@ -885,4 +887,103 @@ List<TextMutator> kernMutators() => <TextMutator>[
     );
   },
   (s, r) => s.replaceAll('\t', r.nextBool() ? ' ' : '\t\t'),
+];
+
+/// LilyPond mutators: brackets opened or closed, commands and Scheme
+/// dropped in, variables made to refer to themselves, numbers pushed to the
+/// edge.
+List<TextMutator> lilyPondMutators() => <TextMutator>[
+  (s, r) {
+    // Insert a bracket, a command or a construct anywhere.
+    final at = s.isEmpty ? 0 : r.nextInt(s.length + 1);
+    final token = pick(r, <String>[
+      '{',
+      '}',
+      '<<',
+      '>>',
+      '<',
+      '>',
+      r'\\',
+      '|',
+      '~',
+      '(',
+      ')',
+      '[',
+      ']',
+      r'\(',
+      r'\)',
+      r'\<',
+      r'\!',
+      r'\>',
+      '#(',
+      '#',
+      r'$',
+      '"',
+      '%{',
+      '%{notemus:',
+      '%}',
+      r'\relative',
+      r'\transpose c d',
+      r'\fixed c',
+      r'\tuplet 3/2',
+      r'\times 0/0',
+      r'\grace',
+      r'\repeat volta 2',
+      r'\repeat unfold 99',
+      r'\alternative',
+      r'\new Staff',
+      r'\new Voice',
+      r'\context Voice = "a"',
+      r'\lyricsto "a"',
+      r'\addlyrics',
+      r'\lyricmode',
+      r'\chordmode',
+      r'\figuremode',
+      r'\partial 4',
+      r'\time 0/4',
+      r'\key c \minor',
+      r'\clef foo',
+      r'\bar ":|."',
+      r'\include "x.ly"',
+      r'\change Staff = "s9"',
+      r'\set Timing.measureLength = #(ly:make-moment 0/1)',
+      r'\set Score.repeatCommands = '
+          "#'((volta #f))",
+      'R1*99999',
+      'q',
+      's1*0',
+      'c4*0',
+      "c''",
+      'c,,,,,,,,',
+      r'\ottava #9',
+      r'\markup {',
+    ]);
+    return _replaceRange(s, at, at, ' $token ');
+  },
+  (s, r) {
+    // A variable that refers to itself or to a later one.
+    final name = pick(r, <String>['music', 'a', 'b', 'x']);
+    return '$name = { \\$name c4 \\$name }\n$s\n\\$name';
+  },
+  (s, r) {
+    // Push a duration or a number to the edge.
+    final m = RegExp(r'\d+').allMatches(s).toList();
+    if (m.isEmpty) return s;
+    final hit = pick(r, m);
+    return _replaceRange(
+      s,
+      hit.start,
+      hit.end,
+      pick(r, <String>['0', '3', '1024', '4096', '99999999999', '1/0', '0/0']),
+    );
+  },
+  (s, r) {
+    // Nest a slice in more brackets.
+    if (s.isEmpty) return s;
+    final a = r.nextInt(s.length);
+    final b = a + r.nextInt(s.length - a + 1);
+    final open = pick(r, <String>['{', '<<', r'\relative {', r'\grace {']);
+    final close = open == '<<' ? '>>' : '}';
+    return '${s.substring(0, a)}$open ${s.substring(a, b)} $close${s.substring(b)}';
+  },
 ];

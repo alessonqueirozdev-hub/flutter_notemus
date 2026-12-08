@@ -61,6 +61,8 @@ export 'src/parsers/guitarpro/guitar_pro_parser.dart'
 export 'src/parsers/json_parser.dart';
 export 'src/parsers/kern_exporter.dart' show KernExporter;
 export 'src/parsers/kern_parser.dart' show KernParser;
+export 'src/parsers/lilypond_exporter.dart' show LilyPondExporter;
+export 'src/parsers/lilypond_parser.dart';
 export 'src/parsers/mei_exporter.dart' show MeiExporter;
 export 'src/parsers/mei_parser.dart';
 export 'src/parsers/musescore_exporter.dart' show MuseScoreExporter;

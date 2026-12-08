@@ -128,7 +128,7 @@ alternate pitches, voice and beaming hints, page layout, and the mensural,
 neume and tablature-only elements (written, not read back). Barlines
 `heavyLight`, `tick` and `short_` have no MEI 5.1 form.
 `NotationConverter.convert(bytes, from, to)` converts between MusicXML,
-`.mxl`, MEI, MuseScore (`.mscx`, `.mscz`), ABC, Humdrum `**kern` and JSON in
+`.mxl`, MEI, MuseScore (`.mscx`, `.mscz`), ABC, Humdrum `**kern`, LilyPond and JSON in
 both directions, and to MIDI. Full analysis:
 [`doc/MEI_V5_AUDIT.md`](doc/MEI_V5_AUDIT.md), which separates *model only* /
 *parsed* / *rendered* / *exported* / *round-trippable* per module.
@@ -152,6 +152,7 @@ final abc = AbcExporter.scoreToAbc(score);            // and back
 | ABC 2.1 (`.abc`) | ✅ | ✅ | ✅ (first tune) |
 | MuseScore 2–4 (`.mscx`, `.mscz`) | ✅ (2.x best effort) | ✅ (4.x) | ✅ |
 | Humdrum `**kern` (`.krn`) | ✅ | ✅ | ✅ |
+| LilyPond 2.24 (`.ly`) | ✅ (documented subset) | ✅ | ✅ |
 | Notemus JSON (`.json`) | ✅ | ✅ | ✅ |
 | Guitar Pro 3–8 (`.gp3`–`.gp5`, `.gpx`, `.gp`) | ✅ | ✅ (`.gp`) | ✅ |
 | GABC (Gregorian chant) | ✅ | — | — |
@@ -202,6 +203,94 @@ tuplet grouping the durations do not imply, a bracket group's label, tempo
 words) is written as interpretations and layout parameters other Humdrum
 readers ignore: `*voiceN`, `!LO:NM:tup=…`, `*IG"…`, `!LO:TX:…:mm:…`, and
 padding rests declared by an `!!!RDF**kern` signifier.
+
+### LilyPond
+
+LilyPond (`.ly`, version 2.24) is imported and exported by `notemus_core`,
+written from the LilyPond Notation Reference (the documented input
+language) alone; the `lilypond` binary was used only to check the output,
+and no LilyPond code (GPL) was read or ported.
+
+```dart
+final score = LilyPondParser.scoreFromLilyPond(lyFile);   // the first \score
+final ly = LilyPondExporter.scoreToLilyPond(score);       // and back
+```
+
+**Export.** `LilyPondExporter` writes a self-contained file: `\version`, a
+`\header` (title, subtitle, composer, poet, arranger, copyright), one
+variable per voice in absolute pitches with a bar check per bar, and a
+`music` variable of `StaffGroup`/`PianoStaff`/`GrandStaff`/`ChoirStaff`,
+`Staff`/`TabStaff` (with `stringTunings` and `\N` string numbers), `Voice`,
+`Lyrics` with `\lyricsto`, `ChordNames` and `FiguredBass` contexts, used by
+one `\score` with `\layout` and one with `\unfoldRepeats` and `\midi`. It
+covers notes and accidentals (`!` forced, `?` cautionary), durations, dots,
+rests, whole-bar rests (`R`), spacers, chords, ties, slurs (with `\=n` ids)
+and phrasing slurs, beams where the model has them (`\autoBeamOff`, `[ ]`),
+tuplets, grace notes (`\grace`, `\acciaccatura`, `\appoggiatura`),
+articulations, ornaments, fermatas, dynamics and hairpins, `\tempo`, text,
+rehearsal marks, clef, key (with modes) and meter changes (additive meters
+as `\compoundMeter`), barlines, `\repeat volta` with `\alternative` (or `\bar`
+and `repeatCommands` where the model's repeats do not nest), segno, coda,
+D.C./D.S./Fine as `\segnoMark`/`\codaMark`/`\textMark`, `\ottava`, `\break`,
+pickups and irregular bars, cross-staff notes (`\change Staff`),
+`\transposition`, instrument names, chord symbols and figured bass.
+
+What LilyPond has no syntax for and the round trip needs (bar flags and
+numbers LilyPond would count differently, the text kind of a markup, labels
+of endings, a second dynamic or tempo at one moment, which LilyPond would
+reject) is written as `%{notemus:…%}` comments, which LilyPond skips.
+
+**Import.** `LilyPondParser` reads this subset of the input language:
+
+| Area | Read |
+| --- | --- |
+| Notes | note names in `nederlands` (default), `english`, `deutsch`, `italiano`, `francais`, `espanol` (`\language`); octave marks; `!` and `?`; octave checks (`c'='`); durations `1`…`2048`, `\breve`, `\longa`, `\maxima`, dots and `*n/d`, carried over from the last one; `r`, `s`, `R` (split into bars), `\skip`, `q`, `<>` |
+| Pitch modes | absolute, `\relative` with and without a reference pitch (chords and `<< >>` branches as LilyPond reads them), `\fixed`, `\absolute`, `\transpose` (key signatures too) |
+| Expression | ties, slurs and phrasing slurs (with `\=id`), beams, articulations (shorthands and names), ornaments, fermatas, `\arpeggio`, `\glissando`, tremolo `:n`, string numbers `\n`, dynamics, `\<` `\>` `\!`, `\cresc`/`\dim`, text scripts and `\markup` (text, italic, bold, columns) |
+| Rhythm | `\tuplet`, `\times`, `\scaleDurations`, `\grace`, `\acciaccatura`, `\appoggiatura`, `\slashedGrace`, `\afterGrace` |
+| Bars | `\clef`, `\key` with `\major`, `\minor` and the church modes, `\time` (and beat structures), `\compoundMeter`, `\partial`, `\bar`, `\cadenzaOn`/`Off`, `measureLength`, `currentBarNumber`, `\break`, `\pageBreak`, `\numericTimeSignature` |
+| Repeats and marks | `\repeat volta`, `unfold`, `percent`, `tremolo` with `\alternative`, `repeatCommands`, `\tempo`, `\mark`, `\textMark`, `\textEndMark`, `\segnoMark`, `\codaMark`, `\fine`, `\section`, `\sectionLabel`, `\ottava`, `\breathe`, `\caesura` |
+| Structure | variables (`name = …`, `\name`), `\score`, `\book`, `\header`, top-level music, `\new`/`\context` with `Score`, `StaffGroup`, `PianoStaff`, `GrandStaff`, `ChoirStaff`, `Staff`, `TabStaff`, `RhythmicStaff`, `Voice`, `Lyrics`, `ChordNames`, `FiguredBass`, `Dynamics` and `\with` (instrument names, string tunings, line count, bracket style), `<< >>`, `\\` voices, `\partCombine`, `\change Staff`, `\transposition` |
+| Lyrics | `\lyricmode`, `\addlyrics`, `\lyricsto`, `associatedVoice`, timed lyrics, `--`, `__`, `_`, `\skip`, melismata from slurs and ties (or none with `melismaBusyProperties = #'()`) |
+| Other modes | `\chordmode`/`\chords` (chord symbols), `\figuremode`/`\figures` (figured bass) |
+
+Never run: `\include` is not followed (a warning; the importer never opens a
+file) and Scheme (`#(…)`, `$…`) is skipped with a warning, never evaluated;
+only literals are read (`#3`, `#"x"`, `##t`, `#'symbol`, `#'()`,
+`#(ly:make-moment n/d)`, `#'((volta "1.") …)`, `#'((2 2 3 8))`). Drum
+notation, `\override`/`\tweak` and other commands outside the table are
+ignored with a warning; malformed input, a note longer than 16 whole notes
+or a file that would expand past its budget (`\repeat unfold`, doubled
+variables) is a `FormatException`.
+
+Measured:
+
+- **MusicXML → model → LilyPond → model** on the 570-file corpus: **99.26 %**
+  of the model items survive, 345 of the 570 models come back identical,
+  no file fails. The losses are what LilyPond would reject: ties to a note of
+  another pitch or voice, slurs and beams that never close (or beams over
+  quarter notes), editorial bracket accidentals (written as cautionary
+  ones), trill lines, and endings that stop without starting.
+- **LilyPond 2.24.4 compiles 497 of the 570 exports with no error and no
+  warning**; none fails. What the other 73 report is layout: a page
+  squeezed to fit a tall system, a beam slope LilyPond would place
+  otherwise, rests of three voices colliding, short hairpins, and
+  LilyPond-internal "programming errors" on slurs and beams that cross
+  staves; no message is a syntax error.
+- **MIDI** (`tool/lilypond_midi_check.dart export`, onset and key): on the
+  382 files whose bars all fill their meter, LilyPond's MIDI of the export
+  and the model's own MIDI share 96.30 % of LilyPond's notes and 98.75 % of
+  the model's (grace notes, which LilyPond plays and the check leaves out of
+  ours, and our trill playback make most of the rest). Over all 570 files
+  the figures are 77.30 % and 80.24 %: where the MusicXML import leaves a
+  bar longer than its meter, or a pickup not marked implicit, LilyPond plays
+  the bar as written and the model's MIDI folds it at the meter's barline.
+- **Hand-written files** (`test/fixtures/lilypond`: `\relative`,
+  `\transpose`, `\fixed`, variables, `\\` voices, lyrics, repeats,
+  tablature): the MIDI of the imported model matches the MIDI LilyPond
+  writes for the same file note for note in four of five files; the fifth
+  differs only by its two grace notes (which the check leaves out of ours)
+  and a trill our MIDI plays out (`tool/lilypond_midi_check.dart import`).
 
 ### Coverage by MEI v5 module
 
@@ -1345,6 +1434,7 @@ final jsonStaff = JsonMusicParser.parseStaff(jsonString);
 final musicXmlStaff = MusicXMLParser.parseMusicXML(musicXmlString);
 final meiStaff = MEIParser.parseMEI(meiString);
 final kernScore = KernParser.scoreFromKern(kernString); // Humdrum **kern
+final lyScore = LilyPondParser.scoreFromLilyPond(lyString); // LilyPond
 
 final autoDetected = NotationParser.parseStaff(sourceString);
 

@@ -25,7 +25,8 @@ enum InputKind {
   abc('abc'),
   museScore('mscx'),
   mscz('mscz'),
-  kern('krn');
+  kern('krn'),
+  lilyPond('ly');
 
   const InputKind(this.extension);
 
@@ -359,6 +360,24 @@ final List<FuzzTarget> allTargets = <FuzzTarget>[
   FuzzTarget('kern.roundTrip', InputKind.kern, (i) {
     final score = KernParser.scoreFromKern(_text(i));
     final again = KernParser.scoreFromKern(KernExporter.scoreToKern(score));
+    return TargetOutput(scoreSize(score) + scoreSize(again));
+  }),
+  // LilyPond.
+  FuzzTarget(
+    'lilypond.scoreFromLilyPond',
+    InputKind.lilyPond,
+    (i) => _score(LilyPondParser.scoreFromLilyPond(_text(i))),
+  ),
+  FuzzTarget(
+    'notation.parseStaff(ly)',
+    InputKind.lilyPond,
+    (i) => _staff(NotationParser.parseStaff(_text(i))),
+  ),
+  FuzzTarget('lilypond.roundTrip', InputKind.lilyPond, (i) {
+    final score = LilyPondParser.scoreFromLilyPond(_text(i));
+    final again = LilyPondParser.scoreFromLilyPond(
+      LilyPondExporter.scoreToLilyPond(score),
+    );
     return TargetOutput(scoreSize(score) + scoreSize(again));
   }),
 

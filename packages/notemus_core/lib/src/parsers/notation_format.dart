@@ -5,5 +5,15 @@
 /// so one value is enough. A Guitar Pro file is binary, so through the
 /// String-based [NotationParser.parseStaff] it must arrive as Latin-1 text
 /// (one character per byte); `NotationParser.parseStaffBytes` takes the bytes.
-/// [humdrum] is a Humdrum document with `**kern` spines.
-enum NotationFormat { json, musicXml, mei, guitarPro, abc, museScore, humdrum }
+/// [humdrum] is a Humdrum document with `**kern` spines. [lilyPond] is a
+/// LilyPond input file (`.ly`).
+enum NotationFormat {
+  json,
+  musicXml,
+  mei,
+  guitarPro,
+  abc,
+  museScore,
+  humdrum,
+  lilyPond,
+}

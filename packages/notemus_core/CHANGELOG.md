@@ -6,6 +6,34 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — LilyPond import and export
+
+- `LilyPondExporter.scoreToLilyPond` / `staffToLilyPond` write a
+  self-contained LilyPond 2.24 file: one variable per voice in absolute
+  pitches with bar checks, `StaffGroup`/`PianoStaff`/`GrandStaff`/
+  `ChoirStaff`, `Staff`/`TabStaff`, `Voice`, `Lyrics` (`\lyricsto`),
+  `ChordNames` and `FiguredBass` contexts, a `\layout` score and an
+  `\unfoldRepeats` `\midi` score. Everything the model holds that LilyPond
+  can say is written (see the README); repeats become `\repeat volta` with
+  `\alternative` where they nest. LilyPond 2.24.4 compiles 497 of the
+  570 exports of the engraving-bench corpus with no error and no warning
+  (none fails), and on the 382 files whose bars fill their meter its MIDI
+  shares 96.30 % of its notes with the model's MIDI.
+- `LilyPondParser.scoreFromLilyPond` / `parseStaff` read the subset of the
+  input language listed in the README: absolute, `\relative`, `\fixed` and
+  `\transpose`d note entry with duration carry-over and `q`, chords, ties,
+  slurs, beams, tuplets, grace notes, articulations, dynamics, clefs, keys,
+  meters, `\partial`, `\bar`, `\repeat` with `\alternative`, variables,
+  contexts, `<< >>` and `\\` voices, lyrics, chord names, figured bass and
+  `\header`. `\include` is never followed and Scheme is never evaluated.
+  MusicXML → model → LilyPond → model keeps 99.26 % of the corpus items
+  (345 identical models, no failure); the hand-written fixtures read
+  back as LilyPond plays them.
+- `NotationFormat.lilyPond`, `NotationFileFormat.lilyPond` (`.ly`, `.ily`)
+  in `NotationParser` and `NotationConverter`; fuzz targets, a grammar
+  generator and mutators for LilyPond; `tool/lilypond_round_trip.dart` and
+  `tool/lilypond_midi_check.dart`.
+
 ### Added — playback follows D.C., D.S., Fine and Coda
 
 - `MidiGenerationOptions.followJumps` (default false): `MidiMapper` and

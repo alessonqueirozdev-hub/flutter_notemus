@@ -105,6 +105,7 @@ const Map<String, String> _descriptions = {
   'humdrum': 'Humdrum **kern, one spine per staff.',
   'midi': 'A Standard MIDI File of the playback.',
   'guitarPro': 'Guitar Pro 7/8 (.gp), tab and tuning.',
+  'lilyPond': 'LilyPond 2.24, absolute pitches, ready to engrave.',
 };
 
 /// The export menu for a score: every writable format, then the renderings.

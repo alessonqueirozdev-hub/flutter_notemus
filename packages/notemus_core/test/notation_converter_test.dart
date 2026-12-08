@@ -86,6 +86,12 @@ void main() {
             NotationFileFormat.humdrum,
           );
           expect(SigDiff(reference, back).agreement, greaterThan(0.99));
+        case NotationFileFormat.lilyPond:
+          final back = NotationConverter.read(
+            bytes,
+            NotationFileFormat.lilyPond,
+          );
+          expect(SigDiff(reference, back).agreement, greaterThan(0.99));
         case NotationFileFormat.musicXml:
           final back = NotationConverter.read(
             bytes,

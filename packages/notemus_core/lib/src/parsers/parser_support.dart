@@ -8,6 +8,8 @@ import 'abc_reader.dart' show looksLikeAbc;
 import 'guitarpro/guitar_pro_parser.dart';
 import 'import_guard.dart';
 import 'kern_parser.dart';
+import 'lilypond_parser.dart';
+import 'lilypond_reader.dart' show looksLikeLilyPondSource;
 import 'musescore_format.dart';
 import 'musicxml_tablature.dart';
 import 'notation_format.dart';
@@ -24,6 +26,9 @@ NotationFormat _detectNotationFormat(String source) {
   if (trimmed.isEmpty) {
     throw const FormatException('Notation source is empty.');
   }
+
+  // Before JSON: LilyPond music may open with a brace too.
+  if (looksLikeLilyPondSource(trimmed)) return NotationFormat.lilyPond;
 
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     return NotationFormat.json;
@@ -71,7 +76,7 @@ NotationFormat _detectNotationFormat(String source) {
 
   throw const FormatException(
     'Unable to detect notation format. Expected JSON, MusicXML, MEI, ABC, '
-    'Humdrum, Guitar Pro or MuseScore.',
+    'Humdrum, LilyPond, Guitar Pro or MuseScore.',
   );
 }
 
@@ -158,6 +163,11 @@ Staff parseNotationStaff(
             'per byte); pass the bytes to NotationParser.parseStaffBytes.',
           )),
       trackIndex: partIndex,
+      warnings: warnings,
+    ),
+    NotationFormat.lilyPond => LilyPondParser.parseStaff(
+      source,
+      staffIndex: staffIndex,
       warnings: warnings,
     ),
     NotationFormat.museScore => _museScoreStaff(

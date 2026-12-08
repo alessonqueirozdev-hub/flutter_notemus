@@ -7,7 +7,7 @@ dependency.
 
 | Reads | Writes |
 |---|---|
-| MusicXML (`.musicxml`, `.xml`, `.mxl`), MEI (`.mei`), MuseScore (`.mscx`, `.mscz`), ABC (`.abc`), Humdrum `**kern` (`.krn`), Guitar Pro (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`), Notemus JSON (`.json`) | the same, plus Standard MIDI (`.mid`) |
+| MusicXML (`.musicxml`, `.xml`, `.mxl`), MEI (`.mei`), MuseScore (`.mscx`, `.mscz`), ABC (`.abc`), Humdrum `**kern` (`.krn`), LilyPond (`.ly`), Guitar Pro (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`), Notemus JSON (`.json`) | the same, plus Standard MIDI (`.mid`) |
 
 `notemus formats` prints that list for the build you have. It is read from
 `notemus_core`'s `NotationFileFormat`, so a format added to the core appears
