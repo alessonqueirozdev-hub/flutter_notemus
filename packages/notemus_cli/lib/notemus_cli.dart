@@ -20,5 +20,4 @@ export 'src/render/renderer.dart'
         ScoreRenderer,
         UnavailableRenderer;
 export 'src/runner.dart' show NotemusCommandRunner, runNotemus;
-export 'src/unfold.dart' show PlayedBar, UnfoldedScore, unfoldScore;
 export 'src/version.dart' show notemusCliVersion;

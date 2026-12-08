@@ -38,6 +38,10 @@ export 'src/midi/midi_models.dart';
 export 'src/midi/midi_native_sequence_bridge.dart';
 export 'src/midi/native_audio_contract.dart';
 export 'src/playback/playback_plan.dart';
+// Playing order: repeats, endings, D.C./D.S./Fine/Coda unfolded into a linear
+// score (MidiGenerationOptions.followJumps uses it).
+export 'src/playback/score_unfolder.dart'
+    show PlayedBar, UnfoldedScore, unfoldScore;
 
 // The editing layer: EditSession (commands, undo/redo, selection, note
 // input), exact ScoreTime, pitch arithmetic.

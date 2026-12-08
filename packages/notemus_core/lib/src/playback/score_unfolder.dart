@@ -1,12 +1,14 @@
 // Unfolding a score into the order it is played: repeats, first and second
 // endings, D.C., D.S., Fine, To Coda and Coda.
 //
-// `MidiMapper` already expands repeat barlines and voltas, but it does not
+// `MidiMapper` on its own expands repeat barlines and voltas, but it does not
 // follow navigation marks (D.C./D.S./Coda/Fine). This walks the bars once,
 // the way a player reads them, and returns a linear score with no repeat
 // barlines, voltas or jumps left in it, so the mapper plays it bar for bar.
+// `MidiGenerationOptions.followJumps` runs it inside the mapper and maps the
+// bars back to the written ones.
 
-import 'package:notemus_core/notemus_core.dart';
+import '../../core/core.dart';
 
 /// One bar as played: the bar's index in its staff and which pass of a
 /// repeat it belongs to (1 on the first time through).
