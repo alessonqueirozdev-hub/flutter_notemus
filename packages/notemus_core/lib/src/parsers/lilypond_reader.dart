@@ -875,6 +875,8 @@ class _Parser {
       '--',
       'syl=',
       'keep',
+      'nonumber',
+      'nonumbers',
     ];
     if (directives.any(text.startsWith)) return _Magic(text, null);
     // Music LilyPond must not see (a second tempo at one moment...).
@@ -1574,7 +1576,7 @@ class _Parser {
             _markupItem(line);
             m.italic = m.italic || line.italic;
             m.bold = m.bold || line.bold;
-            if (line.plain.isNotEmpty) lines.add(line.plain);
+            if (line.text.isNotEmpty) lines.add(line.text.toString());
             if (pos == at) pos++;
           }
           leave();
@@ -2682,6 +2684,9 @@ class _StaffCtx {
   final List<_VoiceCtx> voiceList = [];
   final Set<int> numbers = {};
 
+  /// `%{notemus:nonumbers%}`: no bar of this staff has a number.
+  bool unnumbered = false;
+
   /// Annotation lanes that belong here (chord names, figures, dynamics).
   final List<_Item> lane = [];
 
@@ -3121,6 +3126,10 @@ class _Builder {
     final staff = scope.staff;
     if (text == 'implicit' || text == 'counted' || text == 'irregular') {
       timings.add(_Timing(time, seq++, text, true, staff));
+    } else if (text == 'nonumbers') {
+      if (staff != null) staff.unnumbered = true;
+    } else if (text == 'nonumber') {
+      timings.add(_Timing(time, seq++, 'staffNumber', null, staff));
     } else if (text.startsWith('number=')) {
       final n = int.tryParse(text.substring(7));
       if (n != null) timings.add(_Timing(time, seq++, 'staffNumber', n, staff));
@@ -3432,7 +3441,7 @@ class _Builder {
       step: lySteps[step],
       octave: octave,
       alter: alter,
-      accidentalType: h.force ? lyAccidentalFor(alter) : null,
+      accidentalType: h.force || h.cautionary ? lyAccidentalFor(alter) : null,
     );
   }
 
@@ -3613,6 +3622,9 @@ class _Builder {
 
   Ornament _ornament(_Post post) {
     final type = post.value as OrnamentType;
+    if (type == OrnamentType.fermata && post.dir == '_') {
+      return Ornament(type: OrnamentType.fermataBelow);
+    }
     return Ornament(type: type, above: post.dir != '_');
   }
 
@@ -4657,6 +4669,7 @@ class _Model {
     final perVoice = <_VoiceCtx, Map<int, List<_Item>>>{};
     final markers = <String, _Item>{};
     final labels = <String, String?>{};
+    final voltaNumbers = <String, int>{};
     for (final v in staff.voiceList) {
       final top = <_Item>[];
       for (final item in v.items) {
@@ -4666,12 +4679,18 @@ class _Model {
           continue;
         }
         if (item.kind == 'voltaLabel') {
+          // voltastart:N=label, voltastop:N (no label).
           final text = item.data as String;
           final stop = text.startsWith('voltastop');
-          final eq = text.indexOf('=');
-          labels['${item.time}/${stop ? 'stop' : 'start'}'] = eq < 0
-              ? null
-              : text.substring(eq + 1);
+          final m = RegExp(
+            r'^volta(?:start|stop)(?::(\d+))?(?:=(.*))?$',
+            dotAll: true,
+          ).firstMatch(text);
+          if (m == null) continue;
+          final key = '${item.time}/${stop ? 'stop' : 'start'}';
+          labels[key] = m.group(2);
+          final n = int.tryParse(m.group(1) ?? '');
+          if (n != null) voltaNumbers[key] = n;
           continue;
         }
         top.add(item);
@@ -4724,7 +4743,11 @@ class _Model {
             final label = labels.containsKey(key) ? labels[key] : '$alt.';
             firstVoice().insert(0, (
               start,
-              VoltaBracket(number: alt, length: 0, label: label),
+              VoltaBracket(
+                number: voltaNumbers[key] ?? alt,
+                length: 0,
+                label: label,
+              ),
             ));
           case 'end':
           case 'altEnd':
@@ -4745,7 +4768,7 @@ class _Model {
               list.add((
                 end,
                 VoltaBracket(
-                  number: alt,
+                  number: voltaNumbers[key] ?? alt,
                   length: 0,
                   label: labels[key],
                   hasOpenEnd: false,
@@ -4772,7 +4795,7 @@ class _Model {
       // Flags.
       var implicit = k == 0 && pickup;
       var irregular = false;
-      var number = numbers[k];
+      int? number = staff.unnumbered ? null : numbers[k];
       for (final x in b.timings) {
         if (x.staff != staff || x.time != start) continue;
         switch (x.kind) {
@@ -4783,7 +4806,7 @@ class _Model {
           case 'irregular':
             irregular = true;
           case 'staffNumber':
-            number = x.value as int;
+            number = x.value as int?;
         }
       }
       final Measure measure;
@@ -5030,9 +5053,9 @@ class _Model {
       final target = staves.indexWhere((s) => s.id == d.crossId);
       if (target >= 0) cross = target - staffIndex;
     }
-    TieType? tie(_PitchData pd) => pd.tie && pd.tieEnd
-        ? TieType.inner
-        : pd.tie
+    // A note that ends one tie and starts the next reads as a start, as a
+    // MusicXML <tie type="start"> after a stop does.
+    TieType? tie(_PitchData pd) => pd.tie
         ? TieType.start
         : pd.tieEnd
         ? TieType.end

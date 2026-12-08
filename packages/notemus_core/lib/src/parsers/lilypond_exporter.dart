@@ -136,8 +136,9 @@ class _Section {
   final int end;
   final int times;
 
-  /// An ending: the first and the last of its repeat.
+  /// An ending: the first and the last of its repeat, and its place.
   bool first = false;
+  int index = 0;
   final bool last;
 
   /// A repeat body followed by endings.
@@ -310,6 +311,19 @@ class _LyWriter {
     return rest;
   }
 
+  /// The rest written `R`: the single rest of a voice that fills a bar
+  /// whose real length is its meter's.
+  Rest? _barRest(int m, List<MusicalElement>? list) {
+    if (list == null || !fullRests[m]) return null;
+    final rest = _soleRest(list);
+    if (rest == null) return null;
+    final e = nominal[m];
+    final own = lyDurationValue(rest.duration);
+    final whole =
+        rest.duration.type == DurationType.whole && rest.duration.dots == 0;
+    return own == e || whole ? rest : null;
+  }
+
   LyFraction _meterLength(TimeSignature? ts) {
     if (ts == null) return LyFraction.one;
     if (ts.isFreeTime || ts.numerator <= 0 || ts.denominator <= 0) {
@@ -409,7 +423,7 @@ class _LyWriter {
               var length = _isGrace(e)
                   ? LyFraction.zero
                   : lyDurationValue(_durationOf(e)!) * scale;
-              if (e is Rest && fullRests[m] && _soleRest(list) == e) {
+              if (e is Rest && _barRest(m, list) == e) {
                 length = actual[m];
               }
               v.events.add(_Event(e, m, time, time + length));
@@ -579,7 +593,6 @@ class _LyWriter {
         m++;
         continue;
       }
-      if (voltaStart[m] != null) return null; // an ending with no repeat
       final bodyStart = startRepeat[m] ? m : implicitStart;
       var j = m;
       int? firstVolta;
@@ -633,7 +646,7 @@ class _LyWriter {
           alts.add(_Section('alt', a, b));
           times = endRepeat[b]! > times ? endRepeat[b]! : times;
           final following = b + 1 < count ? voltaStart[b + 1] : null;
-          if (following == null || following.number != alts.length + 1) {
+          if (following == null || following.number <= voltaStart[a]!.number) {
             return null; // the last ending repeats back
           }
           a = b + 1;
@@ -654,6 +667,9 @@ class _LyWriter {
         ),
       );
       alts.first.first = true;
+      for (var i = 0; i < alts.length; i++) {
+        alts[i].index = i + 1;
+      }
       sections.addAll(alts);
       m = next;
       implicitStart = m;
@@ -773,47 +789,68 @@ class _LyWriter {
     if (dropped) {
       _warn('Slurs with no matching start or end were dropped.');
     }
-    // Beams: main notes and each grace group on their own.
-    int? beamStart;
-    var beamGrace = false;
+    // Beams: main notes and each grace group on their own. A group that
+    // starts again before it ends, or meets an unbeamed note, ends at its
+    // last beamed note.
     final pairs = <(int, int)>[];
     var beamDropped = false;
-    for (var i = 0; i < events.length; i++) {
-      final e = events[i];
-      final element = e.element;
-      // A grace group ends at the next main note.
-      if (beamStart != null && beamGrace && !e.isGrace) {
-        beamStart = null;
-        beamDropped = true;
-      }
-      final beam = switch (element) {
-        Note n => n.beam,
-        Chord c => c.beam ?? c.notes.firstOrNull?.beam,
-        _ => null,
-      };
-      if (element is Rest || element is Space) continue;
-      if (beam == BeamType.start) {
-        if (beamStart != null) beamDropped = true;
-        beamStart = i;
-        beamGrace = e.isGrace;
-      } else if (beam == BeamType.end) {
-        if (beamStart != null && beamStart != i && beamGrace == e.isGrace) {
-          pairs.add((beamStart, i));
-        } else {
+    for (final grace in [false, true]) {
+      int? open;
+      int? last;
+      void close() {
+        if (open != null && last != null && last != open) {
+          pairs.add((open!, last!));
+        } else if (open != null) {
           beamDropped = true;
         }
-        beamStart = null;
-      } else if (beam == null &&
-          beamStart != null &&
-          beamGrace == e.isGrace &&
-          (element is Note || element is Chord)) {
-        // A note with no beam inside an open group ends it without a
-        // stop: LilyPond would beam it in.
-        beamStart = null;
-        beamDropped = true;
+        open = null;
+        last = null;
       }
+
+      for (var i = 0; i < events.length; i++) {
+        final e = events[i];
+        final element = e.element;
+        if (element is! Note && element is! Chord) continue;
+        if (e.isGrace != grace) {
+          // A main note ends a grace group; graces do not end a main one.
+          if (grace) close();
+          continue;
+        }
+        final beam = switch (element) {
+          Note n => n.beam,
+          Chord c => c.beam ?? c.notes.firstOrNull?.beam,
+          _ => null,
+        };
+        switch (beam) {
+          case BeamType.start:
+            if (open != null) {
+              beamDropped = true;
+              close();
+            }
+            open = i;
+            last = i;
+          case BeamType.end:
+            if (open == null) {
+              beamDropped = true;
+            } else {
+              last = i;
+              close();
+            }
+          case BeamType.inner:
+            if (open == null) {
+              beamDropped = true;
+            } else {
+              last = i;
+            }
+          case null:
+            if (open != null) {
+              beamDropped = true;
+              close();
+            }
+        }
+      }
+      close();
     }
-    if (beamStart != null) beamDropped = true;
     for (final (a, b) in pairs) {
       // LilyPond cannot beam a quarter or longer.
       var short = true;
@@ -1314,6 +1351,11 @@ class _VoiceWriter {
 
   /// The bar number LilyPond counts for the bar being written.
   int _barNumber = 1;
+
+  /// A staff whose bars carry no numbers at all says so once.
+  late final bool _unnumbered =
+      staff.measures.isNotEmpty &&
+      staff.measures.every((m) => m.number == null);
   int _measure = 0;
 
   /// Index in [v.events] of the next event written.
@@ -1347,6 +1389,9 @@ class _VoiceWriter {
       if (name != null) head.add('\\transposition $name');
     }
     if (usesBeams) head.add('\\autoBeamOff');
+    if (_unnumbered && v.rank == 0) {
+      head.add('${lyMagicPrefix}nonumbers$lyMagicSuffix');
+    }
     if (w._verseCount(v) > 0) head.add("\\set melismaBusyProperties = #'()");
     if (head.isNotEmpty) out.writeln('  ${head.join(' ')}');
     for (var m = 0; m < w.measureCount; m++) {
@@ -1419,7 +1464,9 @@ class _VoiceWriter {
       _barNumber = scoreNumber;
     }
     if (v.rank == 0 && measure != null) {
-      if (measure.number != null && measure.number != _barNumber) {
+      if (measure.number == null && !_unnumbered) {
+        timing.add('${lyMagicPrefix}nonumber$lyMagicSuffix');
+      } else if (measure.number != _barNumber) {
         timing.add('${lyMagicPrefix}number=${measure.number}$lyMagicSuffix');
       }
       if (measure.isImplicit != pickup) {
@@ -1489,8 +1536,7 @@ class _VoiceWriter {
     _list(main);
     _flushPending();
     // Fill a short voice to the bar's length.
-    final full = w.fullRests[m] && w._soleRest(list) != null;
-    final length = full ? l : w._length(list);
+    final length = w._barRest(m, list) != null ? l : w._length(list);
     if (length < l) {
       final gap = l - length;
       _emit('s1*${gap.numerator}/${gap.denominator}');
@@ -1768,10 +1814,15 @@ class _VoiceWriter {
       // Written by the plan: only a label LilyPond would not draw itself
       // needs a word.
       final label = e.label;
-      final wanted = trailing ? null : '${e.number}.';
-      if (label != wanted && !(label ?? '').contains(lyMagicSuffix)) {
+      final sections = trailing ? w._closes[_measure] : w._opens[_measure];
+      final index =
+          sections?.where((s) => s.kind == 'alt').firstOrNull?.index ??
+          e.number;
+      final wanted = trailing ? null : '$index.';
+      if ((label != wanted || e.number != index) &&
+          !(label ?? '').contains(lyMagicSuffix)) {
         _magic(
-          '${trailing ? 'voltastop' : 'voltastart'}'
+          '${trailing ? 'voltastop' : 'voltastart'}:${e.number}'
           '${label == null ? '' : '=$label'}',
         );
         _flushPending();
@@ -2082,7 +2133,7 @@ class _VoiceWriter {
     _crossTo(0);
     final ornaments = _ornaments(r.ornaments);
     final m = _measure;
-    final isBar = w.fullRests[m] && w._soleRest(v.bars[m] ?? const []) == r;
+    final isBar = w._barRest(m, v.bars[m]) == r;
     if (isBar) {
       final length = w.actual[m];
       final own = lyDurationValue(r.duration);
