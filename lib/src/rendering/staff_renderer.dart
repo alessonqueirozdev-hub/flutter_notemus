@@ -313,8 +313,45 @@ class StaffRenderer {
     bool renderMeasureNumbers = true,
     bool drawStaffLines = true,
   }) {
+    collectStaff(
+      canvas,
+      elements,
+      size,
+      layoutEngine: layoutEngine,
+      renderBarlines: renderBarlines,
+      skipNotes: skipNotes,
+      renderMeasureNumbers: renderMeasureNumbers,
+      drawStaffLines: drawStaffLines,
+    )?.finish(canvas);
+  }
+
+  /// Draws the staff like [renderStaff] except its floating marks (dynamics,
+  /// hairpins, tempo, expression and rehearsal text, lyrics), which are
+  /// returned unplaced. Call [PendingStaffMarks.finish] on the same canvas
+  /// state to place and paint them; a caller that draws several staves of one
+  /// system (`GrandStaffPainter`) finishes each one knowing its neighbours'
+  /// ink, so the marks between two staves keep clear of both.
+  ///
+  /// Returns null when there is nothing left to place: placement is off
+  /// ([MarkPlacementStyle.enabled]), or [elements] spans several systems, and
+  /// everything has been drawn at its nominal place.
+  PendingStaffMarks? collectStaff(
+    Canvas canvas,
+    List<PositionedElement> elements,
+    Size size, {
+    LayoutEngine? layoutEngine,
+    bool renderBarlines = true,
+    Set<Note> skipNotes = const {},
+    bool renderMeasureNumbers = true,
+    bool drawStaffLines = true,
+  }) {
     final style = theme.markPlacement;
-    if (!style.enabled) {
+    // The ink profile is per system: a caller handing several systems at once
+    // (each at its own height) gets the nominal placement.
+    final oneSystem =
+        elements.isEmpty ||
+        elements.every((e) => e.system == elements.first.system);
+    if (!style.enabled || !oneSystem) {
       _renderStaffBody(
         canvas,
         elements,
@@ -325,7 +362,7 @@ class StaffRenderer {
         renderMeasureNumbers: renderMeasureNumbers,
         drawStaffLines: drawStaffLines,
       );
-      return;
+      return null;
     }
 
     // Dynamics, hairpins, text and lyrics are placed against the ink the
@@ -365,21 +402,42 @@ class StaffRenderer {
     } finally {
       DeferredMarks.current = outer;
     }
+    return PendingStaffMarks._(this, elements, marks, profile);
+  }
 
+  core.MarkPlacementMetrics _placementMetrics(MarkPlacementStyle style) {
+    final staffSpace = coordinates.staffSpace;
+    return core.MarkPlacementMetrics(
+      staffTop: coordinates.getStaffLineY(5),
+      staffBottom: coordinates.getStaffLineY(1),
+      dynamicPadding: style.dynamicPadding * staffSpace,
+      textPadding: style.textPadding * staffSpace,
+      lyricPadding: style.lyricPadding * staffSpace,
+      horizontalPadding: style.horizontalPadding * staffSpace,
+      alignmentGap: style.alignmentGap * staffSpace,
+      alignDynamics: style.alignDynamics,
+      lyricsBelowDynamics: style.lyricsBelowDynamics,
+    );
+  }
+
+  void _finishMarks(
+    Canvas canvas,
+    List<PositionedElement> elements,
+    DeferredMarks marks,
+    core.InkProfile profile, {
+    core.InkProfile? below,
+    double belowOffset = 0.0,
+    core.InkProfile? above,
+    double aboveOffset = 0.0,
+  }) {
     marks.resolveAndPaint(
       canvas,
       profile: profile,
-      metrics: core.MarkPlacementMetrics(
-        staffTop: coordinates.getStaffLineY(5),
-        staffBottom: coordinates.getStaffLineY(1),
-        dynamicPadding: style.dynamicPadding * staffSpace,
-        textPadding: style.textPadding * staffSpace,
-        lyricPadding: style.lyricPadding * staffSpace,
-        horizontalPadding: style.horizontalPadding * staffSpace,
-        alignmentGap: style.alignmentGap * staffSpace,
-        alignDynamics: style.alignDynamics,
-        lyricsBelowDynamics: style.lyricsBelowDynamics,
-      ),
+      metrics: _placementMetrics(marks.style),
+      below: below,
+      belowOffset: belowOffset,
+      above: above,
+      aboveOffset: aboveOffset,
     );
 
     // Hyphens and melisma lines follow the lyric line wherever it went.
@@ -1728,3 +1786,45 @@ class StaffRenderer {
 }
 
 enum _BarlineAnchorSide { left, right }
+
+/// The floating marks of one staff of one system, collected by
+/// [StaffRenderer.collectStaff] and not yet placed.
+class PendingStaffMarks {
+  PendingStaffMarks._(this._renderer, this._elements, this._marks, this.ink);
+
+  final StaffRenderer _renderer;
+  final List<PositionedElement> _elements;
+  final DeferredMarks _marks;
+  bool _finished = false;
+
+  /// Where the staff's ink is, in its own coordinates. Grows with the marks
+  /// once [finish] has placed them.
+  final core.InkProfile ink;
+
+  /// Places and paints the marks on [canvas] (in the staff's coordinates, as
+  /// it was for [StaffRenderer.collectStaff]).
+  ///
+  /// [below] / [above] are the neighbouring staves of the same system, drawn
+  /// [belowOffset] lower / [aboveOffset] higher (pixels, both positive): the
+  /// marks between two staves keep clear of both. Painting twice is a no-op.
+  void finish(
+    Canvas canvas, {
+    PendingStaffMarks? below,
+    double belowOffset = 0.0,
+    PendingStaffMarks? above,
+    double aboveOffset = 0.0,
+  }) {
+    if (_finished) return;
+    _finished = true;
+    _renderer._finishMarks(
+      canvas,
+      _elements,
+      _marks,
+      ink,
+      below: below?.ink,
+      belowOffset: belowOffset,
+      above: above?.ink,
+      aboveOffset: -aboveOffset,
+    );
+  }
+}

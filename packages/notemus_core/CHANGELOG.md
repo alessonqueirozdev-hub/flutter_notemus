@@ -6,6 +6,29 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — placement data for floating marks
+
+- `Dynamic.placement` (above/below, null = the engraver decides) and
+  `Dynamic.visible`, `TempoMark.visible`, `MusicText.visible` (false for a
+  mark kept for playback but not printed).
+- `InkProfile`, `FloatingMark`, `MarkPlacer` and `MarkPlacementMetrics`
+  (`src/layout/mark_placement.dart`): the pure-Dart placement of dynamics,
+  hairpins, text and lyrics against a staff's ink, used by flutter_notemus.
+
+### Fixed — MusicXML directions
+
+- A `<direction>` goes to the staff its `<staff>` names: in a two-staff part
+  every direction used to be added to both staves, so each dynamic of a piano
+  part was printed twice.
+- Dynamics and expression text are filed in front of the next note of their
+  own voice at the same time, instead of at the current end of voice 1 (a
+  left-hand "p" written after a `<backup>` landed on the barline).
+- `placement` and `print-object="no"` are read; a bare `<sound tempo>` gives
+  a `TempoMark` that is not printed, and a tempo word with its metronome mark
+  in one `<direction>` gives one `TempoMark` with both.
+- The MusicXML exporter writes `Dynamic.placement` and marks a hidden tempo
+  `print-object="no"`.
+
 ### Added — LilyPond import and export
 
 - `LilyPondExporter.scoreToLilyPond` / `staffToLilyPond` write a

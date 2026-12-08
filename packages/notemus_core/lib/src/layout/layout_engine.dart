@@ -3936,8 +3936,10 @@ class LayoutEngine {
   /// Deliberately NOT every floating element: dynamics and hairpins live below
   /// the staff, and an octave bracket spans rather than sits.
   bool _floatsAboveStaff(MusicalElement element) {
-    if (element is TempoMark) return true;
+    // A mark that is not printed takes no room.
+    if (element is TempoMark) return element.visible;
     if (element is MusicText) {
+      if (!element.visible) return false;
       switch (element.type) {
         case TextType.lyrics:
         case TextType.dynamics:
@@ -3959,6 +3961,7 @@ class LayoutEngine {
     if (element is Tuplet) {
       return _tupletVerticalReach(element, positioned.position.dy).above;
     }
+    if (element is MusicText && !element.visible) return staffSpace * 2.0;
     if (element is MusicText) {
       final stack = (aboveStaffLevels[element] ?? 0) * aboveStaffLevelHeight;
       switch (element.type) {
@@ -3971,6 +3974,7 @@ class LayoutEngine {
           return staffSpace * 4.6 + stack;
       }
     }
+    if (element is TempoMark && !element.visible) return staffSpace * 2.0;
     if (element is TempoMark) {
       // 5.0 was not enough and never had been: a tempo mark's centre sits 3.95
       // staff spaces above the top line, and the metronome NOTE GLYPH drawn

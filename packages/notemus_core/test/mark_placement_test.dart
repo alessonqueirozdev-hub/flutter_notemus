@@ -130,5 +130,38 @@ void main() {
           pb.top < pa.bottom;
       expect(overlap, isFalse);
     });
+
+    test('a mark between two staves keeps clear of the staff below', () {
+      // This staff's lowest ink reaches y = 60; the staff below (110 px
+      // lower) has a high note whose top is at y = -25 in its coordinates,
+      // i.e. y = 85 here. A 10 px dynamic fits between 66 and 79.
+      final own = InkProfile(resolution: 2.5)..addLTRB(0, 50, 12, 60);
+      final next = InkProfile(resolution: 2.5)..addLTRB(0, -25, 12, 30);
+      final p = _mark(MarkKind.dynamic, MarkSide.below, 0, 55, 10, 65);
+      MarkPlacer(_metrics).place([p], own, below: next, belowOffset: 110);
+      expect(p.placed.top, greaterThanOrEqualTo(60 + 6 - 1e-9));
+      expect(p.placed.bottom, lessThanOrEqualTo(85 - 6 + 1e-9));
+    });
+
+    test('with no clear room, a mark takes the middle of the gap', () {
+      final own = InkProfile(resolution: 2.5)..addLTRB(0, 50, 12, 80);
+      final next = InkProfile(resolution: 2.5)..addLTRB(0, -25, 12, 30);
+      final p = _mark(MarkKind.dynamic, MarkSide.below, 0, 55, 10, 65);
+      MarkPlacer(_metrics).place([p], own, below: next, belowOffset: 110);
+      // Needs top >= 86 for its own staff, bottom <= 79 for the next one.
+      final centre = (p.placed.top + p.placed.bottom) / 2;
+      expect(centre, closeTo((86 + 79) / 2, 1e-9));
+    });
+
+    test('a run that cannot share a line without hitting the next staff '
+        'is placed mark by mark', () {
+      final own = InkProfile(resolution: 2.5)..addLTRB(0, 50, 12, 70);
+      final next = InkProfile(resolution: 2.5)..addLTRB(20, -25, 60, 30);
+      final a = _mark(MarkKind.dynamic, MarkSide.below, 0, 55, 10, 65);
+      final b = _mark(MarkKind.hairpin, MarkSide.below, 15, 57, 60, 63);
+      MarkPlacer(_metrics).place([a, b], own, below: next, belowOffset: 110);
+      expect(a.placed.top, greaterThanOrEqualTo(76 - 1e-9));
+      expect(b.dy, lessThan(a.dy));
+    });
   });
 }

@@ -156,6 +156,10 @@ class DeferredMarks {
     Canvas canvas, {
     required core.InkProfile profile,
     required core.MarkPlacementMetrics metrics,
+    core.InkProfile? below,
+    double belowOffset = 0.0,
+    core.InkProfile? above,
+    double aboveOffset = 0.0,
   }) {
     if (marks.isEmpty) return;
     final measure = (DeferredMark m) {
@@ -193,7 +197,14 @@ class DeferredMarks {
       floating.add(f);
       owners[f] = m;
     }
-    core.MarkPlacer(metrics).place(floating, profile);
+    core.MarkPlacer(metrics).place(
+      floating,
+      profile,
+      below: below,
+      belowOffset: belowOffset,
+      above: above,
+      aboveOffset: aboveOffset,
+    );
     for (final f in floating) {
       owners[f]!.dy = f.dy;
       if (f.kind == core.MarkKind.lyric) lyricDy = f.dy;

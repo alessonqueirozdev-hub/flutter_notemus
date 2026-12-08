@@ -1985,6 +1985,10 @@ class GrandStaffPainter extends CustomPainter {
     ];
 
     final rec = DisplayListCanvas.of(canvas);
+    // Floating marks (dynamics, text, lyrics) of each staff, placed once every
+    // staff of the system is drawn so the marks between two staves can keep
+    // clear of both.
+    final pending = List<PendingStaffMarks?>.filled(layouts.length, null);
     for (var i = 0; i < layouts.length; i++) {
       canvas.save();
       canvas.translate(0, _rowOffset(system, i));
@@ -2016,7 +2020,7 @@ class GrandStaffPainter extends CustomPainter {
         metadata: metadata,
         theme: theme,
       );
-      renderer.renderStaff(
+      pending[i] = renderer.collectStaff(
         canvas,
         layouts[i].elements,
         size,
@@ -2027,6 +2031,32 @@ class GrandStaffPainter extends CustomPainter {
         skipNotes: skipPerStaff[i],
         // Bar numbers belong to the SYSTEM, so only the top staff prints them.
         renderMeasureNumbers: i == 0 && showMeasureNumbers,
+      );
+      rec?.endElement();
+      canvas.restore();
+    }
+
+    // Top to bottom, so a staff's marks above it see the marks the staff
+    // over it has just placed below itself.
+    for (var i = 0; i < layouts.length; i++) {
+      final marks = pending[i];
+      if (marks == null) continue;
+      canvas.save();
+      canvas.translate(0, _rowOffset(system, i));
+      rec?.beginElement(
+        'staff',
+        data: {'staff': '${_staffIndices?[system][i] ?? i}'},
+      );
+      marks.finish(
+        canvas,
+        below: i + 1 < layouts.length ? pending[i + 1] : null,
+        belowOffset: i + 1 < layouts.length
+            ? _rowOffset(system, i + 1) - _rowOffset(system, i)
+            : 0.0,
+        above: i > 0 ? pending[i - 1] : null,
+        aboveOffset: i > 0
+            ? _rowOffset(system, i) - _rowOffset(system, i - 1)
+            : 0.0,
       );
       rec?.endElement();
       canvas.restore();

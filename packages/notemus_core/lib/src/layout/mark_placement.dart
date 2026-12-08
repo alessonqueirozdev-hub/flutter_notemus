@@ -208,17 +208,35 @@ class MarkPlacer {
 
   /// Sets [FloatingMark.dy] of every mark in [marks], adding each placed mark
   /// to [profile] as it goes so the next one clears it.
-  void place(List<FloatingMark> marks, InkProfile profile) {
+  ///
+  /// [below] and [above] are the ink of the neighbouring staves of the same
+  /// system (in their own coordinates, [belowOffset] / [aboveOffset] below or
+  /// above this staff's). The gap between two staves is shared: a mark that
+  /// cannot clear its own staff's ink without running into the next staff's
+  /// is given the middle of what room there is, and a run of dynamics that
+  /// cannot share a line without that is placed mark by mark.
+  void place(
+    List<FloatingMark> marks,
+    InkProfile profile, {
+    InkProfile? below,
+    double belowOffset = 0.0,
+    InkProfile? above,
+    double aboveOffset = 0.0,
+  }) {
     if (marks.isEmpty) return;
+    _below = below;
+    _belowOffset = belowOffset;
+    _above = above;
+    _aboveOffset = aboveOffset;
 
-    final below = marks.where((m) => m.side == MarkSide.below).toList();
-    final above = marks.where((m) => m.side == MarkSide.above).toList();
+    final belowMarks = marks.where((m) => m.side == MarkSide.below).toList();
+    final aboveMarks = marks.where((m) => m.side == MarkSide.above).toList();
 
     // Below the staff, from the staff outward.
-    final belowDynamics = below
+    final belowDynamics = belowMarks
         .where((m) => m.kind == MarkKind.dynamic || m.kind == MarkKind.hairpin)
         .toList();
-    final belowText = below
+    final belowText = belowMarks
         .where(
           (m) =>
               m.kind == MarkKind.text ||
@@ -226,7 +244,7 @@ class MarkPlacer {
               m.kind == MarkKind.rehearsal,
         )
         .toList();
-    final lyrics = below.where((m) => m.kind == MarkKind.lyric).toList();
+    final lyrics = belowMarks.where((m) => m.kind == MarkKind.lyric).toList();
 
     final placedBelow = <FloatingMark>[];
     if (metrics.lyricsBelowDynamics) {
@@ -243,7 +261,7 @@ class MarkPlacer {
     // expression text, tempo, and the rehearsal mark outermost.
     final placedAbove = <FloatingMark>[];
     _placeDynamics(
-      above
+      aboveMarks
           .where(
             (m) => m.kind == MarkKind.dynamic || m.kind == MarkKind.hairpin,
           )
@@ -259,7 +277,7 @@ class MarkPlacer {
       MarkKind.rehearsal,
     ]) {
       _placeEach(
-        above.where((m) => m.kind == kind).toList(),
+        aboveMarks.where((m) => m.kind == kind).toList(),
         profile,
         MarkSide.above,
         placedAbove,
@@ -276,20 +294,67 @@ class MarkPlacer {
     _ => metrics.textPadding,
   };
 
-  /// The smallest outward offset that clears [profile] and the staff.
-  double _need(FloatingMark m, InkProfile profile, MarkSide side) {
+  InkProfile? _below;
+  double _belowOffset = 0.0;
+  InkProfile? _above;
+  double _aboveOffset = 0.0;
+
+  /// The offsets [m] may take: [lo] is how far it must go out to clear this
+  /// staff's ink (it may be closer to the staff than the nominal place), [hi]
+  /// how far it may go before reaching the neighbouring staff. For a mark
+  /// below the staff "out" is +y; above it, the values are negated so the
+  /// same comparisons hold.
+  ({double lo, double hi}) _range(
+    FloatingMark m,
+    InkProfile profile,
+    MarkSide side,
+  ) {
     final pad = _padding(m);
     final left = m.box.left - metrics.horizontalPadding;
     final right = m.box.right + metrics.horizontalPadding;
     if (side == MarkSide.below) {
       final ink = math.max(profile.bottomIn(left, right), metrics.staffBottom);
-      final dy = ink + pad - m.box.top;
-      return dy > 0 ? dy : 0.0;
+      final lo = ink + pad - m.box.top;
+      var hi = double.infinity;
+      final next = _below;
+      if (next != null) {
+        final limit =
+            math.min(next.topIn(left, right), metrics.staffTop) + _belowOffset;
+        hi = limit - pad - m.box.bottom;
+      }
+      return (lo: lo, hi: hi);
     }
     final ink = math.min(profile.topIn(left, right), metrics.staffTop);
-    final dy = ink - pad - m.box.bottom;
-    return dy < 0 ? dy : 0.0;
+    final lo = -(ink - pad - m.box.bottom);
+    var hi = double.infinity;
+    final previous = _above;
+    if (previous != null) {
+      final limit =
+          math.max(previous.bottomIn(left, right), metrics.staffBottom) +
+          _aboveOffset;
+      hi = -(limit + pad - m.box.top);
+    }
+    return (lo: lo, hi: hi);
   }
+
+  /// Outward distance for a mark with [range]: the nominal place when it is
+  /// clear, further out when its own staff's ink is in the way, closer to the
+  /// staff when the neighbouring staff's ink comes that far, and the middle
+  /// of the gap when there is no clear place at all.
+  static double _choose(({double lo, double hi}) range) {
+    final out = math.max(0.0, range.lo);
+    if (out <= range.hi) return out;
+    if (range.lo <= range.hi) return range.hi;
+    return (range.lo + range.hi) / 2;
+  }
+
+  /// [m]'s offset, from an outward distance.
+  static double _dy(MarkSide side, double out) =>
+      side == MarkSide.below ? out : -out;
+
+  /// The smallest outward offset that clears [profile] and the staff.
+  double _need(FloatingMark m, InkProfile profile, MarkSide side) =>
+      _dy(side, _choose(_range(m, profile, side)));
 
   void _commit(FloatingMark m, InkProfile profile, List<FloatingMark> placed) {
     profile.add(m.placed);
@@ -305,9 +370,13 @@ class MarkPlacer {
   ) {
     if (marks.isEmpty) return;
     marks.sort((a, b) => a.box.left.compareTo(b.box.left));
+    final ranges = <FloatingMark, ({double lo, double hi})>{};
     for (final m in marks) {
-      m.dy = _need(m, profile, side);
+      final range = _range(m, profile, side);
+      ranges[m] = range;
+      m.dy = _dy(side, _choose(range));
     }
+    _ranges = ranges;
     if (metrics.alignDynamics) {
       var start = 0;
       var reach = marks.first.box.right;
@@ -337,14 +406,22 @@ class MarkPlacer {
   /// would make a `p` (which descends) and an `f` (which ascends) zigzag.
   void _alignRun(List<FloatingMark> run, MarkSide side) {
     if (run.length < 2) return;
-    var dy = run.first.dy;
+    var out = 0.0;
     for (final m in run) {
-      dy = side == MarkSide.below ? math.max(dy, m.dy) : math.min(dy, m.dy);
+      out = math.max(out, side == MarkSide.below ? m.dy : -m.dy);
+    }
+    // Only when the shared line fits: a line that would push one of the marks
+    // into the neighbouring staff is worse than a line that bends.
+    for (final m in run) {
+      final range = _ranges[m];
+      if (range != null && out > range.hi + 1e-9) return;
     }
     for (final m in run) {
-      m.dy = dy;
+      m.dy = _dy(side, out);
     }
   }
+
+  Map<FloatingMark, ({double lo, double hi})> _ranges = const {};
 
   /// Text: each mark on its own, in order, so later ones stack over earlier.
   void _placeEach(
@@ -368,9 +445,11 @@ class MarkPlacer {
     List<FloatingMark> placed,
   ) {
     if (marks.isEmpty) return;
+    // The lyric line only clears its own staff: it is text that must stay a
+    // line, and the marks of the staff below are placed after it, around it.
     var dy = 0.0;
     for (final m in marks) {
-      dy = math.max(dy, _need(m, profile, MarkSide.below));
+      dy = math.max(dy, _range(m, profile, MarkSide.below).lo);
     }
     for (final m in marks) {
       m.dy = dy;

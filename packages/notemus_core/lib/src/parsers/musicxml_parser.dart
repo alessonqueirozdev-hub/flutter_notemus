@@ -1465,9 +1465,10 @@ void _buildRestXml(
   );
 }
 
-/// Emits a [Dynamic] as `<direction placement="below">`: a `<wedge>` for
-/// hairpins (crescendo/diminuendo), otherwise `<dynamics>` with the matching
-/// MusicXML dynamic element (`<ff/>`, `<sfz/>`, …).
+/// Emits a [Dynamic] as `<direction placement="below">` (or `"above"` when
+/// the model places it there): a `<wedge>` for hairpins
+/// (crescendo/diminuendo), otherwise `<dynamics>` with the matching MusicXML
+/// dynamic element (`<ff/>`, `<sfz/>`, …).
 void _buildDynamicXml(XmlBuilder builder, Dynamic dynamic) {
   final wedge = switch (dynamic.type) {
     DynamicType.crescendo => 'crescendo',
@@ -1477,7 +1478,10 @@ void _buildDynamicXml(XmlBuilder builder, Dynamic dynamic) {
   builder.element(
     'direction',
     nest: () {
-      builder.attribute('placement', 'below');
+      builder.attribute(
+        'placement',
+        dynamic.placement == TextPlacement.above ? 'above' : 'below',
+      );
       builder.element(
         'direction-type',
         nest: () {
@@ -1561,6 +1565,8 @@ void _buildTempoXml(XmlBuilder builder, TempoMark tempo) {
             builder.element(
               'metronome',
               nest: () {
+                // A tempo kept for playback only (`TempoMark.visible`).
+                if (!tempo.visible) builder.attribute('print-object', 'no');
                 builder.element(
                   'beat-unit',
                   nest: _durationTypeToString(tempo.beatUnit),
@@ -1569,7 +1575,7 @@ void _buildTempoXml(XmlBuilder builder, TempoMark tempo) {
               },
             );
           }
-          if (tempo.text != null) {
+          if (tempo.text != null && (tempo.visible || tempo.bpm == null)) {
             builder.element('words', nest: tempo.text);
           }
         },

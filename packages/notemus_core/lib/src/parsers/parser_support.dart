@@ -3619,10 +3619,8 @@ List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
       bpm: tempos.single.bpm,
       text: words.single.text,
     );
-    final at = result.indexOf(words.single);
-    result
-      ..remove(tempos.single)
-      ..[at] = merged;
+    result[result.indexOf(words.single)] = merged;
+    result.remove(tempos.single);
   }
 
   // <sound tempo="N"> is the playback-side tempo of a <direction>. It is a
