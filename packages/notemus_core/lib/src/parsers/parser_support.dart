@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:xml/xml.dart';
 
@@ -525,11 +526,21 @@ class _VoiceAccumulator {
   final List<MusicalElement> elements = <MusicalElement>[];
   _TupletAccumulator? activeTuplet;
 
+  /// Where the voice ends in the MODEL, in whole notes: the sum of
+  /// [Measure.musicalValueOf] of what was appended, scaled by the open
+  /// tuplet's ratio. It differs from the file's cursor when a `<type>`
+  /// disagrees with its `<duration>`, and padding has to reach the next
+  /// note's onset from here, not from where the file says the voice was.
+  double value = 0.0;
+
   void append(MusicalElement element) {
+    final double length = Measure.musicalValueOf(element);
     if (activeTuplet != null) {
       activeTuplet!.add(element);
+      value += length * activeTuplet!.normalNotes / activeTuplet!.actualNotes;
       return;
     }
+    value += length;
     elements.add(element);
   }
 
@@ -735,13 +746,24 @@ class _MeasureCursor {
     }
   }
 
-  /// Pads voice [lane] with invisible space up to [onset].
+  /// Pads voice [lane] with invisible space up to [onset], measured from
+  /// where the voice ends in the model ([_VoiceAccumulator.value]).
+  ///
+  /// A voice whose padding had to be cut ([_maxPaddingWholeNotes]) is not
+  /// padded again in the same bar: it cannot reach the file's positions any
+  /// more, and every later gap would add another 64 whole notes.
   void padTo(int lane, double onset, _MusicXmlImportParser parser) {
-    final double current = filled[lane] ?? 0.0;
+    if (_capped.contains(lane)) return;
+    final accumulator = voice(lane);
+    final double current = accumulator.value * 4.0;
     if (onset - current <= _cursorTolerance) return;
-    voice(lane).closeTupletIfPending();
-    filled[lane] = parser._padVoice(voice(lane), lane, current, onset);
+    accumulator.closeTupletIfPending();
+    final double reached = parser._padVoice(accumulator, lane, current, onset);
+    if (reached < onset - _cursorTolerance) _capped.add(lane);
+    if ((filled[lane] ?? 0.0) < onset) filled[lane] = onset;
   }
+
+  final Set<int> _capped = <int>{};
 
   /// Puts every [pending] element in front of the note about to be placed in
   /// voice [lane] at [onset]. One read at another position (a hairpin end
@@ -3201,14 +3223,19 @@ class _MusicXmlImportParser {
       }
     }
 
-    // Materialise a gap a trailing `<forward>` left in a voice that has
-    // content. A voice made of nothing but forwards is not created: an empty
-    // spacer voice would turn a one-voice bar into a two-voice one.
-    state.forwardEnds.forEach((lane, end) {
-      if (!state.voices.containsKey(lane)) return;
-      state.voice(lane).closeTupletIfPending();
+    // Every voice ends where the file says it does: a gap a trailing
+    // `<forward>` left is materialised, and so is the part of a note's
+    // `<duration>` its `<type>` cannot show — a whole-bar rest in 5/4 is
+    // drawn as a whole rest, and without this its bar was a quarter short.
+    // A voice made of nothing but forwards is not created: an empty spacer
+    // voice would turn a one-voice bar into a two-voice one.
+    for (final lane in state.voices.keys.toList()) {
+      final double end = math.max(
+        state.filled[lane] ?? 0.0,
+        state.forwardEnds[lane] ?? 0.0,
+      );
       state.padTo(lane, end, this);
-    });
+    }
     // What is still waiting (a closing barline, a direction after the last
     // note) goes at the end of a voice that ends where it was read.
     state.flushAtEnd();
@@ -4208,26 +4235,48 @@ double? _musicXmlNotatedWholeNoteValue(XmlElement noteElement, int divisions) {
   return whole;
 }
 
-/// Duration of a `<rest measure="yes"/>` that carries no `<type>`.
+/// Duration of a `<rest measure="yes"/>`.
 ///
-/// The length comes from the active [TimeSignature] (falling back to the
-/// measured [measuredWhole] when the bar is unknown). A bar exactly one whole
-/// note long keeps [DurationType.whole], the conventional measure-rest glyph.
+/// The length is the rest's own `<duration>` ([measuredWhole]): the file's
+/// statement of how long the bar is, which a pickup, a bar before a repeat
+/// or a cadenza make different from the meter. Only without one does the
+/// active [TimeSignature] decide. A bar exactly one whole note long keeps
+/// [DurationType.whole], the conventional measure-rest glyph.
+///
+/// A length no single note value has (5/4, 9/8, 5/8) gets the longest value
+/// that fits; the importer pads the rest of the bar with invisible space.
+/// It used to fall back to a WHOLE rest, so a 5/4 bar of rest was a quarter
+/// short and a 5/8 one an eighth and a half too long.
 Duration _musicXmlMeasureRestDuration(
   TimeSignature? timeSignature,
   double? measuredWhole,
 ) {
-  final double? barValue = timeSignature != null && !timeSignature.isFreeTime
-      ? timeSignature.measureValue
-      : measuredWhole;
+  final double? barValue =
+      measuredWhole ??
+      (timeSignature != null && !timeSignature.isFreeTime
+          ? timeSignature.measureValue
+          : null);
   if (barValue == null || !barValue.isFinite || barValue <= 0) {
     return const Duration(DurationType.whole);
   }
   if ((barValue - DurationType.whole.value).abs() <= _durationMatchTolerance) {
     return const Duration(DurationType.whole);
   }
-  return _durationFromWholeNoteValue(barValue) ??
-      const Duration(DurationType.whole);
+  final exact = _durationFromWholeNoteValue(barValue);
+  if (exact != null) return exact;
+  Duration? best;
+  double bestValue = 0.0;
+  for (final type in DurationType.values) {
+    for (int dots = 0; dots <= 3; dots++) {
+      final double candidate = _dottedValue(type, dots);
+      if (candidate <= barValue * (1 + _durationMatchTolerance) &&
+          candidate > bestValue) {
+        bestValue = candidate;
+        best = Duration(type, dots: dots);
+      }
+    }
+  }
+  return best ?? const Duration(DurationType.whole);
 }
 
 /// Resolves the duration of a MusicXML `<note>`.
@@ -4258,6 +4307,20 @@ Duration _musicXmlDurationFromNote(
     'A MusicXML <note>',
   );
 
+  final rest = noteElement.findElements('rest').firstOrNull;
+  final bool measureRest =
+      rest != null && _normalizeToken(rest.getAttribute('measure')) == 'yes';
+  // A whole-bar rest is often typed `whole` whatever the meter; its
+  // `<duration>` is what the bar lasts. A `<type>` longer than that made a
+  // 3/4 bar of rest overfull by a quarter.
+  if (measureRest &&
+      notatedType != null &&
+      notatedWhole != null &&
+      _dottedValue(notatedType, writtenDots) >
+          notatedWhole * (1 + _durationMatchTolerance)) {
+    return _musicXmlMeasureRestDuration(currentTimeSignature, notatedWhole);
+  }
+
   if (notatedType != null) {
     // Validate the dots against the measured value, but only when the source
     // wrote none: an explicit <dot> is the engraver's intent and wins.
@@ -4274,8 +4337,7 @@ Duration _musicXmlDurationFromNote(
   }
 
   // A whole-measure rest without <type> takes the length of the bar.
-  final rest = noteElement.findElements('rest').firstOrNull;
-  if (rest != null && _normalizeToken(rest.getAttribute('measure')) == 'yes') {
+  if (measureRest) {
     return _musicXmlMeasureRestDuration(currentTimeSignature, notatedWhole);
   }
 
