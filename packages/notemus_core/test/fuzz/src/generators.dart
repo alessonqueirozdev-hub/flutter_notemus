@@ -1388,3 +1388,148 @@ String generateKern(math.Random r) {
   }
   return b.toString();
 }
+
+// --------------------------------------------------------------- lilypond
+
+const _lyNotes = <String>[
+  'c',
+  'd',
+  'e',
+  'f',
+  'g',
+  'a',
+  'b',
+  'cis',
+  'ees',
+  'fis',
+  'bes',
+  'aes',
+  'gisis',
+  'deses',
+  'eih',
+  'beh',
+  'r',
+  's',
+  'R',
+  'q',
+];
+
+String _lyEvent(math.Random r) {
+  final b = StringBuffer();
+  if (r.nextInt(6) == 0) {
+    b.write('<');
+    for (var i = 0, n = 1 + r.nextInt(4); i < n; i++) {
+      b.write(
+        '${pick(r, _lyNotes.sublist(0, 15))}'
+        "${pick(r, ['', "'", "''", ',', '!', '?'])} ",
+      );
+    }
+    b.write('>');
+  } else {
+    b.write(pick(r, _lyNotes));
+    b.write(pick(r, ['', '', "'", "''", ',', ',,', '!', '?', "='"]));
+  }
+  b.write(
+    _v(
+      r,
+      ['', '', '4', '8', '16', '2', '4.', '8.', '1'],
+      ['\\breve', '\\longa', '\\maxima', '2048', '4*3/2', '1*0'],
+      ['3', '0', '4*99999', '8.........'],
+    ),
+  );
+  for (var i = 0, n = r.nextInt(3); i < n; i++) {
+    b.write(
+      pick(r, [
+        '~',
+        '(',
+        ')',
+        '[',
+        ']',
+        '\\(',
+        '\\)',
+        '-.',
+        '->',
+        '^\\fermata',
+        '_\\trill',
+        '\\p',
+        '\\ff',
+        '\\<',
+        '\\>',
+        '\\!',
+        ':32',
+        '-"txt"',
+        '^\\markup { \\italic "x" }',
+        '\\=2(',
+        '\\=2)',
+        '\\5',
+        '\\arpeggio',
+      ]),
+    );
+  }
+  return b.toString();
+}
+
+/// A random LilyPond file: nested `{ }` and `<< >>`, contexts, relative
+/// and transposed music, repeats, tuplets, grace notes, lyrics and
+/// variables, some of which refer to each other. Nesting is bounded so the
+/// document stays small; the importer must bound the rest.
+String generateLilyPond(math.Random r) {
+  final b = StringBuffer('\\version "2.24.0"\n');
+  if (r.nextBool()) b.writeln('\\header { title = "T" composer = "C" }');
+  final names = <String>[];
+  String music(int depth) {
+    if (depth <= 0 || r.nextInt(4) == 0) {
+      final m = StringBuffer('{ ');
+      for (var i = 0, n = 1 + r.nextInt(8); i < n; i++) {
+        m.write('${_lyEvent(r)} ');
+        if (r.nextInt(6) == 0) m.write('| ');
+      }
+      m.write('}');
+      return m.toString();
+    }
+    String inner() => music(depth - 1);
+    return switch (r.nextInt(18)) {
+      0 => '{ ${inner()} ${inner()} }',
+      1 => '<< ${inner()} ${inner()} >>',
+      2 => '<< ${inner()} \\\\ ${inner()} >>',
+      3 => "\\relative ${pick(r, ["c'", 'c', "f''", ''])} ${inner()}",
+      4 => '\\transpose c ${pick(r, ['d', 'bes,', "fis'"])} ${inner()}',
+      5 => '\\fixed c\' ${inner()}',
+      6 => '\\tuplet ${pick(r, ['3/2', '5/4', '2/3', '7/1'])} ${inner()}',
+      7 => '\\grace ${inner()}',
+      8 =>
+        '\\repeat ${pick(r, ['volta', 'unfold', 'percent'])} '
+            '${_v(r, [2, 3], [1, 0], [65536])} ${inner()}'
+            '${r.nextBool() ? ' \\alternative { ${inner()} ${inner()} }' : ''}',
+      9 => '\\new Staff ${inner()}',
+      10 => '\\new Voice = "v${r.nextInt(3)}" ${inner()}',
+      11 =>
+        '<< \\new Voice = "w" ${inner()} \\new Lyrics \\lyricsto "w" '
+            '{ la -- la __ _ "x" } >>',
+      12 =>
+        '\\new PianoStaff << \\new Staff ${inner()} \\new Staff ${inner()} >>',
+      13 => names.isEmpty ? inner() : '{ \\${pick(r, names)} ${inner()} }',
+      14 =>
+        '{ \\clef ${pick(r, ['bass', '"treble_8"', 'alto', 'tab'])} '
+            '\\key ${pick(r, ['g', 'bes', 'fis'])} \\${pick(r, ['major', 'minor', 'dorian'])} '
+            '\\time ${_v(r, ['3/4', '6/8', '4/4'], ['1/1', '7/16'], ['0/4', '3/5'])} '
+            '\\partial ${pick(r, ['4', '8.', '2'])} ${inner()} }',
+      15 => '{ ${inner()} \\addlyrics { a b c d } }',
+      16 => '\\new ChordNames \\chordmode { c2:m7 f:maj7/a g1:7 }',
+      _ =>
+        '{ \\tempo "Allegro" 4 = 120 \\mark \\default ${inner()} \\bar "|." }',
+    };
+  }
+
+  for (var i = 0, n = r.nextInt(4); i < n; i++) {
+    final name = 'var${String.fromCharCode(0x61 + i)}';
+    b.writeln('$name = ${music(2)}');
+    names.add(name);
+    if (r.nextInt(5) == 0) {
+      // A variable that refers to itself: its old value.
+      b.writeln('$name = { \\$name \\$name }');
+    }
+  }
+  b.writeln('\\score { ${music(4)} \\layout { } }');
+  return b.toString();
+}

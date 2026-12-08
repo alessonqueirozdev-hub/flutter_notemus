@@ -1,0 +1,1 @@
+vara = << \new Voice =  #( "w" << { e,3~ | f='2\5 g\breve->

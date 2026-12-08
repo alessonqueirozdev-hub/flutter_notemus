@@ -59,6 +59,7 @@ class Corpus {
     if (lower.endsWith('.mscx')) return InputKind.museScore;
     if (lower.endsWith('.mscz')) return InputKind.mscz;
     if (lower.endsWith('.krn')) return InputKind.kern;
+    if (lower.endsWith('.ly')) return InputKind.lilyPond;
     return null;
   }
 
@@ -299,6 +300,14 @@ Object nextInput(InputKind kind, Corpus corpus, math.Random r) {
       final roll = r.nextInt(100);
       final base = roll < 50 || seeds.isEmpty
           ? generateKern(r)
+          : pick(r, seeds);
+      if (roll < 25) return base;
+      return mutateText(base, kind, r, dict, seeds);
+    case InputKind.lilyPond:
+      final seeds = corpus.textSeeds(kind);
+      final roll = r.nextInt(100);
+      final base = roll < 50 || seeds.isEmpty
+          ? generateLilyPond(r)
           : pick(r, seeds);
       if (roll < 25) return base;
       return mutateText(base, kind, r, dict, seeds);

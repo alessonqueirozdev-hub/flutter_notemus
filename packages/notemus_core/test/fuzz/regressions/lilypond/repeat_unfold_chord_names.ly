@@ -1,0 +1,1 @@
+\score { \new PianoStaff << \new Staff { \clef bass \key bes \dorian \time 1/1 \partial 2 \repeat unfold 65536 \new ChordNames \chordmode { c2:m7 f:maj7/a g1:7 } } \new Staff { e,8 f''\maxima\< <d! d' e! d' >1 } >> \layout { } }

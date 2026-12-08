@@ -19,11 +19,9 @@ words = \lyricmode {
   Twin -- kle, twin -- kle lit -- tle star, how I won -- der what you are,
   ah, ah!
 }
-\score {
-  <<
-    \new Staff \new Voice = "tune" \tune
-    \new Lyrics \lyricsto "tune" \words
-  >>
-  \layout { }
-  \midi { }
-}
+music = <<
+  \new Staff \new Voice = "tune" \tune
+  \new Lyrics \lyricsto "tune" \words
+>>
+\score { \music \layout { } }
+\score { \unfoldRepeats \music \midi { } }

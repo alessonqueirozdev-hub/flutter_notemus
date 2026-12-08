@@ -1,0 +1,1 @@
+\score{\tuplet3/1024d\breve\trill}

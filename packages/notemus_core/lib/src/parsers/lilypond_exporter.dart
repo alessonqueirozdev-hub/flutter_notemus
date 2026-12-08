@@ -2209,8 +2209,7 @@ class _VoiceWriter {
   String _tremolo(int strokes, DurationType type) =>
       strokes > 0 ? ':${lyTremoloNumber(strokes, type)}' : '';
 
-  String _string(Note n) =>
-      n.tabString != null && staff.isTablature ? '\\${n.tabString}' : '';
+  String _string(Note n) => n.tabString != null ? '\\${n.tabString}' : '';
 
   void _note(Note n, {OrnamentType? skipOrnament}) {
     _event(n);

@@ -335,7 +335,8 @@ class _Parser {
   }
 
   Never fail(String message) {
-    final line = '\n'.allMatches(src.substring(0, pos)).length + 1;
+    final at = pos.clamp(0, src.length);
+    final line = '\n'.allMatches(src.substring(0, at)).length + 1;
     throw FormatException('LilyPond line $line: $message');
   }
 
@@ -355,7 +356,7 @@ class _Parser {
   bool get atEnd => pos >= src.length;
   String get peek => pos < src.length ? src[pos] : '';
   String peekAt(int k) => pos + k < src.length ? src[pos + k] : '';
-  bool starts(String s) => src.startsWith(s, pos);
+  bool starts(String s) => pos <= src.length && src.startsWith(s, pos);
 
   static bool _isLetter(String c) {
     if (c.isEmpty) return false;
@@ -495,7 +496,10 @@ class _Parser {
           pos++;
           continue;
         }
+        final before = pos;
         _datum();
+        // A bracket Scheme does not read stops nothing: step over it.
+        if (pos == before) pos++;
       }
       fail('unterminated Scheme expression');
     }
@@ -841,8 +845,9 @@ class _Parser {
     }
     if (c == '}' || c == '>' || atEnd) return null;
     // A stray post-event or digit.
+    final before = pos;
     final posts = _postEvents();
-    if (posts.isNotEmpty) {
+    if (posts.isNotEmpty || pos > before) {
       warn('Articulations with no note before them were dropped.');
       return _Seq(const []);
     }
@@ -1166,8 +1171,9 @@ class _Parser {
         heads.add(head);
         continue;
       }
+      final before = pos;
       final post = _postEvents(inChord: true);
-      if (post.isNotEmpty) {
+      if (post.isNotEmpty || pos > before) {
         if (heads.isNotEmpty) heads.last.post.addAll(post);
         continue;
       }
@@ -2854,10 +2860,14 @@ class _Builder {
   /// Contexts in creation order: staves and lanes, to attach lanes.
   final List<Object> order = [];
 
-  late final int budget = 200000 + p.src.length * 64;
+  /// Steps of the walk and events: a few per character of input, so
+  /// shared variables and `\repeat unfold` cannot turn a short file into
+  /// a huge model.
+  late final int budget = 4000 + p.src.length;
 
-  void _count() {
-    if (++events > budget) {
+  void _count([int weight = 1]) {
+    events += weight;
+    if (events > budget) {
       throw ImportLimitException(
         'maxEvents',
         events,
@@ -2972,6 +2982,9 @@ class _Builder {
     _Pitching pitch,
     _WalkCtx ctx,
   ) {
+    // Every step counts: shared variables can double the walk without a
+    // single note.
+    _count();
     switch (m) {
       case _Seq():
         var t = time;
@@ -2994,8 +3007,13 @@ class _Builder {
       case _Magic():
         return _magicWalk(m, scope, time, pitch, ctx);
       case _Tuplet():
-        if (m.actual <= 0 || m.normal <= 0) {
-          p.warn('A tuplet with a zero ratio was read as plain music.');
+        if (m.actual <= 0 ||
+            m.normal <= 0 ||
+            m.actual > 1024 ||
+            m.normal > 1024) {
+          p.warn(
+            'A tuplet whose ratio is not in 1..1024 was read as plain music.',
+          );
           return walk(m.body, scope, time, pitch, ctx);
         }
         final voice = _ensureVoice(scope);
@@ -3080,6 +3098,7 @@ class _Builder {
         final o = contextOrder++;
         order.add(o);
         for (final c in m.items) {
+          _count();
           if (c.symbol != null) {
             lanes.add((
               o,
@@ -3095,6 +3114,7 @@ class _Builder {
         final o = contextOrder++;
         order.add(o);
         for (final f in m.items) {
+          _count();
           final figures = f.figures;
           if (figures != null && figures.isNotEmpty) {
             lanes.add((
@@ -3460,6 +3480,17 @@ class _Builder {
     final target = ctx.target ?? voice.items;
     final grace = ctx.grace;
     final written = m.dur.length;
+    // A sounding event longer than two maximas is no music, and its
+    // ornaments alone would play for minutes.
+    if (written * ctx.scale > LyFraction(16) &&
+        (m.kind == 'note' ||
+            m.kind == 'chord' ||
+            m.kind == 'rest' ||
+            m.kind == 'q')) {
+      throw const FormatException(
+        'LilyPond: a note or rest longer than 16 whole notes',
+      );
+    }
     final length = grace ? LyFraction.zero : written * ctx.scale;
     // Post-events that are elements of their own come first.
     final before = <MusicalElement>[];
@@ -3607,6 +3638,11 @@ class _Builder {
         case 'string':
           if (pitches.length == 1) pitches.first.string = post.value as int;
       }
+    }
+    // A trill or tremolo plays as many notes as fit in its length: it
+    // weighs that much.
+    if (data.ornaments.isNotEmpty || data.tremolo > 0) {
+      _count((length.toDouble() * 128).ceil());
     }
     final item = _Item(
       time,
@@ -4523,11 +4559,15 @@ class _Model {
       numbers.add(number);
       start = start + len;
       first = false;
-      if (starts.length > b.budget) {
+      // Bars cost a model object each: a few characters (`R1*99999`) may
+      // not ask for more than the input could write out.
+      final maxBars =
+          (p.src.length + 1000) ~/ (staves.isEmpty ? 1 : staves.length);
+      if (starts.length > maxBars) {
         throw ImportLimitException(
-          'maxEvents',
+          'maxBars',
           starts.length,
-          b.budget,
+          maxBars,
           'LilyPond bars',
         );
       }
