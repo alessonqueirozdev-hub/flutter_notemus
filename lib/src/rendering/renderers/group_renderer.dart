@@ -15,6 +15,7 @@ import '../../theme/music_score_theme.dart';
 import '../smufl_positioning_engine.dart';
 import '../staff_coordinate_system.dart';
 import '../staff_position_calculator.dart';
+import '../../export/display_list_canvas.dart';
 
 class GroupRenderer {
   final StaffCoordinateSystem coordinates;
@@ -260,7 +261,7 @@ class GroupRenderer {
       for (int i = 0; i < groupElements.length; i++) {
         if (beamCounts[i] > beamLevel) {
           if (currentPath == null) {
-            currentPath = Path();
+            currentPath = newPath();
             pathStartIndex = i;
           }
         }
@@ -324,8 +325,9 @@ class GroupRenderer {
         textPainter.layout();
 
         final baselineCorrection = -textPainter.height * 0.5;
-        textPainter.paint(
+        paintTextPainter(
           canvas,
+          textPainter,
           Offset(notePosition.dx, notePosition.dy + baselineCorrection),
         );
       }
@@ -474,7 +476,7 @@ class GroupRenderer {
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;
 
-      final path = Path();
+      final path = newPath();
       path.moveTo(startPoint.dx, startPoint.dy);
       path.quadraticBezierTo(
         controlPoint.dx,
@@ -637,7 +639,7 @@ class GroupRenderer {
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;
 
-      final path = Path();
+      final path = newPath();
       path.moveTo(startPoint.dx, startPoint.dy);
       path.cubicTo(
         controlPoint1.dx,

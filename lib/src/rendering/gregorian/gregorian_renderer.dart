@@ -21,6 +21,7 @@ import 'package:flutter_notemus/core/core.dart';
 import '../text_font.dart';
 import 'chant_clef.dart';
 import 'greciliae_font.dart';
+import '../../export/display_list_canvas.dart';
 
 // The chant clef model lives in its own Flutter-free library so the MIDI mapper
 // can react to clef changes; it is re-exported here (and from chant_score.dart)
@@ -800,7 +801,7 @@ class GregorianPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
     final ascent = tp.computeDistanceToActualBaseline(TextBaseline.alphabetic);
-    tp.paint(canvas, Offset(x, y - ascent + anchor * _scale));
+    paintTextPainter(canvas, tp, Offset(x, y - ascent + anchor * _scale));
   }
 
   /// Style shared by the syllable text and the word-internal hyphen.
@@ -828,7 +829,7 @@ class GregorianPainter extends CustomPainter {
       text: TextSpan(text: text, style: _lyricStyle),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(canvas, Offset(centerX - tp.width / 2, topY));
+    paintTextPainter(canvas, tp, Offset(centerX - tp.width / 2, topY));
   }
 
   /// X of the syllable text for a neume box (centred under its first note).
@@ -869,7 +870,8 @@ class GregorianPainter extends CustomPainter {
 
     final w = tp.width;
     final sp = _sp;
-    void paintAt(double cx) => tp.paint(canvas, Offset(cx - w / 2, topY));
+    void paintAt(double cx) =>
+        paintTextPainter(canvas, tp, Offset(cx - w / 2, topY));
 
     // Normal gap: a single centred hyphen (GregorioTeX's default).
     if (x2 - x1 <= sp * 5.0) {

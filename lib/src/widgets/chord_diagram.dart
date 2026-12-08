@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/core.dart';
 import '../rendering/text_font.dart';
+import '../export/display_list_canvas.dart';
 
 /// Draws a [ChordShape] as a chord diagram.
 ///
@@ -153,7 +154,11 @@ class ChordDiagramPainter extends CustomPainter {
       )..layout();
 
   void _centered(Canvas canvas, TextPainter tp, Offset center) =>
-      tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
+      paintTextPainter(
+        canvas,
+        tp,
+        center - Offset(tp.width / 2, tp.height / 2),
+      );
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -204,8 +209,9 @@ class ChordDiagramPainter extends CustomPainter {
       );
     } else {
       final label = _text('${base}fr', g.stringGap * 0.75, color);
-      label.paint(
+      paintTextPainter(
         canvas,
+        label,
         Offset(
           g.stringX(0) - g.stringGap * 0.35 - label.width,
           g.fretY(0) + g.fretGap / 2 - label.height / 2,

@@ -27,6 +27,7 @@ import 'primitives/stem_renderer.dart';
 import 'symbol_and_text_renderer.dart';
 import '../text_font.dart';
 import '../lyric_layout.dart';
+import '../../export/display_list_canvas.dart';
 
 class NoteRenderer extends BaseGlyphRenderer {
   final MusicScoreTheme theme;
@@ -390,7 +391,7 @@ class NoteRenderer extends BaseGlyphRenderer {
 
     // Centre the text on the note's X position.
     final textX = noteX - painter.width * 0.5;
-    painter.paint(canvas, Offset(textX, y - painter.height * 0.5));
+    paintTextPainter(canvas, painter, Offset(textX, y - painter.height * 0.5));
 
     // Melisma extension lines are drawn by StaffRenderer's post-layout pass
     // (_renderMelismaLines, #13), which has the X of the following notes and can
