@@ -6,6 +6,28 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — the engraving bench measures collisions on exact shapes
+
+- `tool/engraving_bench` paints each score once through `DisplayListCanvas`
+  instead of eleven times with single-category themes. Collisions are now
+  overlaps of the real ink (glyph outlines, filled paths, stroked lines, text
+  glyphs) between score elements, applied the same way to Verovio's SVG, and
+  each one names both elements with part, staff, measure and beat. The
+  report adds per-category totals, the worst files with locations, and a
+  "where to look" list: the 20 largest overlaps per category pair with a
+  cropped picture of the system. The old themed-layer rasters stay available
+  as `--method raster` for one release; `--method both` reports both scales.
+  The spacing metric reads the same recording, so the runner no longer uses
+  the `@visibleForTesting` `GrandStaffPainter.alignedSystem`. The baseline in
+  `doc/engraving-bench/BASELINE.md` is regenerated with both methods.
+
+### Added — `GrandStaffPainter.layoutTimings`
+
+- `GrandStaffPainter.layoutTimings` (a `GrandStaffLayoutTimings`) reports
+  where the constructor's layout time went: measuring, breaking, fitting,
+  finishing and hiding empty staves, in milliseconds. Additive; the layout
+  itself is unchanged.
+
 ### Added — LilyPond import and export
 
 - `LilyPondExporter` (from `notemus_core`) writes self-contained LilyPond

@@ -932,6 +932,9 @@ class _Bench {
         size,
         (canvas) => painter.paint(canvas, size),
         fonts: fonts,
+        // Names glyphs a painter drew without one (the brace), as the SVG
+        // exporter does; the category of a glyph comes from its name.
+        glyphNameOf: metadata.glyphNameForCodepoint,
       );
       final export = ExactExport(list, fonts, metadata, staffSpace)..build();
       result['recordMs'] = watch.elapsedMicroseconds / 1000.0;
