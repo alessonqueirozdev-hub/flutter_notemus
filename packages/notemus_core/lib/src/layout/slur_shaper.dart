@@ -701,14 +701,18 @@ class SlurShaper {
     // Conflicts of the current tie with the ink in its path: (t, box).
     List<(double, InkBox)> conflicts(_CurveState s) {
       final out = <(double, InkBox)>[];
-      const n = 16;
-      for (var i = 1; i < n; i++) {
+      // Every column of the tie is looked at, ends included: a stem is a
+      // fraction of a staff space wide and must not fall between samples.
+      final n = ((s.x3 - s.x0) / (_sp * 0.1)).ceil().clamp(16, 120);
+      final reach = (s.x3 - s.x0) / n * 0.5 + 0.25;
+      for (var i = 0; i <= n; i++) {
         final t = i / n;
+        if ((i == 0 && startFree) || (i == n && endFree)) continue;
         final x = s.xAt(t);
         final o = s.outAt(t);
         final pad = thicknessAt(t) / 2 + rules.endpointClearance * 0.6 * _sp;
         for (final box in relevant) {
-          if (box.right < x - 1 || box.left > x + 1) continue;
+          if (box.right < x - reach || box.left > x + reach) continue;
           final (near, far) = _outRange(box, above);
           if (near > o + pad || far < o - pad) continue;
           out.add((t, box));

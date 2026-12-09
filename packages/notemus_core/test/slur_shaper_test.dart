@@ -284,6 +284,19 @@ void main() {
       expect(shape.curve.p3.dx, closeTo(40, 1e-9));
     });
 
+    test('a tie on the stem side starts after the stem', () {
+      // An up-stem 0.12 spaces wide at the right of the first head, through
+      // the tie's height; columns that thin must not fall between samples.
+      final ink = boxes([const InkBox(10.6, 60, 11.8, 100)]);
+      final shape = shaper.shapeTie(
+        start: const Offset2D(9, 94),
+        end: const Offset2D(40, 94),
+        above: true,
+        obstacles: ink,
+      );
+      expect(shape.curve.p0.dx, greaterThan(11.8));
+    });
+
     test('a tie stops before an accidental of the second note', () {
       final ink = boxes([const InkBox(30, 80, 36, 110)]);
       final shape = shaper.shapeTie(
