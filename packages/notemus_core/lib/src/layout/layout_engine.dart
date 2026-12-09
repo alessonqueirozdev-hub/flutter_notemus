@@ -4028,14 +4028,13 @@ class LayoutEngine {
     return 0.0;
   }
 
-  /// Whether [dynamic] is drawn above the staff: its own placement, else the
-  /// renderer's default (`MarkPlacementStyle.dynamicsAboveVocalStaves`):
-  /// above a staff that carries lyrics.
+  /// Whether [dynamic] is drawn above the staff: always on a staff that
+  /// carries lyrics (the renderer's default,
+  /// `MarkPlacementStyle.dynamicsAboveVocalStaves`), else its own placement.
   bool _dynamicAbove(Dynamic dynamic) {
     if (!dynamic.visible) return false;
-    final placement = dynamic.placement;
-    if (placement != null) return placement == TextPlacement.above;
-    return _staffIsSung;
+    if (_staffIsSung) return true;
+    return dynamic.placement == TextPlacement.above;
   }
 
   late final bool _staffIsSung = staff.measures.any(

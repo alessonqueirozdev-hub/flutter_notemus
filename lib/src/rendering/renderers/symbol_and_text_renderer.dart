@@ -743,7 +743,11 @@ class SymbolAndTextRenderer {
             TextType.tempo => core.MarkKind.tempo,
             _ => core.MarkKind.text,
           },
-          side: text.placement == TextPlacement.below
+          side:
+              text.type == TextType.expression ||
+                  text.type == TextType.instruction
+              ? marks.sideForDynamic(text.placement)
+              : text.placement == TextPlacement.below
               ? core.MarkSide.below
               : core.MarkSide.above,
           scope: marks.scopeFor('text', text),

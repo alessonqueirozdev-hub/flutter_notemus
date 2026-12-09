@@ -29,9 +29,11 @@ class MarkPlacementStyle {
   /// at its fixed nominal position, as before 3.1.
   final bool enabled;
 
-  /// On a staff that carries lyrics, dynamics and hairpins whose source gives
-  /// no placement go above the staff, leaving the space below to the words
-  /// (Gould, "Vocal music"). A placement given by the source always wins.
+  /// On a staff that carries lyrics, dynamics, hairpins and expression text
+  /// go above the staff, leaving the space below to the words (Gould, "Vocal
+  /// music"), even when the source placed them below. When false, the
+  /// source's placement is followed and the words go below the dynamics (or
+  /// above them, see [lyricsBelowDynamics]).
   final bool dynamicsAboveVocalStaves;
 
   /// When dynamics sit below a sung staff, the lyric lines go below them

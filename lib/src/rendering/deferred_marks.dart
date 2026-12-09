@@ -92,17 +92,16 @@ class DeferredMarks {
   /// Whether the staff carries lyrics in this system.
   final bool vocal;
 
-  /// The side a dynamic goes on: the source's own placement, else above a
-  /// sung staff (when [MarkPlacementStyle.dynamicsAboveVocalStaves]) and
-  /// below any other.
-  core.MarkSide sideForDynamic(TextPlacement? placement) => switch (placement) {
-    TextPlacement.above => core.MarkSide.above,
-    TextPlacement.below => core.MarkSide.below,
-    _ =>
-      vocal && style.dynamicsAboveVocalStaves
-          ? core.MarkSide.above
-          : core.MarkSide.below,
-  };
+  /// The side a dynamic, a hairpin or a word goes on. On a sung staff it is
+  /// above, whatever the source says (Gould: the space below a vocal line
+  /// belongs to the words), unless [MarkPlacementStyle.dynamicsAboveVocalStaves]
+  /// is off; otherwise the source's own placement, and below by default.
+  core.MarkSide sideForDynamic(TextPlacement? placement) {
+    if (vocal && style.dynamicsAboveVocalStaves) return core.MarkSide.above;
+    return placement == TextPlacement.above
+        ? core.MarkSide.above
+        : core.MarkSide.below;
+  }
 
   /// The display-list scope for a mark owned by [source]: the standalone
   /// element being rendered when there is one, else a scope of its own.

@@ -3612,19 +3612,26 @@ List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
   // the same x and drawn through each other.
   final words = result.whereType<MusicText>().toList();
   final tempos = result.whereType<TempoMark>().toList();
-  if (words.length == 1 &&
+  if (words.isNotEmpty &&
       tempos.length == 1 &&
-      words.single.type == TextType.expression &&
-      words.single.visible &&
       tempos.single.visible &&
-      tempos.single.text == null) {
+      tempos.single.text == null &&
+      words.every((w) => w.type == TextType.expression && w.visible)) {
+    // Exporters often wrap the metronome in words of its own: "Allegretto. ("
+    // before it and ")" after. The parentheses are the renderer's to draw.
+    final text = [
+      for (final w in words) w.text.replaceAll(RegExp(r'[()]'), '').trim(),
+    ].where((t) => RegExp(r'[^\s.,;:]').hasMatch(t)).join(' ');
     final merged = TempoMark(
       beatUnit: tempos.single.beatUnit,
       bpm: tempos.single.bpm,
-      text: words.single.text,
+      text: text.isEmpty ? null : text,
     );
-    result[result.indexOf(words.single)] = merged;
+    result[result.indexOf(words.first)] = merged;
     result.remove(tempos.single);
+    for (final w in words.skip(1)) {
+      result.remove(w);
+    }
   }
 
   // <sound tempo="N"> is the playback-side tempo of a <direction>. It is a
