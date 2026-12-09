@@ -12,6 +12,8 @@ import '../../engraving/engraving_rules.dart';
 import '../../layout/layout_engine.dart';
 import '../../layout/skyline_calculator.dart';
 import '../../layout/slur_calculator.dart';
+// ignore: implementation_imports
+import 'package:notemus_core/src/layout/slur_shaper.dart';
 import '../../smufl/smufl_metadata_loader.dart';
 import '../grace_note_geometry.dart';
 import '../staff_position_calculator.dart';
@@ -71,6 +73,27 @@ class SlurRenderer {
   /// window.
   final Map<Note, int> octaveShifts;
 
+  /// The ink already drawn on this staff (noteheads, stems, beams, flags,
+  /// accidentals, dots, articulations, rests, ledger lines, tuplets), recorded
+  /// by `InkProbeCanvas` while the notes were painted. Slurs and ties are
+  /// shaped to clear it; placed ties and slurs are added to it as they are
+  /// drawn. Null draws them from the notes alone.
+  final InkObstacleMap? obstacles;
+
+  /// Stem direction actually drawn for a note, when the caller knows it (a
+  /// beam group decides it for all of its notes). Notes absent from the map
+  /// fall back to the voice/position rule.
+  final Map<Note, bool> stemDirections;
+
+  /// Clef in force at each note, when the caller tracked it. A staff can
+  /// change clef, so the clef at the end of the pass is not every note's.
+  final Map<Note, Clef> noteClefs;
+
+  /// Slur boundaries of this staff whose partner is on another staff of the
+  /// same system: `(slur number, is start)` per element. They are not drawn
+  /// as halves broken by a line break; [renderCrossStaffSlur] draws them.
+  final Map<MusicalElement, Set<(int, bool)>> crossStaffSlurBoundaries;
+
   SlurRenderer({
     required this.staffSpace,
     required this.metadata,
@@ -78,7 +101,36 @@ class SlurRenderer {
     EngravingRules? rules,
     this.skylineCalculator,
     this.octaveShifts = const {},
+    this.obstacles,
+    this.stemDirections = const {},
+    this.noteClefs = const {},
+    this.crossStaffSlurBoundaries = const {},
   }) : rules = rules ?? EngravingRules();
+
+  Clef _clefOf(Note note, Clef fallback) => noteClefs[note] ?? fallback;
+
+  /// [positions] in reading order: by system, then left to right.
+  ///
+  /// A staff's element list holds a polyphonic bar voice by voice (all of
+  /// voice 1, then voice 2), so a slur that starts in one voice and ends in
+  /// the other can have its end listed BEFORE its start. Matched in list
+  /// order, such a slur became two halves running to the edges of the
+  /// system. Ties and slurs are matched in this order instead. The sort is
+  /// stable, so elements at one x keep their order.
+  static List<PositionedElement> inReadingOrder(
+    List<PositionedElement> positions,
+  ) {
+    final order = List<int>.generate(positions.length, (i) => i);
+    order.sort((a, b) {
+      final pa = positions[a];
+      final pb = positions[b];
+      final bySystem = pa.system.compareTo(pb.system);
+      if (bySystem != 0) return bySystem;
+      final byX = pa.position.dx.compareTo(pb.position.dx);
+      return byX != 0 ? byX : a.compareTo(b);
+    });
+    return [for (final i in order) positions[i]];
+  }
 
   /// Bracket displacement in force for [note] (0 outside every 8va/8vb span).
   int _octaveShiftOf(Note note) => octaveShifts[note] ?? 0;
@@ -148,111 +200,82 @@ class SlurRenderer {
     required Clef currentClef,
     Color color = Colors.black,
   }) {
-    // Nesting level per group: how many other slurs it strictly encloses, so an
-    // enclosing (outer) slur arches farther from the notes than the inner ones
-    // (Gould p.110-112). Keyed by element-index span.
-    final groupList = slurGroups.values.where((g) => g.length >= 2).toList();
-    int nestLevel(List<int> g) {
-      var level = 0;
-      for (final other in groupList) {
-        if (identical(other, g)) continue;
-        final inside = g.first <= other.first && g.last >= other.last;
-        final isSmaller = other.first > g.first || other.last < g.last;
-        if (inside && isSmaller) level++;
-      }
-      return level;
-    }
-
-    const nestOffsetSS = 1.3;
+    // Inner slurs first: each placed slur joins the obstacles as a curve, so a
+    // slur that encloses it is pushed outside it (Gould p.110-112: nested and
+    // phrasing slurs stack, the outer one clearing the inner one).
+    final groupList = slurGroups.values.where((g) => g.length >= 2).toList()
+      ..sort((a, b) {
+        double span(List<int> g) =>
+            positions[g.last].position.dx - positions[g.first].position.dx;
+        return span(a).compareTo(span(b));
+      });
 
     // Horizontal limits of every system present in [positions], used to break
     // spans that straddle a line break (see the class docs).
     final extents = _measureSystems(positions);
     final referenceSystem = positions.isEmpty ? 0 : positions.first.system;
+    final shaper = _shaper(isSlur: true);
+
+    // Slur ends already attached to a note side, so a second slur starting
+    // (or ending) on the same note starts outside the first one. A slur that
+    // starts where another ends does not count: the two ends are already
+    // apart, one left and one right of the head's centre.
+    final endsInUse = <(int, bool, bool), int>{};
+
+    // Two slurs over the same two notes (a file that hangs a slur on several
+    // notes of a chord) are drawn once.
+    final drawnSpans = <(int, int)>{};
 
     for (final group in groupList) {
-      if (group.length < 2) {
-        continue;
-      }
-      final nestOffset = nestLevel(group) * nestOffsetSS * staffSpace;
-
+      if (!drawnSpans.add((group.first, group.last))) continue;
       final startElement = positions[group.first];
       final endElement = positions[group.last];
 
-      // Fix: skip grace-note slurs — now rendered by the grace-note renderer
-      // automaticamente pelo OrnamentRenderer._renderGraceSlur
+      // Grace-note slurs are drawn by the grace-note renderer.
       if (_hasGraceOrnamentOnElement(startElement.element)) {
         continue;
       }
 
-      final tempStart = _pickNoteFromElement(
-        startElement,
-        above: true,
-        clef: currentClef,
-        preferredSlurType: SlurType.start,
-      );
-      final tempEnd = _pickNoteFromElement(
-        endElement,
-        above: true,
-        clef: currentClef,
-        preferredSlurType: SlurType.end,
-      );
-      if (tempStart == null || tempEnd == null) {
-        continue;
-      }
-
-      final direction = _calculateSlurDirection(tempStart, tempEnd);
-      final slurAbove = direction == SlurDirection.up;
-
+      final slurAbove = _slurAbove(group, positions, currentClef);
       final startNote = _pickNoteFromElement(
         startElement,
         above: slurAbove,
         clef: currentClef,
         preferredSlurType: SlurType.start,
-      )!;
+      );
       final endNote = _pickNoteFromElement(
         endElement,
         above: slurAbove,
         clef: currentClef,
         preferredSlurType: SlurType.end,
-      )!;
-      final isGraceSlur = false; // Grace slurs handled by OrnamentRenderer
-
-      final startPoint = _calculateSlurEndpoint(
-        startNote.noteOrigin,
-        startNote.note,
-        currentClef,
-        isStart: true,
-        above: slurAbove,
-        isGraceSlur: isGraceSlur,
-        stemUp: startNote.stemUp,
       );
+      if (startNote == null || endNote == null) {
+        continue;
+      }
 
-      final endPoint = _calculateSlurEndpoint(
-        endNote.noteOrigin,
-        endNote.note,
-        currentClef,
-        isStart: false,
-        above: slurAbove,
-        isGraceSlur: isGraceSlur,
-        stemUp: endNote.stemUp,
+      var startPoint = _slurAnchor(startNote, isStart: true, above: slurAbove);
+      var endPoint = _slurAnchor(endNote, isStart: false, above: slurAbove);
+
+      // A second slur on the same note side starts outside the first.
+      final outward = slurAbove ? -1.0 : 1.0;
+      final startKey = (group.first, slurAbove, true);
+      final endKey = (group.last, slurAbove, false);
+      final startUses = endsInUse[startKey] ?? 0;
+      final endUses = endsInUse[endKey] ?? 0;
+      startPoint = startPoint.translate(
+        0,
+        outward * startUses * staffSpace * 0.45,
       );
-
-      // Raise (or lower) an enclosing slur so it clears the inner ones.
-      final dy = slurAbove ? -nestOffset : nestOffset;
-      final nestedStart = nestOffset == 0
-          ? startPoint
-          : Offset(startPoint.dx, startPoint.dy + dy);
-      final nestedEnd = nestOffset == 0
-          ? endPoint
-          : Offset(endPoint.dx, endPoint.dy + dy);
+      endPoint = endPoint.translate(0, outward * endUses * staffSpace * 0.45);
+      endsInUse[startKey] = startUses + 1;
+      endsInUse[endKey] = endUses + 1;
 
       // Case (c): the span straddles a line break, so it becomes two segments
       // instead of one curve running backwards across the page.
       if (startElement.system != endElement.system) {
         _drawSystemBreakSegment(
           canvas: canvas,
-          anchor: nestedStart.translate(
+          anchor: startPoint.translate(
             0,
             _systemBaselineShift(startElement, referenceSystem, currentClef),
           ),
@@ -264,7 +287,7 @@ class SlurRenderer {
         );
         _drawSystemBreakSegment(
           canvas: canvas,
-          anchor: nestedEnd.translate(
+          anchor: endPoint.translate(
             0,
             _systemBaselineShift(endElement, referenceSystem, currentClef),
           ),
@@ -277,23 +300,21 @@ class SlurRenderer {
         continue;
       }
 
-      final calculator = SlurCalculator(
-        rules: rules,
-        skylineCalculator: skylineCalculator,
+      final shift = _systemBaselineShift(
+        startElement,
+        referenceSystem,
+        currentClef,
       );
-
-      final curve = calculator.calculateSlur(
-        startPoint: nestedStart.toOffset2D(),
-        endPoint: nestedEnd.toOffset2D(),
-        placement: slurAbove,
-        staffSpace: staffSpace,
+      final shape = shaper.shapeSlur(
+        start: startPoint.translate(0, shift).toOffset2D(),
+        end: endPoint.translate(0, shift).toOffset2D(),
+        above: slurAbove,
+        obstacles: obstacles,
       );
-
-      _drawVariableThicknessCurve(canvas, curve, color, isSlur: true);
+      obstacles?.addCurve(shape.curve, thickness: shaper.midThickness);
+      _drawVariableThicknessCurve(canvas, shape.curve, color, isSlur: true);
     }
 
-    // Cases (a) and (b): boundaries whose partner is on another system and so
-    // is absent from [positions].
     _renderHangingSlurs(
       canvas: canvas,
       positions: positions,
@@ -302,6 +323,173 @@ class SlurRenderer {
       extents: extents,
       referenceSystem: referenceSystem,
     );
+  }
+
+  /// Which side a slur goes on (Gould p.106-108; Ross; Chlapik).
+  ///
+  /// * In polyphony the voice decides: odd voices (the upper part) above,
+  ///   even voices below.
+  /// * Otherwise the stems of the notes under the slur decide: all stems down
+  ///   puts it above the noteheads, all stems up below them, and mixed stems
+  ///   put it above. A stemless note counts with the stem it would have.
+  bool _slurAbove(
+    List<int> group,
+    List<PositionedElement> positions,
+    Clef clef,
+  ) {
+    final first = positions[group.first];
+    final last = positions[group.last];
+    final voice = first.voiceNumber ?? last.voiceNumber;
+    if (voice != null) {
+      return voice.isOdd;
+    }
+
+    var up = 0;
+    var down = 0;
+    final from = math.min(group.first, group.last);
+    final to = math.max(group.first, group.last);
+    for (var i = from; i <= to; i++) {
+      final positioned = positions[i];
+      if (positioned.voiceNumber != first.voiceNumber ||
+          positioned.system != first.system) {
+        continue;
+      }
+      if (positioned.element is! Note && positioned.element is! Chord) {
+        continue;
+      }
+      final placements = _resolveElementPlacements(positioned, clef);
+      if (placements.isEmpty) continue;
+      if (placements.first.stemUp) {
+        up++;
+      } else {
+        down++;
+      }
+    }
+    if (up == 0 && down == 0) {
+      return true;
+    }
+    return !(up > 0 && down == 0);
+  }
+
+  /// Where a slur attaches to a note (Gould p.110-111).
+  ///
+  /// On the notehead side, the slur starts just outside the head, a little
+  /// towards the music. When the stem is on the slur's side, it attaches at
+  /// the stem end instead: x at the stem, y beyond the stem (and its beam,
+  /// flag or articulations), which [SlurShaper] finds from the ink.
+  Offset _slurAnchor(
+    _ElementNotePlacement placement, {
+    required bool isStart,
+    required bool above,
+  }) {
+    final note = placement.note;
+    final metrics = _resolveNoteheadMetrics(placement.noteOrigin, note);
+    final noteY = placement.noteOrigin.dy;
+    final hasStem = note.duration.type.value < 1.0;
+    final stemSide = hasStem && placement.stemUp == above;
+    final outward = above ? -1.0 : 1.0;
+
+    if (stemSide) {
+      final x = placement.stemUp
+          ? metrics.rightEdge - staffSpace * 0.06
+          : metrics.leftEdge + staffSpace * 0.06;
+      if (obstacles == null) {
+        // No ink to measure the stem from: a standard 3.5-space stem.
+        return Offset(x, noteY + outward * staffSpace * 3.75);
+      }
+      return Offset(x, noteY + outward * metrics.halfHeight);
+    }
+
+    final endThickness = _thickness(isSlur: true, midpoint: false);
+    final clearance =
+        metrics.halfHeight +
+        endThickness / 2 +
+        const SlurShapeRules().endpointClearance * staffSpace;
+    final x = _resolveStemSafeAnchorX(
+      metrics,
+      stemUp: placement.stemUp,
+      above: above,
+      isStart: isStart,
+    );
+    return Offset(x, noteY + outward * clearance);
+  }
+
+  /// Draws one slur from a note on this staff to a note on another staff of
+  /// the same system, drawn by [endStaff] (Gould p.113: a slur between the
+  /// staves of a keyboard part is one curve, never two halves running to
+  /// the edges of the system).
+  ///
+  /// [endOffset] is how far [endStaff]'s staff is drawn below this one. The
+  /// curve clears the ink of both staves.
+  void renderCrossStaffSlur({
+    required Canvas canvas,
+    required PositionedElement start,
+    required PositionedElement end,
+    required SlurRenderer endStaff,
+    required double endOffset,
+    required Clef startClef,
+    required Clef endClef,
+    Color color = Colors.black,
+  }) {
+    if (_hasGraceOrnamentOnElement(start.element)) return;
+    final probeStart = _pickNoteFromElement(
+      start,
+      above: true,
+      clef: startClef,
+      preferredSlurType: SlurType.start,
+    );
+    final probeEnd = endStaff._pickNoteFromElement(
+      end,
+      above: true,
+      clef: endClef,
+      preferredSlurType: SlurType.end,
+    );
+    if (probeStart == null || probeEnd == null) return;
+
+    // Stems decide the side as for any slur: all down above, all up below,
+    // mixed above.
+    final above = !(probeStart.stemUp && probeEnd.stemUp);
+    final startNote = _pickNoteFromElement(
+      start,
+      above: above,
+      clef: startClef,
+      preferredSlurType: SlurType.start,
+    )!;
+    final endNote = endStaff._pickNoteFromElement(
+      end,
+      above: above,
+      clef: endClef,
+      preferredSlurType: SlurType.end,
+    )!;
+
+    final ink = InkObstacleMap();
+    for (final box in obstacles?.boxes ?? const <InkBox>[]) {
+      ink.add(box);
+    }
+    for (final box in endStaff.obstacles?.boxes ?? const <InkBox>[]) {
+      ink.add(
+        InkBox(
+          box.left,
+          box.top + endOffset,
+          box.right,
+          box.bottom + endOffset,
+          kind: box.kind,
+        ),
+      );
+    }
+
+    final startPoint = _slurAnchor(startNote, isStart: true, above: above);
+    final endPoint = endStaff
+        ._slurAnchor(endNote, isStart: false, above: above)
+        .translate(0, endOffset);
+    final shaper = _shaper(isSlur: true);
+    final shape = shaper.shapeSlur(
+      start: startPoint.toOffset2D(),
+      end: endPoint.toOffset2D(),
+      above: above,
+      obstacles: ink,
+    );
+    _drawVariableThicknessCurve(canvas, shape.curve, color, isSlur: true);
   }
 
   void renderTies({
@@ -313,93 +501,190 @@ class SlurRenderer {
   }) {
     final extents = _measureSystems(positions);
     final referenceSystem = positions.isEmpty ? 0 : positions.first.system;
+    final shaper = _shaper(isSlur: false);
+    final placed = <CubicBezierCurve>[];
 
     for (final group in tieGroups.values) {
       final startElement = positions[group.first];
       final endElement = positions[group.last];
       final tiePairs = _resolveTiePairs(startElement, endElement, currentClef);
-
-      // In a chord, ties fan outward from the notehead column: notes above the
-      // chord's vertical midpoint curve up, those below curve down (Gould
-      // p.62-64). A single tie follows the stem rule.
-      double? midPos;
-      if (tiePairs.length > 1) {
-        var maxP = tiePairs.first.start.staffPosition;
-        var minP = maxP;
-        for (final p in tiePairs) {
-          if (p.start.staffPosition > maxP) maxP = p.start.staffPosition;
-          if (p.start.staffPosition < minP) minP = p.start.staffPosition;
-        }
-        midPos = (maxP + minP) / 2;
-      }
+      if (tiePairs.isEmpty) continue;
+      final column = _resolveElementPlacements(startElement, currentClef);
 
       for (final pair in tiePairs) {
-        final tieAbove = midPos != null
-            ? pair.start.staffPosition >= midPos
-            : !pair.start.stemUp;
-        final (startPoint, endPoint) = _calculateTieEndpoints(
-          pair.start.noteOrigin,
-          pair.start.note,
-          pair.end.noteOrigin,
-          pair.end.note,
-          tieAbove: tieAbove,
-          clef: currentClef,
-          startStemUp: pair.start.stemUp,
-          endStemUp: pair.end.stemUp,
+        final tieAbove = _tieAbove(
+          pair.start,
+          column,
+          startElement.voiceNumber,
         );
+        final outer = _isOuterTie(pair.start, column, tieAbove);
+        final (startPoint, endPoint) = outer
+            ? _calculateTieEndpoints(
+                pair.start.noteOrigin,
+                pair.start.note,
+                pair.end.noteOrigin,
+                pair.end.note,
+                tieAbove: tieAbove,
+                clef: currentClef,
+                startStemUp: pair.start.stemUp,
+                endStemUp: pair.end.stemUp,
+              )
+            : _innerTieEndpoints(pair, tieAbove: tieAbove);
 
         // Case (c): a tie that straddles a line break is engraved as two
         // segments (Behind Bars p.63), never as one curve across systems.
         if (startElement.system != endElement.system) {
-          _drawSystemBreakSegment(
-            canvas: canvas,
-            anchor: startPoint.translate(
-              0,
-              _systemBaselineShift(startElement, referenceSystem, currentClef),
+          placed.add(
+            _drawSystemBreakSegment(
+              canvas: canvas,
+              anchor: startPoint.translate(
+                0,
+                _systemBaselineShift(
+                  startElement,
+                  referenceSystem,
+                  currentClef,
+                ),
+              ),
+              extent: extents[startElement.system],
+              above: tieAbove,
+              outgoing: true,
+              isSlur: false,
+              color: color,
             ),
-            extent: extents[startElement.system],
-            above: tieAbove,
-            outgoing: true,
-            isSlur: false,
-            color: color,
           );
-          _drawSystemBreakSegment(
-            canvas: canvas,
-            anchor: endPoint.translate(
-              0,
-              _systemBaselineShift(endElement, referenceSystem, currentClef),
+          placed.add(
+            _drawSystemBreakSegment(
+              canvas: canvas,
+              anchor: endPoint.translate(
+                0,
+                _systemBaselineShift(endElement, referenceSystem, currentClef),
+              ),
+              extent: extents[endElement.system],
+              above: tieAbove,
+              outgoing: false,
+              isSlur: false,
+              color: color,
             ),
-            extent: extents[endElement.system],
-            above: tieAbove,
-            outgoing: false,
-            isSlur: false,
-            color: color,
           );
           continue;
         }
 
-        final calculator = SlurCalculator(rules: rules);
-        final curve = calculator.calculateTie(
-          startPoint: startPoint.toOffset2D(),
-          endPoint: endPoint.toOffset2D(),
-          placement: tieAbove,
-          staffSpace: staffSpace,
+        final shift = _systemBaselineShift(
+          startElement,
+          referenceSystem,
+          currentClef,
         );
-
-        _drawVariableThicknessCurve(canvas, curve, color, isSlur: false);
+        final shape = shaper.shapeTie(
+          start: startPoint.translate(0, shift).toOffset2D(),
+          end: endPoint.translate(0, shift).toOffset2D(),
+          above: tieAbove,
+          obstacles: obstacles,
+          staffLineYs: [for (final y in _staffLineYs) y + shift],
+        );
+        placed.add(shape.curve);
+        _drawVariableThicknessCurve(canvas, shape.curve, color, isSlur: false);
       }
     }
 
-    // Cases (a) and (b): tied notes whose partner is on another system.
-    _renderHangingTies(
-      canvas: canvas,
-      positions: positions,
-      currentClef: currentClef,
-      color: color,
-      extents: extents,
-      referenceSystem: referenceSystem,
+    placed.addAll(
+      _renderHangingTies(
+        canvas: canvas,
+        positions: positions,
+        currentClef: currentClef,
+        color: color,
+        extents: extents,
+        referenceSystem: referenceSystem,
+      ),
+    );
+
+    // Ties are ink a slur goes outside of.
+    for (final curve in placed) {
+      obstacles?.addCurve(
+        curve,
+        thickness: shaper.midThickness,
+        kind: InkBoxKind.ink,
+      );
+    }
+  }
+
+  /// Which side a tie goes on (Gould p.59-62; Ross).
+  ///
+  /// A single note: opposite its stem, or, in polyphony, the voice's side
+  /// (upper voice above). In a chord the outer ties curve outward (top note
+  /// up, bottom note down), the others towards the nearer outside; the middle
+  /// note of an odd chord follows the single-note rule.
+  bool _tieAbove(
+    _ElementNotePlacement placement,
+    List<_ElementNotePlacement> column,
+    int? voice,
+  ) {
+    final single = voice != null ? voice.isOdd : !placement.stemUp;
+    if (column.length <= 1) return single;
+    final index = column.indexWhere((p) => identical(p.note, placement.note));
+    if (index < 0) return single;
+    final n = column.length;
+    if (index == 0) return true;
+    if (index == n - 1) return false;
+    if (n.isOdd && index == n ~/ 2) return single;
+    return index < n / 2;
+  }
+
+  /// Whether a tie sits outside the chord (on the outermost note, curving
+  /// outward) rather than between two of its noteheads.
+  bool _isOuterTie(
+    _ElementNotePlacement placement,
+    List<_ElementNotePlacement> column,
+    bool tieAbove,
+  ) {
+    if (column.length <= 1) return true;
+    final target = tieAbove ? column.first : column.last;
+    return identical(target.note, placement.note);
+  }
+
+  /// Ends of a tie inside a chord: from just after the first notehead to just
+  /// before the second, beside the heads rather than over them, shifted off a
+  /// staff line into the space on the tie's side (Gould p.62).
+  (Offset, Offset) _innerTieEndpoints(_TiePair pair, {required bool tieAbove}) {
+    final startMetrics = _resolveNoteheadMetrics(
+      pair.start.noteOrigin,
+      pair.start.note,
+    );
+    final endMetrics = _resolveNoteheadMetrics(
+      pair.end.noteOrigin,
+      pair.end.note,
+    );
+    final onLine = pair.start.staffPosition.isEven;
+    final offset = (onLine ? 0.28 : 0.12) * staffSpace * (tieAbove ? -1 : 1);
+    return (
+      Offset(
+        startMetrics.rightEdge + staffSpace * 0.12,
+        pair.start.noteOrigin.dy + offset,
+      ),
+      Offset(
+        endMetrics.leftEdge - staffSpace * 0.12,
+        pair.end.noteOrigin.dy + offset,
+      ),
     );
   }
+
+  /// Y of the five staff lines of the reference system.
+  List<double> get _staffLineYs => [
+    for (var k = -2; k <= 2; k++) staffBaselineY + k * staffSpace,
+  ];
+
+  /// SMuFL `slur*Thickness`/`tie*Thickness`, in pixels.
+  double _thickness({required bool isSlur, required bool midpoint}) {
+    final key =
+        '${isSlur ? 'slur' : 'tie'}${midpoint ? 'Midpoint' : 'Endpoint'}Thickness';
+    return (metadata.getEngravingDefaultValue(key) ?? (midpoint ? 0.22 : 0.1)) *
+        staffSpace;
+  }
+
+  SlurShaper _shaper({required bool isSlur}) => SlurShaper(
+    staffSpace: staffSpace,
+    endThickness: _thickness(isSlur: isSlur, midpoint: false),
+    midThickness: _thickness(isSlur: isSlur, midpoint: true),
+  );
 
   // ==========================================================================
   // System-break support (Behind Bars: slurs p.109, ties p.63)
@@ -517,7 +802,7 @@ class SlurRenderer {
     if (element is Note) {
       final staffPosition = StaffPositionCalculator.calculate(
         element.pitch,
-        clef,
+        _clefOf(element, clef),
         extraOctaveShift: _octaveShiftOf(element),
       );
       // Inverse of StaffPositionCalculator.toPixelY.
@@ -533,7 +818,7 @@ class SlurRenderer {
   /// it sits at the system limit and is lifted away from the staff so the
   /// segment stops without pointing at anything. Curvature, control points and
   /// the Bravura endpoint/midpoint thicknesses are the ordinary ones.
-  void _drawSystemBreakSegment({
+  CubicBezierCurve _drawSystemBreakSegment({
     required Canvas canvas,
     required Offset anchor,
     required _SystemExtent? extent,
@@ -551,25 +836,34 @@ class SlurRenderer {
     final startPoint = outgoing ? anchor : free;
     final endPoint = outgoing ? free : anchor;
 
-    final calculator = SlurCalculator(
-      rules: rules,
-      skylineCalculator: isSlur ? skylineCalculator : null,
-    );
+    final shaper = _shaper(isSlur: isSlur);
     final curve = isSlur
-        ? calculator.calculateSlur(
-            startPoint: startPoint.toOffset2D(),
-            endPoint: endPoint.toOffset2D(),
-            placement: above,
-            staffSpace: staffSpace,
-          )
-        : calculator.calculateTie(
-            startPoint: startPoint.toOffset2D(),
-            endPoint: endPoint.toOffset2D(),
-            placement: above,
-            staffSpace: staffSpace,
-          );
+        ? shaper
+              .shapeSlur(
+                start: startPoint.toOffset2D(),
+                end: endPoint.toOffset2D(),
+                above: above,
+                obstacles: obstacles,
+                startFree: !outgoing,
+                endFree: outgoing,
+              )
+              .curve
+        : shaper
+              .shapeTie(
+                start: startPoint.toOffset2D(),
+                end: endPoint.toOffset2D(),
+                above: above,
+                obstacles: obstacles,
+                startFree: !outgoing,
+                endFree: outgoing,
+              )
+              .curve;
 
+    if (isSlur) {
+      obstacles?.addCurve(curve, thickness: shaper.midThickness);
+    }
     _drawVariableThicknessCurve(canvas, curve, color, isSlur: isSlur);
+    return curve;
   }
 
   /// Draws the slur boundaries in [positions] whose partner is missing because
@@ -588,7 +882,7 @@ class SlurRenderer {
     required int referenceSystem,
   }) {
     final open = <int, int>{}; // slur number -> element index
-    final hanging = <({int index, bool isStart})>[];
+    final hanging = <({int index, bool isStart, int number})>[];
 
     for (int index = 0; index < positions.length; index++) {
       final element = positions[index].element;
@@ -600,17 +894,25 @@ class SlurRenderer {
           open[event.number] = index;
         } else if (event.type == SlurType.end) {
           if (open.remove(event.number) == null) {
-            hanging.add((index: index, isStart: false));
+            hanging.add((index: index, isStart: false, number: event.number));
           }
         }
       }
     }
     for (final entry in open.entries) {
-      hanging.add((index: entry.value, isStart: true));
+      hanging.add((index: entry.value, isStart: true, number: entry.key));
     }
 
     for (final boundary in hanging) {
       final positioned = positions[boundary.index];
+      // Drawn whole, between the staves, by the grand-staff pass.
+      if (crossStaffSlurBoundaries[positioned.element]?.contains((
+            boundary.number,
+            boundary.isStart,
+          )) ??
+          false) {
+        continue;
+      }
       // Grace-note slurs belong to the grace-note renderer.
       if (_hasGraceOrnamentOnElement(positioned.element)) {
         continue;
@@ -627,9 +929,11 @@ class SlurRenderer {
         continue;
       }
 
-      // Only one note is available, so the side comes from its stem alone
-      // (Behind Bars: a slur sits on the side opposite the stem).
-      final above = !probe.stemUp;
+      // Only one note is available, so the side comes from its voice or, in a
+      // single voice, from its stem alone (a slur sits opposite the stem).
+      final above = positioned.voiceNumber != null
+          ? positioned.voiceNumber!.isOdd
+          : !probe.stemUp;
       final note = _pickNoteFromElement(
         positioned,
         above: above,
@@ -637,15 +941,8 @@ class SlurRenderer {
         preferredSlurType: preferred,
       )!;
 
-      final anchor =
-          _calculateSlurEndpoint(
-            note.noteOrigin,
-            note.note,
-            currentClef,
-            isStart: boundary.isStart,
-            above: above,
-            stemUp: note.stemUp,
-          ).translate(
+      final anchor = _slurAnchor(note, isStart: boundary.isStart, above: above)
+          .translate(
             0,
             _systemBaselineShift(positioned, referenceSystem, currentClef),
           );
@@ -664,7 +961,7 @@ class SlurRenderer {
 
   /// Draws the tied notes in [positions] whose partner note is missing because
   /// it lives on another system (cases (a) and (b) of the class docs).
-  void _renderHangingTies({
+  List<CubicBezierCurve> _renderHangingTies({
     required Canvas canvas,
     required List<PositionedElement> positions,
     required Clef currentClef,
@@ -672,6 +969,7 @@ class SlurRenderer {
     required Map<int, _SystemExtent> extents,
     required int referenceSystem,
   }) {
+    final drawn = <CubicBezierCurve>[];
     for (int index = 0; index < positions.length; index++) {
       final positioned = positions[index];
       if (positioned.element is! Note && positioned.element is! Chord) {
@@ -683,19 +981,6 @@ class SlurRenderer {
           .toList();
       if (tied.isEmpty) {
         continue;
-      }
-
-      // Same fan rule as renderTies: inside a chord the ties spread outward
-      // from the vertical midpoint (Gould p.62-64).
-      double? midPos;
-      if (tied.length > 1) {
-        var maxP = tied.first.staffPosition;
-        var minP = maxP;
-        for (final placement in tied) {
-          if (placement.staffPosition > maxP) maxP = placement.staffPosition;
-          if (placement.staffPosition < minP) minP = placement.staffPosition;
-        }
-        midPos = (maxP + minP) / 2;
       }
 
       final shift = _systemBaselineShift(
@@ -721,42 +1006,50 @@ class SlurRenderer {
           continue;
         }
 
-        final tieAbove = midPos != null
-            ? placement.staffPosition >= midPos
-            : !placement.stemUp;
+        // Same side rule as renderTies (Gould p.59-62).
+        final tieAbove = _tieAbove(
+          placement,
+          placements,
+          positioned.voiceNumber,
+        );
 
         if (hangingStart) {
-          _drawSystemBreakSegment(
-            canvas: canvas,
-            anchor: _tieBreakAnchor(
-              placement,
-              tieAbove: tieAbove,
-              isStart: true,
-            ).translate(0, shift),
-            extent: extent,
-            above: tieAbove,
-            outgoing: true,
-            isSlur: false,
-            color: color,
+          drawn.add(
+            _drawSystemBreakSegment(
+              canvas: canvas,
+              anchor: _tieBreakAnchor(
+                placement,
+                tieAbove: tieAbove,
+                isStart: true,
+              ).translate(0, shift),
+              extent: extent,
+              above: tieAbove,
+              outgoing: true,
+              isSlur: false,
+              color: color,
+            ),
           );
         }
         if (hangingEnd) {
-          _drawSystemBreakSegment(
-            canvas: canvas,
-            anchor: _tieBreakAnchor(
-              placement,
-              tieAbove: tieAbove,
-              isStart: false,
-            ).translate(0, shift),
-            extent: extent,
-            above: tieAbove,
-            outgoing: false,
-            isSlur: false,
-            color: color,
+          drawn.add(
+            _drawSystemBreakSegment(
+              canvas: canvas,
+              anchor: _tieBreakAnchor(
+                placement,
+                tieAbove: tieAbove,
+                isStart: false,
+              ).translate(0, shift),
+              extent: extent,
+              above: tieAbove,
+              outgoing: false,
+              isSlur: false,
+              color: color,
+            ),
           );
         }
       }
     }
+    return drawn;
   }
 
   /// Whether [note] has a partner of the same written pitch elsewhere in
@@ -836,8 +1129,8 @@ class SlurRenderer {
       placement.note,
     );
     final clearance = math.max(
-      metrics.halfHeight + staffSpace * 0.1,
-      staffSpace * 0.35,
+      metrics.halfHeight + staffSpace * _tieHeadGap,
+      staffSpace * 0.42,
     );
     return Offset(
       _resolveStemSafeAnchorX(
@@ -861,18 +1154,10 @@ class SlurRenderer {
       return null;
     }
 
-    final preferredPlacements = preferredSlurType == null
-        ? placements
-        : placements
-              .where(
-                (placement) =>
-                    placement.note.slur == preferredSlurType ||
-                    placement.note.slur == SlurType.inner,
-              )
-              .toList();
-    final candidates = preferredPlacements.isNotEmpty
-        ? preferredPlacements
-        : placements;
+    // A slur attaches to the outermost note of a chord on its side (Gould
+    // p.110), whichever note of the chord the file hung the slur on: ending
+    // it on an inner note drew it through the notes beyond.
+    final candidates = placements;
 
     candidates.sort(
       (left, right) => right.staffPosition.compareTo(left.staffPosition),
@@ -889,7 +1174,7 @@ class SlurRenderer {
       final note = element.element as Note;
       final staffPosition = StaffPositionCalculator.calculate(
         note.pitch,
-        clef,
+        _clefOf(note, clef),
         extraOctaveShift: _octaveShiftOf(note),
       );
       final noteY = StaffPositionCalculator.toPixelY(
@@ -902,7 +1187,9 @@ class SlurRenderer {
           note: note,
           noteOrigin: Offset(element.position.dx, noteY),
           staffPosition: staffPosition,
-          stemUp: _resolveStemUp(note, staffPosition, element.voiceNumber),
+          stemUp:
+              stemDirections[note] ??
+              _resolveStemUp(note, staffPosition, element.voiceNumber),
         ),
       );
       return placements;
@@ -915,17 +1202,19 @@ class SlurRenderer {
     final chord = element.element as Chord;
     int chordPosOf(Note n) => StaffPositionCalculator.calculate(
       n.pitch,
-      clef,
+      _clefOf(n, clef),
       extraOctaveShift: _octaveShiftOf(n),
     );
     final sortedNotes = [...chord.notes]
       ..sort((left, right) => chordPosOf(right).compareTo(chordPosOf(left)));
     final positions = sortedNotes.map(chordPosOf).toList();
-    final stemUp = ChordRenderer.resolveStemDirection(
-      chord: chord,
-      positions: positions,
-      voiceNumber: element.voiceNumber,
-    );
+    final stemUp =
+        _knownChordStem(chord) ??
+        ChordRenderer.resolveStemDirection(
+          chord: chord,
+          positions: positions,
+          voiceNumber: element.voiceNumber,
+        );
     final noteheadBox = metadata
         .getGlyphInfo(chord.duration.type.glyphName)
         ?.boundingBox;
@@ -1016,18 +1305,6 @@ class SlurRenderer {
         left.pitch.alter == right.pitch.alter;
   }
 
-  SlurDirection _calculateSlurDirection(
-    _ElementNotePlacement startNote,
-    _ElementNotePlacement endNote,
-  ) {
-    if (startNote.stemUp == endNote.stemUp) {
-      return startNote.stemUp ? SlurDirection.down : SlurDirection.up;
-    }
-
-    final avgPos = (startNote.staffPosition + endNote.staffPosition) / 2;
-    return avgPos > 0 ? SlurDirection.up : SlurDirection.down;
-  }
-
   Offset _calculateSlurEndpoint(
     Offset notePos,
     Note note,
@@ -1037,12 +1314,11 @@ class SlurRenderer {
     bool isGraceSlur = false,
     bool? stemUp,
   }) {
-    final metrics = _resolveNoteheadMetrics(notePos, note);
     final effectiveGraceSlur = isGraceSlur || hasGraceOrnament(note);
 
     final staffPos = StaffPositionCalculator.calculate(
       note.pitch,
-      clef,
+      _clefOf(note, clef),
       extraOctaveShift: _octaveShiftOf(note),
     );
     final noteY = StaffPositionCalculator.toPixelY(
@@ -1062,21 +1338,16 @@ class SlurRenderer {
       ).toOffset();
     }
 
-    final resolvedStemUp = stemUp ?? _resolveStemUp(note, staffPos);
-
-    // Slurs anchor to the notehead surface, not the stem.
-    final noteheadClearance = math.max(
-      metrics.halfHeight + staffSpace * 0.15,
-      staffSpace * 0.4,
-    );
-    final yOffset = noteheadClearance * (above ? -1 : 1);
-    final x = _resolveStemSafeAnchorX(
-      metrics,
-      stemUp: resolvedStemUp,
-      above: above,
+    return _slurAnchor(
+      _ElementNotePlacement(
+        note: note,
+        noteOrigin: Offset(notePos.dx, noteY),
+        staffPosition: staffPos,
+        stemUp: stemUp ?? _resolveStemUp(note, staffPos),
+      ),
       isStart: isStart,
+      above: above,
     );
-    return Offset(x, noteY + yOffset);
   }
 
   (Offset, Offset) _calculateTieEndpoints(
@@ -1095,12 +1366,12 @@ class SlurRenderer {
     // Compute ACTUAL notehead Y from pitch (positions carry system-baseline Y).
     final startStaffPos = StaffPositionCalculator.calculate(
       startNote.pitch,
-      clef,
+      _clefOf(startNote, clef),
       extraOctaveShift: _octaveShiftOf(startNote),
     );
     final endStaffPos = StaffPositionCalculator.calculate(
       endNote.pitch,
-      clef,
+      _clefOf(endNote, clef),
       extraOctaveShift: _octaveShiftOf(endNote),
     );
     final startNoteY = StaffPositionCalculator.toPixelY(
@@ -1114,11 +1385,12 @@ class SlurRenderer {
       staffBaselineY,
     );
 
-    // Tie sits just outside the notehead surface (Behind Bars: 0.25 SS clearance).
+    // The tie sits just outside the notehead (Gould p.60: close to the
+    // head, without touching it).
     final clearance = math.max(
       math.max(startMetrics.halfHeight, endMetrics.halfHeight) +
-          staffSpace * 0.1,
-      staffSpace * 0.35,
+          staffSpace * _tieHeadGap,
+      staffSpace * 0.42,
     );
 
     return (
@@ -1166,6 +1438,18 @@ class SlurRenderer {
         ? metrics.rightEdge - edgeInset
         : metrics.leftEdge + edgeInset;
   }
+
+  bool? _knownChordStem(Chord chord) {
+    for (final note in chord.notes) {
+      final known = stemDirections[note];
+      if (known != null) return known;
+    }
+    return null;
+  }
+
+  /// Gap between a notehead and the centre line of the tie beside it, in
+  /// staff spaces: half the tie's end thickness plus white space.
+  static const double _tieHeadGap = 0.17;
 
   bool _resolveStemUp(Note note, int staffPosition, [int? voiceNumber]) {
     final effectiveVoice = voiceNumber ?? note.voice;
