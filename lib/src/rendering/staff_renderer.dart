@@ -21,6 +21,7 @@ import 'renderers/note_renderer.dart';
 import 'renderers/ornament_renderer.dart';
 import 'renderers/rest_renderer.dart';
 import 'renderers/slur_renderer.dart'; // ✅ NOVO: Ligaduras profissionais
+import '../layout/slur_calculator.dart' show CubicBezierCurve;
 import 'renderers/symbol_and_text_renderer.dart';
 import 'ink_probe_canvas.dart';
 // ignore: implementation_imports
@@ -311,10 +312,15 @@ class StaffRenderer {
     bool drawStaffLines = true,
     Map<MusicalElement, Set<(int, bool)>> crossStaffSlurBoundaries = const {},
     bool deferCurves = false,
+    StaffCurveCache? curveCache,
   }) {
     _skipNotes = skipNotes;
     _deferredCurves = null;
+    _shapedCurves = null;
     _ownInk = 0;
+    _curveCache = curveCache;
+    // Curves already shaped by an earlier paint need no ink to shape against.
+    final shaped = curveCache?.curves;
     // Limpar set de notes beamed
     _notesInAdvancedBeams.clear();
     _noteClefs.clear();
@@ -382,11 +388,13 @@ class StaffRenderer {
     for (int i = 0; i < elements.length; i++) {
       final element = elements[i].element;
       probe.recording =
-          element is Note ||
-          element is Chord ||
-          element is Rest ||
-          element is Tuplet;
-      probe.softRecording = (element is Dynamic || element is MusicText);
+          shaped == null &&
+          (element is Note ||
+              element is Chord ||
+              element is Rest ||
+              element is Tuplet);
+      probe.softRecording =
+          shaped == null && (element is Dynamic || element is MusicText);
       drawnInTuplet = element is Tuplet
           ? (tupletContents[elements[i]] = [])
           : null;
@@ -401,7 +409,7 @@ class StaffRenderer {
     drawnInTuplet = null;
     noteRenderer.onRendered = null;
     chordRenderer.onRendered = null;
-    probe.recording = true;
+    probe.recording = shaped == null;
     probe.softRecording = false;
 
     // Segunda passagem: renderizar ADVANCED BEAMS (if disponível)
@@ -493,6 +501,13 @@ class StaffRenderer {
       );
 
       // ✅ Use SLURRENDERER PROFISSIONAL to the invés of the GroupRenderer
+      if (shaped != null) {
+        // Drawn where shaped curves would be drawn, so the output is the
+        // same, element scopes included.
+        _shapedCurves = shaped;
+        if (!deferCurves) renderDeferredCurves(canvas);
+        return;
+      }
       final slurElements = SlurRenderer.inReadingOrder(
         _withTupletContents(elements, tupletContents),
       );
@@ -534,9 +549,23 @@ class StaffRenderer {
     Canvas canvas, {
     List<(StaffRenderer, double)> neighbours = const [],
   }) {
+    final shapedCurves = _shapedCurves;
+    if (shapedCurves != null) {
+      _shapedCurves = null;
+      slurRenderer.drawRecordedCurves(
+        canvas,
+        shapedCurves,
+        slurColor: theme.slurColor ?? theme.noteheadColor,
+        tieColor: theme.tieColor ?? theme.noteheadColor,
+      );
+      return;
+    }
     final pending = _deferredCurves;
     if (pending == null) return;
     _deferredCurves = null;
+    final cache = _curveCache;
+    final log = cache == null ? null : <(CubicBezierCurve, bool)>[];
+    slurRenderer.drawLog = log;
     final ink = slurRenderer.obstacles;
     if (ink != null) {
       for (final (other, dy) in neighbours) {
@@ -573,7 +602,15 @@ class StaffRenderer {
       currentClef: pending.clef,
       color: theme.slurColor ?? theme.noteheadColor,
     );
+    slurRenderer.drawLog = null;
+    if (cache != null) cache.curves = log;
   }
+
+  StaffCurveCache? _curveCache;
+
+  /// Curves from [StaffCurveCache] waiting to be drawn by
+  /// [renderDeferredCurves].
+  List<(CubicBezierCurve, bool)>? _shapedCurves;
 
   /// [elements] with every tuplet followed by the notes and chords it drew,
   /// at the positions it drew them, so a slur or tie that starts or ends
@@ -1710,3 +1747,13 @@ class StaffRenderer {
 }
 
 enum _BarlineAnchorSide { left, right }
+
+/// The ties and slurs one staff of one system drew, kept by the caller so
+/// later paints draw them again without recording ink or shaping curves.
+///
+/// Shaping depends only on the layout and the font, never on colours, so a
+/// painter keeps one per staff and system for as long as its layout lives.
+class StaffCurveCache {
+  /// `(curve, isSlur)` in drawing order; null until the first paint.
+  List<(CubicBezierCurve, bool)>? curves;
+}
