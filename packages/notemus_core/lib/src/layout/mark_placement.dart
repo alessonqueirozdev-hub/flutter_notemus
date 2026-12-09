@@ -577,7 +577,9 @@ class MarkPlacer {
       }
     }
     for (final m in marks) {
-      if (m.kind == MarkKind.dynamic) _nudge(m, profile, side);
+      if (m.kind == MarkKind.dynamic && !_aligned.contains(m)) {
+        _nudge(m, profile, side);
+      }
       _commit(m, profile, placed);
     }
   }
@@ -588,7 +590,8 @@ class MarkPlacer {
   void _nudge(FloatingMark m, InkProfile profile, MarkSide side) {
     if (metrics.maxNudge <= 0) return;
     var bestCost = _overlap(m, m.dy, profile, side);
-    if (bestCost == 0) return;
+    // Only real overlap: grazing the padding is not worth leaving the note.
+    if (bestCost < 1) return;
     final step = profile.resolution * 2;
     final n = (metrics.maxNudge / step).floor();
     for (var i = 1; i <= n; i++) {
@@ -635,9 +638,13 @@ class MarkPlacer {
     for (final m in run) {
       m.dy = _dy(side, out);
     }
+    _aligned.addAll(run);
   }
 
   Map<FloatingMark, ({double lo, double hi})> _ranges = const {};
+
+  /// Marks that share a line with their neighbours: never nudged apart.
+  final Set<FloatingMark> _aligned = Set.identity();
 
   /// Text: each mark on its own, in order, so later ones stack over earlier.
   void _placeEach(

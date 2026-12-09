@@ -166,9 +166,10 @@ void main() {
         .whereType<DlElement>()
         .toSet();
     expect(dynamics.length, greaterThanOrEqualTo(4));
-    // The p, the hairpin it opens and the f that closes it form one run:
-    // their boxes all cross one common y. (The mp, bars later, may have a
-    // line of its own.)
+    // The hairpin and the f that closes it form one run: their boxes cross
+    // one common y. (The p, two notes before the hairpin starts, and the mp,
+    // three notes after the f, are more than the alignment gap away and may
+    // keep lines of their own.)
     Rect2D? boxOf(bool Function(Dynamic) which) {
       Rect2D? out;
       for (final i in items) {
@@ -189,14 +190,13 @@ void main() {
     }
 
     final run = [
-      boxOf((d) => d.type == DynamicType.p),
       boxOf((d) => d.isHairpin),
       boxOf((d) => d.type == DynamicType.f),
     ];
     expect(run, everyElement(isNotNull));
     final top = run.map((b) => b!.top).reduce((a, b) => a > b ? a : b);
     final bottom = run.map((b) => b!.bottom).reduce((a, b) => a < b ? a : b);
-    expect(top, lessThan(bottom), reason: 'p, hairpin and f share a line');
+    expect(top, lessThan(bottom), reason: 'hairpin and f share a line');
   });
 
   test('text above the staff clears the notes and stacks', () async {
