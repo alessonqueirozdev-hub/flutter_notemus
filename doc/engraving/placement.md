@@ -66,10 +66,12 @@ in staff spaces.
 
 ## Dynamics and hairpins
 
-* **Side.** Below the staff for an instrument. On a staff that carries lyrics
-  they go above it, because the space below belongs to the words (Gould,
-  vocal music); `dynamicsAboveVocalStaves` turns this off. A placement given by
-  the source (MusicXML `placement`, MEI `@place`) always wins. On a grand
+* **Side.** Below the staff for an instrument, or where the source puts them
+  (MusicXML `placement`, MEI `@place`). On a staff that carries lyrics they
+  go above it, together with the expression text, even when the source put
+  them below: the space below a vocal line belongs to the words (Gould,
+  vocal music). `dynamicsAboveVocalStaves: false` follows the source there
+  too, and the lyrics then go below the dynamics. On a grand
   staff, the dynamics of the upper staff sit below it, i.e. between the two
   staves, which is where Gould puts dynamics that apply to both hands.
 * **Clearance.** At least `dynamicPadding` (0.6 sp) from any ink: noteheads

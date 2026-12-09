@@ -17,12 +17,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   Dynamics and hairpins of a passage share one line, hairpins stop short of
   the dynamics they connect, text above the staff stacks outward (expression,
   tempo, rehearsal), and every lyric verse stays one straight line across the
-  system, below the dynamics. On a staff with lyrics, dynamics without an
-  explicit placement go above the staff. The rules and their sources are in
+  system, below the dynamics. On a staff with lyrics, dynamics, hairpins and
+  expression text go above the staff (Gould), even when the source placed
+  them below. The rules and their sources are in
   `doc/engraving/placement.md`.
 - New `MusicScoreTheme.markPlacement` (`MarkPlacementStyle`): turn the
-  placement off, keep dynamics below sung staves, put lyrics above the
-  dynamics, or change the paddings and the alignment distance.
+  placement off, follow the source's placement on sung staves, put lyrics
+  above the dynamics, or change the paddings, the alignment distance and how
+  far a squeezed mark may slide sideways.
 - Marks the source does not print (`print-object="no"`, a bare MusicXML
   `<sound tempo>`) are no longer drawn; see `notemus_core`.
 

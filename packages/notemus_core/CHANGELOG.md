@@ -24,10 +24,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   own voice at the same time, instead of at the current end of voice 1 (a
   left-hand "p" written after a `<backup>` landed on the barline).
 - `placement` and `print-object="no"` are read; a bare `<sound tempo>` gives
-  a `TempoMark` that is not printed, and a tempo word with its metronome mark
-  in one `<direction>` gives one `TempoMark` with both.
+  a `TempoMark` that is not printed, and a metronome mark with the words
+  around it in one `<direction>` ("Allegretto. (" q = 96 ")") gives one
+  `TempoMark` with both.
 - The MusicXML exporter writes `Dynamic.placement` and marks a hidden tempo
-  `print-object="no"`.
+  `print-object="no"`. MEI `@place` on `<dynam>`/`<hairpin>` and the JSON
+  model fields `placement`/`visible` are read.
 
 ### Added — slur and tie shaping against ink (internal)
 
