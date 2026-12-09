@@ -506,6 +506,23 @@ abstract final class AccidentalGlyphs {
 /// Which rest glyph a duration draws. `RestRenderer.glyphNameFor` delegates
 /// here; the layout reserves this glyph's advance width.
 abstract final class RestGlyphs {
+  /// Staff position the rest glyph's SMuFL origin is drawn at (0 = middle
+  /// line), per Behind Bars (Gould p.109-110): a whole rest hangs from the
+  /// fourth line, a half rest sits on the middle line, shorter rests are
+  /// centred on it; an even voice number puts the rest in the lower half of
+  /// the staff instead. `RestRenderer.staffPositionFor` draws with this.
+  static int staffPositionFor(DurationType durationType, {int? voiceNumber}) {
+    final isVoiceDown = voiceNumber != null && voiceNumber.isEven;
+    switch (durationType) {
+      case DurationType.whole:
+        return isVoiceDown ? -2 : 2;
+      case DurationType.half:
+        return isVoiceDown ? -4 : 0;
+      default:
+        return isVoiceDown ? -4 : 0;
+    }
+  }
+
   /// The SMuFL rest glyph for [durationType]; shorter than a 64th falls back
   /// to `restQuarter`, which is what the renderer has always drawn for them.
   static String glyphNameFor(DurationType durationType) {

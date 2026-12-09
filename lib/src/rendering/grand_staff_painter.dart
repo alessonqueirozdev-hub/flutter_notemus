@@ -27,6 +27,7 @@ import '../theme/music_score_theme.dart';
 import 'renderers/bracket_renderer.dart';
 import 'staff_coordinate_system.dart';
 import 'staff_position_calculator.dart';
+import 'smufl_positioning_engine.dart';
 import 'staff_renderer.dart';
 import 'tab/tab_staff_renderer.dart';
 import '../export/display_list_canvas.dart';
@@ -209,6 +210,15 @@ class GrandStaffPainter extends CustomPainter {
       _relocateCrossStaff([
         for (final layout in _systems[systemIndex]) layout.elements,
       ], (_) => true);
+
+  /// The layout engine of every staff of system [systemIndex], after the
+  /// staves were aligned on the shared grid and justified: its
+  /// `advancedBeamGroups`, `noteXPositions` and `noteYPositions` are what the
+  /// staff renderers draw the beams from.
+  @visibleForTesting
+  List<LayoutEngine> alignedEngines(int systemIndex) => [
+    for (final layout in _systems[systemIndex]) layout.engine,
+  ];
 
   /// Number of wrapped systems this painter produced.
   ///
@@ -1571,11 +1581,8 @@ class GrandStaffPainter extends CustomPainter {
     double map(double x) => x <= start ? x : start + (x - start) * factor;
 
     final engines = [for (final l in layouts) l.engine];
-    // How far each note moved, so the beams can follow: a beam group keeps
-    // the x of its first and last note from layout time, and the renderer
-    // reads the beam's height there. Left alone, a stretched group's beam
-    // was extrapolated past its own ends and ran through the noteheads.
-    final shifts = <Note, double>{};
+    // `overrideNoteX` moves the ends of the beam groups anchored on each note
+    // too, so a stretched group's beam is not extrapolated past its own ends.
     for (var s = 0; s < layouts.length; s++) {
       final moved = <PositionedElement>[];
       for (final pe in layouts[s].elements) {
@@ -1586,14 +1593,12 @@ class GrandStaffPainter extends CustomPainter {
         final e = pe.element;
         final shift = nx - x;
         if (e is Note) {
-          shifts[e] = shift;
           for (final engine in engines) {
             final old = engine.noteXPositions[e];
             if (old != null) engine.overrideNoteX(e, old + shift);
           }
         } else if (e is Chord) {
           for (final note in e.notes) {
-            shifts[note] = shift;
             for (final engine in engines) {
               final old = engine.noteXPositions[note];
               if (old != null) engine.overrideNoteX(note, old + shift);
@@ -1604,13 +1609,6 @@ class GrandStaffPainter extends CustomPainter {
         }
       }
       layouts[s] = _StaffLayout(moved, layouts[s].engine);
-    }
-    for (final engine in engines) {
-      for (final group in engine.advancedBeamGroups) {
-        if (group.notes.isEmpty) continue;
-        group.leftX += shifts[group.notes.first] ?? 0.0;
-        group.rightX += shifts[group.notes.last] ?? 0.0;
-      }
     }
   }
 
@@ -1992,6 +1990,8 @@ class GrandStaffPainter extends CustomPainter {
       }
 
       final remapped = <PositionedElement>[];
+      // One snapshot per staff: the getter copies the map.
+      final noteXs = layouts[s].engine.noteXPositions;
       for (final pe in layouts[s].elements) {
         final nx = remap(pe.position.dx);
         remapped.add(pe.movedTo(Offset(nx, pe.position.dy)));
@@ -1999,8 +1999,12 @@ class GrandStaffPainter extends CustomPainter {
         if (pe.element is Note) {
           layouts[s].engine.overrideNoteX(pe.element as Note, nx);
         } else if (pe.element is Chord) {
+          // By the chord's own move, not to its origin: a head displaced
+          // across the stem (a second in the chord) keeps its offset.
+          final shift = nx - pe.position.dx;
           for (final n in (pe.element as Chord).notes) {
-            layouts[s].engine.overrideNoteX(n, nx);
+            final old = noteXs[n];
+            if (old != null) layouts[s].engine.overrideNoteX(n, old + shift);
           }
         } else if (pe.element is Tuplet) {
           // A tuplet's children sit on their own grid anchored on the tuplet;
@@ -2461,7 +2465,10 @@ class GrandStaffPainter extends CustomPainter {
     final stemPaint = Paint()
       ..color = theme.stemColor
       ..strokeWidth = stemW;
-    final beamPaint = Paint()..color = theme.stemColor;
+    final beamGap = metadata.getEngravingDefault('beamSpacing', 0.25) * ss;
+    // The beam colour, like `BeamRenderer`: a theme that colours beams apart
+    // from stems colours these too.
+    final beamPaint = Paint()..color = theme.beamColor ?? theme.stemColor;
 
     for (final group in _crossStaffBeamGeometry(layouts, baseline0, system)) {
       final pts = group.points;
@@ -2511,12 +2518,65 @@ class GrandStaffPainter extends CustomPainter {
         ),
         beamPaint,
       );
+
+      // Secondary beams (sixteenths and shorter), stacked towards the side
+      // that holds most of the heads, so the stems of those notes run through
+      // the whole stack. A run of notes sharing a level gets one beam; a note
+      // alone at its level gets a stub a notehead wide, pointing into the
+      // group.
+      final ordered = [...pts]..sort((a, b) => a.x.compareTo(b.x));
+      final below = ordered.where((p) => p.y > beamY).length;
+      final step =
+          (beamThick + beamGap) * (below * 2 >= ordered.length ? 1 : -1);
+      final counts = [
+        for (final p in ordered) _beamCountOf(p.note.duration.type),
+      ];
+      var levels = 1;
+      for (final c in counts) {
+        if (c > levels) levels = c;
+      }
+      for (var level = 2; level <= levels; level++) {
+        final y = beamY + (level - 1) * step;
+        var i = 0;
+        while (i < ordered.length) {
+          if (counts[i] < level) {
+            i++;
+            continue;
+          }
+          var j = i;
+          while (j + 1 < ordered.length && counts[j + 1] >= level) {
+            j++;
+          }
+          final left = stemXof((x: ordered[i].x, y: ordered[i].y));
+          var right = stemXof((x: ordered[j].x, y: ordered[j].y));
+          var from = left;
+          if (i == j) {
+            // A stub: rightwards from the first note, leftwards otherwise.
+            if (i == 0) {
+              right = left + noteheadW;
+            } else {
+              from = left - noteheadW;
+              right = left;
+            }
+          }
+          canvas.drawRect(
+            Rect.fromLTRB(
+              from - stemW * 0.5,
+              y - beamThick / 2,
+              right + stemW * 0.5,
+              y + beamThick / 2,
+            ),
+            beamPaint,
+          );
+          i = j + 1;
+        }
+      }
     }
   }
 
   /// Where [_drawCrossStaffBeams] draws each cross-staff beam group of a
   /// system, in system coordinates: every note's head (x, y) on the staff it
-  /// is printed on, and the beam's y — the midpoint of the group's heads —
+  /// is printed on, and the centre of the primary beam ([_crossStaffBeamY]),
   /// or null for a group of one, which draws no beam. Shared with
   /// [noteTapAt] so a tap tests the stems that are actually drawn.
   List<
@@ -2575,19 +2635,85 @@ class GrandStaffPainter extends CustomPainter {
             y: y,
           ));
         }
-        double? beamY;
-        if (pts.length >= 2) {
-          var minY = pts.first.y, maxY = pts.first.y;
-          for (final p in pts) {
-            if (p.y < minY) minY = p.y;
-            if (p.y > maxY) maxY = p.y;
-          }
-          beamY = (minY + maxY) / 2;
-        }
-        groups.add((points: pts, beamY: beamY));
+        groups.add((points: pts, beamY: _crossStaffBeamY(pts, system)));
       }
     }
     return groups;
+  }
+
+  /// Number of beams a note of [type] carries (1 for an eighth).
+  static int _beamCountOf(DurationType type) => switch (type) {
+    DurationType.eighth => 1,
+    DurationType.sixteenth => 2,
+    DurationType.thirtySecond => 3,
+    DurationType.sixtyFourth => 4,
+    DurationType.oneHundredTwentyEighth => 5,
+    _ => 0,
+  };
+
+  /// The centre line of the primary beam of a cross-staff group whose heads
+  /// are [pts], or null for a group of one.
+  ///
+  /// * Heads on two staves: a kneed beam halfway between the LOWEST head of
+  ///   the upper staff and the HIGHEST head of the lower staff, so every head
+  ///   is on the far side of the beam from the other staff. It used to be
+  ///   halfway between the extreme heads of the whole group, which put the
+  ///   beam through the inner heads as soon as one staff's notes spread out.
+  /// * Every head on one staff (all of the group moved to the other staff):
+  ///   an ordinary beam, on the side the note farthest from that staff's
+  ///   middle line sends it, a standard stem (3.5 spaces plus the stack of
+  ///   secondary beams) from the head nearest it. The old midpoint drew the
+  ///   beam straight through the heads.
+  double? _crossStaffBeamY(
+    List<({Note note, int staff, int measureIndex, double x, double y})> pts,
+    int system,
+  ) {
+    if (pts.length < 2) return null;
+    final ss = staffSpace;
+    final beamThick = metadata.getEngravingDefault('beamThickness', 0.5) * ss;
+    final beamGap = metadata.getEngravingDefault('beamSpacing', 0.25) * ss;
+    var levels = 1;
+    for (final p in pts) {
+      final count = _beamCountOf(p.note.duration.type);
+      if (count > levels) levels = count;
+    }
+    final stack = (levels - 1) * (beamThick + beamGap);
+
+    var topStaff = pts.first.staff;
+    var bottomStaff = pts.first.staff;
+    for (final p in pts) {
+      if (p.staff < topStaff) topStaff = p.staff;
+      if (p.staff > bottomStaff) bottomStaff = p.staff;
+    }
+
+    if (topStaff == bottomStaff) {
+      final middleY = _baseline0 + _rowOffset(system, topStaff);
+      var farthest = pts.first;
+      var minY = pts.first.y, maxY = pts.first.y;
+      for (final p in pts) {
+        if ((p.y - middleY).abs() > (farthest.y - middleY).abs()) farthest = p;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      // The centre of the primary beam: the stem reaches its outer edge.
+      final reach =
+          SMuFLPositioningEngine.kStandardStemLengthSpaces * ss +
+          stack -
+          beamThick / 2;
+      final stemUp = farthest.y > middleY;
+      return stemUp ? minY - reach : maxY + reach;
+    }
+
+    var upperLowest = double.negativeInfinity;
+    var lowerHighest = double.infinity;
+    for (final p in pts) {
+      if (p.staff == topStaff) {
+        if (p.y > upperLowest) upperLowest = p.y;
+      } else if (p.y < lowerHighest) {
+        lowerHighest = p.y;
+      }
+    }
+    return (upperLowest + lowerHighest) / 2;
   }
 
   @override
