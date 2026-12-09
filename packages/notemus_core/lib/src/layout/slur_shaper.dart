@@ -23,6 +23,11 @@ enum InkBoxKind {
   /// A slur that was already placed. Another slur clears it in its middle (so
   /// nested slurs stack) but may share an endpoint with it.
   curve,
+
+  /// Marks placed around the slurs rather than under them: dynamics,
+  /// hairpins, words. A slur never climbs over them; when its arch reaches
+  /// into one, it is made flatter, as long as the ink it must clear allows.
+  soft,
 }
 
 /// One axis-aligned box of ink, in the same pixel space as the curves.
@@ -469,7 +474,8 @@ class SlurShaper {
         for (final box in boxes)
           if (box.right >= left - margin &&
               box.left <= right + margin &&
-              (box.kind == InkBoxKind.ink || awayFromEnds))
+              (box.kind == InkBoxKind.ink ||
+                  (box.kind == InkBoxKind.curve && awayFromEnds)))
             box,
       ]);
     }
@@ -568,6 +574,15 @@ class SlurShaper {
       if (!moved) break;
     }
 
+    _flattenUnderSoftMarks(
+      state,
+      above: above,
+      boxes: boxes,
+      ts: ts,
+      xs: xs,
+      worst: worst,
+    );
+
     // Final clearance, for the caller's diagnostics and the tests.
     var best = double.infinity;
     for (var i = 0; i < ts.length; i++) {
@@ -584,6 +599,56 @@ class SlurShaper {
       }
     }
     return best;
+  }
+
+  /// Makes the arch flatter where it reaches into a soft mark (a dynamic, a
+  /// hairpin, words), as long as every hard clearance still holds: the
+  /// control points move back towards the chord in steps, never below a
+  /// minimal arch.
+  void _flattenUnderSoftMarks(
+    _CurveState state, {
+    required bool above,
+    required List<InkBox> boxes,
+    required List<double> ts,
+    required List<double> xs,
+    required (int, double) Function() worst,
+  }) {
+    final soft = [
+      for (final box in boxes)
+        if (box.kind == InkBoxKind.soft) box,
+    ];
+    if (soft.isEmpty) return;
+    final pad = rules.clearance * _sp;
+    bool hitsSoft() {
+      for (var i = 0; i < ts.length; i++) {
+        final o = state.outAt(ts[i]);
+        final half = thicknessAt(ts[i]) / 2;
+        for (final box in soft) {
+          if (box.right < xs[i] || box.left > xs[i]) continue;
+          final (near, far) = _outRange(box, above);
+          // Only marks beyond the curve's centre line: flattening moves the
+          // curve away from those, not from marks between it and the notes.
+          if (far < o) continue;
+          if (near <= o + half + pad) return true;
+        }
+      }
+      return false;
+    }
+
+    final floor = rules.minHeight * 0.6 * _sp * (4 / 3);
+    for (var step = 0; step < 10 && hitsSoft(); step++) {
+      final a = state.a;
+      final b = state.b;
+      if (a <= floor && b <= floor) break;
+      state.a = math.max(floor, a * 0.85);
+      state.b = math.max(floor, b * 0.85);
+      state.keepConvex();
+      if (worst().$1 >= 0) {
+        state.a = a;
+        state.b = b;
+        break;
+      }
+    }
   }
 
   /// Shapes a tie from [start] to [end] on the [above] side.

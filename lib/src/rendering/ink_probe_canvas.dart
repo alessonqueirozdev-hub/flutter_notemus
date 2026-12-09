@@ -43,11 +43,18 @@ class InkProbeCanvas implements Canvas {
   /// Whether draw calls are recorded right now.
   bool recording = false;
 
+  /// Whether draw calls are recorded as soft marks right now (dynamics,
+  /// hairpins, words): a slur flattens under them but never climbs over
+  /// them. Glyphs named `dynamic…` and text are always soft.
+  bool softRecording = false;
+
   // Affine transform x' = a*x + c*y + e, y' = b*x + d*y + f.
   final List<List<double>> _stack = [
     [1, 0, 0, 1, 0, 0],
   ];
   List<double> get _m => _stack.last;
+
+  static const bool _softMarks = bool.fromEnvironment('EXP_SOFT');
 
   /// Glyphs a slur passes over or under rather than around: dynamics, clefs,
   /// meters, pedal marks, segni and codas.
@@ -65,8 +72,11 @@ class InkProbeCanvas implements Canvas {
   // ---------------------------------------------------------------------------
   // Recording
 
-  void _addLocal(double l, double t, double r, double b) {
-    if (!recording) return;
+  void _addLocal(double l, double t, double r, double b, {InkBoxKind? kind}) {
+    final k =
+        kind ??
+        (recording ? InkBoxKind.ink : (softRecording ? InkBoxKind.soft : null));
+    if (k == null) return;
     final m = _m;
     if (m[1] == 0 && m[2] == 0) {
       final x0 = m[0] * l + m[4];
@@ -79,6 +89,7 @@ class InkProbeCanvas implements Canvas {
           math.min(y0, y1),
           math.max(x0, x1),
           math.max(y0, y1),
+          kind: k,
         ),
       );
       return;
@@ -93,7 +104,7 @@ class InkProbeCanvas implements Canvas {
       minY = math.min(minY, py);
       maxY = math.max(maxY, py);
     }
-    obstacles.add(InkBox(minX, minY, maxX, maxY));
+    obstacles.add(InkBox(minX, minY, maxX, maxY, kind: k));
   }
 
   void _addRect(Rect rect, Paint paint) {
@@ -111,7 +122,7 @@ class InkProbeCanvas implements Canvas {
   /// Records a path as boxes along its outline, so a slanted beam is boxed
   /// where it is and not by its whole bounding rectangle.
   void _addPath(Path path, Paint paint) {
-    if (!recording) return;
+    if (!recording && !softRecording) return;
     final pad = paint.style == PaintingStyle.stroke
         ? paint.strokeWidth / 2
         : 0.0;
@@ -149,7 +160,23 @@ class InkProbeCanvas implements Canvas {
     Offset offset,
     String? glyphName,
   ) {
-    if (!recording || glyphName == null || excludedGlyph(glyphName)) return;
+    if (!recording && !softRecording) return;
+    if (glyphName == null) {
+      // Words (lyrics, directions, dynamics spelled as text): soft marks,
+      // boxed by their text line.
+      if (!_softMarks) return;
+      _addLocal(
+        offset.dx,
+        offset.dy,
+        offset.dx + painter.width,
+        offset.dy + painter.height,
+        kind: InkBoxKind.soft,
+      );
+      return;
+    }
+    final isDynamic = glyphName.startsWith('dynamic');
+    if (isDynamic && !_softMarks) return;
+    if (!isDynamic && excludedGlyph(glyphName)) return;
     final box = metadata.getGlyphInfo(glyphName)?.boundingBox;
     final fontSize = painter.text?.style?.fontSize;
     if (box == null || fontSize == null) return;
@@ -162,6 +189,7 @@ class InkProbeCanvas implements Canvas {
       baseline - box.bBoxNeY * unit,
       offset.dx + box.bBoxNeX * unit,
       baseline - box.bBoxSwY * unit,
+      kind: isDynamic ? InkBoxKind.soft : null,
     );
   }
 

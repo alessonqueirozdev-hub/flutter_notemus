@@ -310,8 +310,11 @@ class StaffRenderer {
     bool renderMeasureNumbers = true,
     bool drawStaffLines = true,
     Map<MusicalElement, Set<(int, bool)>> crossStaffSlurBoundaries = const {},
+    bool deferCurves = false,
   }) {
     _skipNotes = skipNotes;
+    _deferredCurves = null;
+    _ownInk = 0;
     // Limpar set de notes beamed
     _notesInAdvancedBeams.clear();
     _noteClefs.clear();
@@ -383,6 +386,9 @@ class StaffRenderer {
           element is Chord ||
           element is Rest ||
           element is Tuplet;
+      probe.softRecording =
+          const bool.fromEnvironment('EXP_SOFT') &&
+          (element is Dynamic || element is MusicText);
       drawnInTuplet = element is Tuplet
           ? (tupletContents[elements[i]] = [])
           : null;
@@ -398,6 +404,7 @@ class StaffRenderer {
     noteRenderer.onRendered = null;
     chordRenderer.onRendered = null;
     probe.recording = true;
+    probe.softRecording = false;
 
     // Segunda passagem: renderizar ADVANCED BEAMS (if disponível)
     if (layoutEngine != null && layoutEngine.advancedBeamGroups.isNotEmpty) {
@@ -488,26 +495,86 @@ class StaffRenderer {
       );
 
       // ✅ Use SLURRENDERER PROFISSIONAL to the invés of the GroupRenderer
-      final slurElements = _withTupletContents(elements, tupletContents);
+      final slurElements = SlurRenderer.inReadingOrder(
+        _withTupletContents(elements, tupletContents),
+      );
       final tieGroups = groupRenderer.identifyTieGroups(slurElements);
       final slurGroups = groupRenderer.identifySlurGroups(slurElements);
 
-      slurRenderer.renderTies(
-        canvas: canvas,
+      _deferredCurves = (
+        elements: slurElements,
         tieGroups: tieGroups,
-        positions: slurElements,
-        currentClef: currentClef!,
-        color: theme.tieColor ?? theme.noteheadColor,
-      );
-
-      slurRenderer.renderSlurs(
-        canvas: canvas,
         slurGroups: slurGroups,
-        positions: slurElements,
-        currentClef: currentClef!,
-        color: theme.slurColor ?? theme.noteheadColor,
+        clef: currentClef!,
       );
+      _ownInk = obstacles.length;
+      if (!deferCurves) {
+        renderDeferredCurves(canvas);
+      }
     }
+  }
+
+  /// Ties and slurs of the last [renderStaff] call still to be drawn.
+  ({
+    List<PositionedElement> elements,
+    Map<int, List<int>> tieGroups,
+    Map<int, List<int>> slurGroups,
+    Clef clef,
+  })?
+  _deferredCurves;
+
+  /// Number of boxes of this staff's own notes in its ink map.
+  int _ownInk = 0;
+
+  /// Draws the ties and slurs that `renderStaff(deferCurves: true)` held
+  /// back. The notes of [neighbours] (the staves above and below, each with
+  /// how far below this staff it is drawn) join this staff's ink as soft
+  /// marks: a slur whose arch would reach into the next staff is made
+  /// flatter when the notes under it allow, but never climbs over that
+  /// staff's notes.
+  void renderDeferredCurves(
+    Canvas canvas, {
+    List<(StaffRenderer, double)> neighbours = const [],
+  }) {
+    final pending = _deferredCurves;
+    if (pending == null) return;
+    _deferredCurves = null;
+    final ink = slurRenderer.obstacles;
+    if (ink != null) {
+      for (final (other, dy) in neighbours) {
+        final theirs = other.slurRenderer.obstacles;
+        if (theirs == null) continue;
+        var i = 0;
+        for (final box in theirs.boxes) {
+          if (i++ >= other._ownInk) break;
+          ink.add(
+            InkBox(
+              box.left,
+              box.top + dy,
+              box.right,
+              box.bottom + dy,
+              kind: InkBoxKind.soft,
+            ),
+          );
+        }
+      }
+    }
+
+    slurRenderer.renderTies(
+      canvas: canvas,
+      tieGroups: pending.tieGroups,
+      positions: pending.elements,
+      currentClef: pending.clef,
+      color: theme.tieColor ?? theme.noteheadColor,
+    );
+
+    slurRenderer.renderSlurs(
+      canvas: canvas,
+      slurGroups: pending.slurGroups,
+      positions: pending.elements,
+      currentClef: pending.clef,
+      color: theme.slurColor ?? theme.noteheadColor,
+    );
   }
 
   /// [elements] with every tuplet followed by the notes and chords it drew,

@@ -109,6 +109,29 @@ class SlurRenderer {
 
   Clef _clefOf(Note note, Clef fallback) => noteClefs[note] ?? fallback;
 
+  /// [positions] in reading order: by system, then left to right.
+  ///
+  /// A staff's element list holds a polyphonic bar voice by voice (all of
+  /// voice 1, then voice 2), so a slur that starts in one voice and ends in
+  /// the other can have its end listed BEFORE its start. Matched in list
+  /// order, such a slur became two halves running to the edges of the
+  /// system. Ties and slurs are matched in this order instead. The sort is
+  /// stable, so elements at one x keep their order.
+  static List<PositionedElement> inReadingOrder(
+    List<PositionedElement> positions,
+  ) {
+    final order = List<int>.generate(positions.length, (i) => i);
+    order.sort((a, b) {
+      final pa = positions[a];
+      final pb = positions[b];
+      final bySystem = pa.system.compareTo(pb.system);
+      if (bySystem != 0) return bySystem;
+      final byX = pa.position.dx.compareTo(pb.position.dx);
+      return byX != 0 ? byX : a.compareTo(b);
+    });
+    return [for (final i in order) positions[i]];
+  }
+
   /// Bracket displacement in force for [note] (0 outside every 8va/8vb span).
   int _octaveShiftOf(Note note) => octaveShifts[note] ?? 0;
 
@@ -199,7 +222,12 @@ class SlurRenderer {
     // apart, one left and one right of the head's centre.
     final endsInUse = <(int, bool, bool), int>{};
 
+    // Two slurs over the same two notes (a file that hangs a slur on several
+    // notes of a chord) are drawn once.
+    final drawnSpans = <(int, int)>{};
+
     for (final group in groupList) {
+      if (!drawnSpans.add((group.first, group.last))) continue;
       final startElement = positions[group.first];
       final endElement = positions[group.last];
 
@@ -287,8 +315,6 @@ class SlurRenderer {
       _drawVariableThicknessCurve(canvas, shape.curve, color, isSlur: true);
     }
 
-    // Cases (a) and (b): boundaries whose partner is on another system and so
-    // is absent from [positions].
     _renderHangingSlurs(
       canvas: canvas,
       positions: positions,
@@ -560,7 +586,6 @@ class SlurRenderer {
       }
     }
 
-    // Cases (a) and (b): tied notes whose partner is on another system.
     placed.addAll(
       _renderHangingTies(
         canvas: canvas,
@@ -1129,18 +1154,10 @@ class SlurRenderer {
       return null;
     }
 
-    final preferredPlacements = preferredSlurType == null
-        ? placements
-        : placements
-              .where(
-                (placement) =>
-                    placement.note.slur == preferredSlurType ||
-                    placement.note.slur == SlurType.inner,
-              )
-              .toList();
-    final candidates = preferredPlacements.isNotEmpty
-        ? preferredPlacements
-        : placements;
+    // A slur attaches to the outermost note of a chord on its side (Gould
+    // p.110), whichever note of the chord the file hung the slur on: ending
+    // it on an inner note drew it through the notes beyond.
+    final candidates = placements;
 
     candidates.sort(
       (left, right) => right.staffPosition.compareTo(left.staffPosition),

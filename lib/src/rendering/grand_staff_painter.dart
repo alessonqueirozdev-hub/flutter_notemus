@@ -26,6 +26,7 @@ import '../smufl/smufl_metadata_loader.dart';
 import '../theme/music_score_theme.dart';
 import 'renderers/bracket_renderer.dart';
 import 'renderers/group_renderer.dart';
+import 'renderers/slur_renderer.dart';
 import 'staff_coordinate_system.dart';
 import 'staff_position_calculator.dart';
 import 'staff_renderer.dart';
@@ -1973,6 +1974,8 @@ class GrandStaffPainter extends CustomPainter {
     }
   }
 
+  static const bool _neighbourInk = bool.fromEnvironment('EXP_NEIGHBOUR');
+
   /// Slurs of [system] that start on one staff and end on another staff of
   /// the same braced part (a piano's two hands).
   ///
@@ -2010,7 +2013,9 @@ class GrandStaffPainter extends CustomPainter {
     for (var row = 0; row < layouts.length; row++) {
       if (groupOfRow(row) == null || _rowTab(system, row) != null) continue;
       final open = <int, PositionedElement>{};
-      for (final positioned in layouts[row].elements) {
+      for (final positioned in SlurRenderer.inReadingOrder(
+        layouts[row].elements,
+      )) {
         final element = positioned.element;
         if (element is! Note && element is! Chord) continue;
         for (final event in GroupRenderer.slurEventsOf(element)) {
@@ -2143,8 +2148,32 @@ class GrandStaffPainter extends CustomPainter {
         // Bar numbers belong to the SYSTEM, so only the top staff prints them.
         renderMeasureNumbers: i == 0 && showMeasureNumbers,
         crossStaffSlurBoundaries: crossBoundaries[i],
+        // Ties and slurs wait until every staff's notes are drawn, so each
+        // can see the staves next to it.
+        deferCurves: _neighbourInk,
       );
       renderers[i] = renderer;
+      rec?.endElement();
+      canvas.restore();
+    }
+
+    for (var i = 0; i < layouts.length && _neighbourInk; i++) {
+      final renderer = renderers[i];
+      if (renderer == null) continue;
+      canvas.save();
+      canvas.translate(0, _rowOffset(system, i));
+      rec?.beginElement(
+        'staff',
+        data: {'staff': '${_staffIndices?[system][i] ?? i}'},
+      );
+      renderer.renderDeferredCurves(
+        canvas,
+        neighbours: [
+          for (final j in [i - 1, i + 1])
+            if (j >= 0 && j < layouts.length && renderers[j] != null)
+              (renderers[j]!, _rowOffset(system, j) - _rowOffset(system, i)),
+        ],
+      );
       rec?.endElement();
       canvas.restore();
     }
