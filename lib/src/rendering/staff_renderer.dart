@@ -23,7 +23,9 @@ import 'renderers/ornament_renderer.dart';
 import 'renderers/rest_renderer.dart';
 import 'renderers/slur_renderer.dart'; // ✅ NOVO: Ligaduras profissionais
 import 'renderers/symbol_and_text_renderer.dart';
-import '../layout/skyline_calculator.dart';
+import 'ink_probe_canvas.dart';
+// ignore: implementation_imports
+import 'package:notemus_core/src/layout/slur_shaper.dart';
 import 'renderers/tuplet_renderer.dart';
 import 'smufl_positioning_engine.dart';
 import 'staff_coordinate_system.dart';
@@ -31,6 +33,11 @@ import 'staff_position_calculator.dart';
 import 'text_font.dart';
 import 'lyric_layout.dart';
 import '../export/display_list_canvas.dart';
+import 'deferred_marks.dart';
+import 'ink_tracking_canvas.dart';
+import 'package:notemus_core/notemus_core.dart'
+    as core
+    show InkProfile, MarkPlacementMetrics;
 
 class StaffRenderer {
   // CONSTANTES DE AJUSTE MANUAL
@@ -312,8 +319,202 @@ class StaffRenderer {
     Set<Note> skipNotes = const {},
     bool renderMeasureNumbers = true,
     bool drawStaffLines = true,
+    Map<MusicalElement, Set<(int, bool)>> crossStaffSlurBoundaries = const {},
+    bool deferCurves = false,
+  }) {
+    collectStaff(
+      canvas,
+      elements,
+      size,
+      layoutEngine: layoutEngine,
+      renderBarlines: renderBarlines,
+      skipNotes: skipNotes,
+      renderMeasureNumbers: renderMeasureNumbers,
+      drawStaffLines: drawStaffLines,
+      crossStaffSlurBoundaries: crossStaffSlurBoundaries,
+      deferCurves: deferCurves,
+    )?.finish(canvas);
+  }
+
+  /// Draws the staff like [renderStaff] except its floating marks (dynamics,
+  /// hairpins, tempo, expression and rehearsal text, lyrics), which are
+  /// returned unplaced. Call [PendingStaffMarks.finish] on the same canvas
+  /// state to place and paint them; a caller that draws several staves of one
+  /// system (`GrandStaffPainter`) finishes each one knowing its neighbours'
+  /// ink, so the marks between two staves keep clear of both.
+  ///
+  /// Returns null when there is nothing left to place: placement is off
+  /// ([MarkPlacementStyle.enabled]), or [elements] spans several systems, and
+  /// everything has been drawn at its nominal place.
+  PendingStaffMarks? collectStaff(
+    Canvas canvas,
+    List<PositionedElement> elements,
+    Size size, {
+    LayoutEngine? layoutEngine,
+    bool renderBarlines = true,
+    Set<Note> skipNotes = const {},
+    bool renderMeasureNumbers = true,
+    bool drawStaffLines = true,
+    Map<MusicalElement, Set<(int, bool)>> crossStaffSlurBoundaries = const {},
+    bool deferCurves = false,
+  }) {
+    final style = theme.markPlacement;
+    // The ink profile is per system: a caller handing several systems at once
+    // (each at its own height) gets the nominal placement.
+    final oneSystem =
+        elements.isEmpty ||
+        elements.every((e) => e.system == elements.first.system);
+    if (!style.enabled || !oneSystem) {
+      _renderStaffBody(
+        canvas,
+        elements,
+        size,
+        layoutEngine: layoutEngine,
+        renderBarlines: renderBarlines,
+        skipNotes: skipNotes,
+        renderMeasureNumbers: renderMeasureNumbers,
+        drawStaffLines: drawStaffLines,
+        crossStaffSlurBoundaries: crossStaffSlurBoundaries,
+        deferCurves: deferCurves,
+      );
+      return null;
+    }
+
+    // Dynamics, hairpins, text and lyrics are placed against the ink the
+    // staff really carries (see `deferred_marks.dart`): everything else is
+    // drawn first through a canvas that records where its ink went, the
+    // floating marks are collected instead of drawn, and only then are they
+    // placed and painted.
+    final staffSpace = coordinates.staffSpace;
+    final profile = core.InkProfile(resolution: staffSpace / 4);
+    final tracker = InkTrackingCanvas(
+      inner: canvas,
+      metadata: metadata,
+      profile: profile,
+      resolution: staffSpace / 4,
+    );
+    final marks = DeferredMarks(
+      target: tracker,
+      metadata: metadata,
+      staffSpace: staffSpace,
+      style: style,
+      vocal: elements.any(_isSung),
+    );
+    final outer = DeferredMarks.current;
+    DeferredMarks.current = marks;
+    try {
+      _renderStaffBody(
+        tracker,
+        elements,
+        size,
+        layoutEngine: layoutEngine,
+        renderBarlines: renderBarlines,
+        skipNotes: skipNotes,
+        renderMeasureNumbers: renderMeasureNumbers,
+        drawStaffLines: drawStaffLines,
+        lyricExtras: false,
+        crossStaffSlurBoundaries: crossStaffSlurBoundaries,
+        deferCurves: deferCurves,
+      );
+    } finally {
+      DeferredMarks.current = outer;
+    }
+    return PendingStaffMarks._(this, elements, marks, profile);
+  }
+
+  core.MarkPlacementMetrics _placementMetrics(MarkPlacementStyle style) {
+    final staffSpace = coordinates.staffSpace;
+    return core.MarkPlacementMetrics(
+      staffTop: coordinates.getStaffLineY(5),
+      staffBottom: coordinates.getStaffLineY(1),
+      dynamicPadding: style.dynamicPadding * staffSpace,
+      textPadding: style.textPadding * staffSpace,
+      lyricPadding: style.lyricPadding * staffSpace,
+      horizontalPadding: style.horizontalPadding * staffSpace,
+      alignmentGap: style.alignmentGap * staffSpace,
+      alignDynamics: style.alignDynamics,
+      lyricsBelowDynamics: style.lyricsBelowDynamics,
+      maxNudge: style.maxNudge * staffSpace,
+    );
+  }
+
+  void _finishMarks(
+    Canvas canvas,
+    List<PositionedElement> elements,
+    DeferredMarks marks,
+    core.InkProfile profile, {
+    core.InkProfile? below,
+    double belowOffset = 0.0,
+    core.InkProfile? above,
+    double aboveOffset = 0.0,
+  }) {
+    final staffSpace = coordinates.staffSpace;
+    marks.resolveAndPaint(
+      canvas,
+      profile: profile,
+      metrics: _placementMetrics(marks.style),
+      barlines: [
+        for (final pe in elements)
+          if (pe.element case final Barline bar
+              when bar.type != BarlineType.none)
+            (
+              left: pe.position.dx - staffSpace * 0.25,
+              right:
+                  pe.position.dx +
+                  (bar.type == BarlineType.single ||
+                          bar.type == BarlineType.dashed ||
+                          bar.type == BarlineType.tick ||
+                          bar.type == BarlineType.short_
+                      ? staffSpace * 0.25
+                      : staffSpace * 1.1),
+            ),
+      ],
+      below: below,
+      belowOffset: belowOffset,
+      above: above,
+      aboveOffset: aboveOffset,
+    );
+
+    // Hyphens and melisma lines follow the lyric line wherever it went.
+    if (currentClef != null) {
+      final rec = DisplayListCanvas.of(canvas);
+      canvas.save();
+      canvas.translate(0, marks.lyricDy);
+      rec?.beginElement('lyricHyphen');
+      _renderLyricHyphens(canvas, elements);
+      rec?.endElement();
+      rec?.beginElement('melisma');
+      _renderMelismaLines(canvas, elements);
+      rec?.endElement();
+      canvas.restore();
+    }
+  }
+
+  static bool _isSung(PositionedElement positioned) {
+    final element = positioned.element;
+    if (element is Note) return element.syllables?.isNotEmpty ?? false;
+    if (element is Chord) {
+      return element.notes.any((n) => n.syllables?.isNotEmpty ?? false);
+    }
+    return false;
+  }
+
+  void _renderStaffBody(
+    Canvas canvas,
+    List<PositionedElement> elements,
+    Size size, {
+    LayoutEngine? layoutEngine,
+    bool renderBarlines = true,
+    Set<Note> skipNotes = const {},
+    bool renderMeasureNumbers = true,
+    bool drawStaffLines = true,
+    bool lyricExtras = true,
+    Map<MusicalElement, Set<(int, bool)>> crossStaffSlurBoundaries = const {},
+    bool deferCurves = false,
   }) {
     _skipNotes = skipNotes;
+    _deferredCurves = null;
+    _ownInk = 0;
     // Limpar set de notes beamed
     _notesInAdvancedBeams.clear();
     _noteClefs.clear();
@@ -364,22 +565,62 @@ class StaffRenderer {
     // and passes `drawStaffLines: false` for the marks it borrows from here.
     final rec = DisplayListCanvas.of(canvas);
     if (drawStaffLines) {
+      // The staff itself is not ink a mark has to clear: the placer keeps
+      // every mark outside the five lines anyway.
+      final tracker = canvas is InkTrackingCanvas ? canvas : null;
+      tracker?.tracking = false;
       rec?.beginElement('staffLines');
       _drawStaffLinesBySystem(canvas, elements);
       rec?.endElement();
+      tracker?.tracking = true;
     }
     currentClef = Clef(clefType: ClefType.treble); // Default clef
 
+    // The notes, their stems, beams and marks are drawn through a probe that
+    // records where their ink lands, so slurs and ties can be shaped around
+    // it (doc/engraving/slurs-and-ties.md). Drawing is unchanged.
+    final obstacles = InkObstacleMap();
+    final probe = InkProbeCanvas(
+      canvas,
+      metadata: metadata,
+      obstacles: obstacles,
+    );
+
+    // The notes and chords a tuplet draws are not in [elements]; they are
+    // collected as they are drawn so slurs and ties can reach them.
+    final tupletContents =
+        Map<PositionedElement, List<(MusicalElement, Offset)>>.identity();
+    List<(MusicalElement, Offset)>? drawnInTuplet;
+    noteRenderer.onRendered = (note, position) =>
+        drawnInTuplet?.add((note, position));
+    chordRenderer.onRendered = (chord, position) =>
+        drawnInTuplet?.add((chord, position));
+
     // Primeira passagem: renderizar elementos individuais
     for (int i = 0; i < elements.length; i++) {
+      final element = elements[i].element;
+      probe.recording =
+          element is Note ||
+          element is Chord ||
+          element is Rest ||
+          element is Tuplet;
+      probe.softRecording = (element is Dynamic || element is MusicText);
+      drawnInTuplet = element is Tuplet
+          ? (tupletContents[elements[i]] = [])
+          : null;
       _renderElement(
-        canvas,
+        probe,
         elements[i],
         elements,
         i,
         renderBarlines: renderBarlines,
       );
     }
+    drawnInTuplet = null;
+    noteRenderer.onRendered = null;
+    chordRenderer.onRendered = null;
+    probe.recording = true;
+    probe.softRecording = false;
 
     // Segunda passagem: renderizar ADVANCED BEAMS (if disponível)
     if (layoutEngine != null && layoutEngine.advancedBeamGroups.isNotEmpty) {
@@ -395,7 +636,7 @@ class StaffRenderer {
         }
         rec?.beginElement('beam', source: advancedGroup);
         beamRenderer.renderAdvancedBeamGroup(
-          canvas,
+          probe,
           advancedGroup,
           noteXPositions: noteXPositions,
           noteYPositions: noteYPositions,
@@ -418,12 +659,14 @@ class StaffRenderer {
       rec?.beginElement('lines');
       _renderLineOrnaments(canvas, elements);
       rec?.endElement();
-      rec?.beginElement('lyricHyphen');
-      _renderLyricHyphens(canvas, elements);
-      rec?.endElement();
-      rec?.beginElement('melisma');
-      _renderMelismaLines(canvas, elements);
-      rec?.endElement();
+      if (lyricExtras) {
+        rec?.beginElement('lyricHyphen');
+        _renderLyricHyphens(canvas, elements);
+        rec?.endElement();
+        rec?.beginElement('melisma');
+        _renderMelismaLines(canvas, elements);
+        rec?.endElement();
+      }
 
       // Pular beams simples if temos advanced beams
       if (layoutEngine == null || layoutEngine.advancedBeamGroups.isEmpty) {
@@ -440,7 +683,7 @@ class StaffRenderer {
                   .toList();
         rec?.beginElement('beam');
         groupRenderer.renderBeams(
-          canvas,
+          probe,
           beamElements,
           currentClef!,
           octaveShifts: _noteOctaveShifts,
@@ -449,62 +692,147 @@ class StaffRenderer {
         rec?.endElement();
       }
 
-      // Build skyline from positioned elements for slur collision avoidance
-      final skylineCalc = SkyBottomLineCalculator();
-      if (elements.isNotEmpty) {
-        final maxX =
-            elements.fold(
-              0.0,
-              (m, e) => e.position.dx > m ? e.position.dx : m,
-            ) +
-            coordinates.staffSpace * 2;
-        skylineCalc.initialize(maxX);
-        for (final pe in elements) {
-          if (pe.element is Note || pe.element is Rest) {
-            final hw = coordinates.staffSpace * 0.6;
-            skylineCalc.updateSkyLineRange(
-              pe.position.dx - hw,
-              pe.position.dx + hw,
-              pe.position.dy - coordinates.staffSpace * 2.5,
-            );
-            skylineCalc.updateBottomLineRange(
-              pe.position.dx - hw,
-              pe.position.dx + hw,
-              pe.position.dy + coordinates.staffSpace * 2.5,
-            );
-          }
-        }
-      }
-
-      // Rebuild slurRenderer with the new skyline calculator
+      // Slurs and ties are shaped against the recorded ink. The stem
+      // direction of a beamed note is its beam group's.
+      final stemDirections = <Note, bool>{
+        if (layoutEngine != null)
+          for (final group in layoutEngine.advancedBeamGroups)
+            if (group.stemDirection.name != 'auto')
+              for (final note in group.notes)
+                note: group.stemDirection.name == 'up',
+      };
       slurRenderer = SlurRenderer(
         staffSpace: coordinates.staffSpace,
         staffBaselineY: coordinates.staffBaseline.dy,
         metadata: metadata,
-        skylineCalculator: skylineCalc,
         octaveShifts: _noteOctaveShifts,
+        obstacles: obstacles,
+        stemDirections: stemDirections,
+        noteClefs: _noteClefs,
+        crossStaffSlurBoundaries: crossStaffSlurBoundaries,
       );
 
       // ✅ Use SLURRENDERER PROFISSIONAL to the invés of the GroupRenderer
-      final tieGroups = groupRenderer.identifyTieGroups(elements);
-      final slurGroups = groupRenderer.identifySlurGroups(elements);
+      final slurElements = SlurRenderer.inReadingOrder(
+        _withTupletContents(elements, tupletContents),
+      );
+      final tieGroups = groupRenderer.identifyTieGroups(slurElements);
+      final slurGroups = groupRenderer.identifySlurGroups(slurElements);
 
-      slurRenderer.renderTies(
-        canvas: canvas,
+      _deferredCurves = (
+        elements: slurElements,
         tieGroups: tieGroups,
-        positions: elements,
-        currentClef: currentClef!,
-        color: theme.tieColor ?? theme.noteheadColor,
-      );
-
-      slurRenderer.renderSlurs(
-        canvas: canvas,
         slurGroups: slurGroups,
-        positions: elements,
-        currentClef: currentClef!,
-        color: theme.slurColor ?? theme.noteheadColor,
+        clef: currentClef!,
       );
+      _ownInk = obstacles.length;
+      if (!deferCurves) {
+        renderDeferredCurves(canvas);
+      }
     }
+  }
+
+  /// Ties and slurs of the last [renderStaff] call still to be drawn.
+  ({
+    List<PositionedElement> elements,
+    Map<int, List<int>> tieGroups,
+    Map<int, List<int>> slurGroups,
+    Clef clef,
+  })?
+  _deferredCurves;
+
+  /// Number of boxes of this staff's own notes in its ink map.
+  int _ownInk = 0;
+
+  /// Draws the ties and slurs that `renderStaff(deferCurves: true)` held
+  /// back. The notes of [neighbours] (the staves above and below, each with
+  /// how far below this staff it is drawn) join this staff's ink as soft
+  /// marks: a slur whose arch would reach into the next staff is made
+  /// flatter when the notes under it allow, but never climbs over that
+  /// staff's notes.
+  void renderDeferredCurves(
+    Canvas canvas, {
+    List<(StaffRenderer, double)> neighbours = const [],
+  }) {
+    final pending = _deferredCurves;
+    if (pending == null) return;
+    _deferredCurves = null;
+    final ink = slurRenderer.obstacles;
+    if (ink != null) {
+      for (final (other, dy) in neighbours) {
+        final theirs = other.slurRenderer.obstacles;
+        if (theirs == null) continue;
+        var i = 0;
+        for (final box in theirs.boxes) {
+          if (i++ >= other._ownInk) break;
+          ink.add(
+            InkBox(
+              box.left,
+              box.top + dy,
+              box.right,
+              box.bottom + dy,
+              kind: InkBoxKind.soft,
+            ),
+          );
+        }
+      }
+    }
+
+    slurRenderer.renderTies(
+      canvas: canvas,
+      tieGroups: pending.tieGroups,
+      positions: pending.elements,
+      currentClef: pending.clef,
+      color: theme.tieColor ?? theme.noteheadColor,
+    );
+
+    slurRenderer.renderSlurs(
+      canvas: canvas,
+      slurGroups: pending.slurGroups,
+      positions: pending.elements,
+      currentClef: pending.clef,
+      color: theme.slurColor ?? theme.noteheadColor,
+    );
+  }
+
+  /// [elements] with every tuplet followed by the notes and chords it drew,
+  /// at the positions it drew them, so a slur or tie that starts or ends
+  /// inside a tuplet finds its note (a tuplet's notes are not elements of the
+  /// staff's list). The tuplet itself stays, so indices of other elements
+  /// keep their order.
+  List<PositionedElement> _withTupletContents(
+    List<PositionedElement> elements,
+    Map<PositionedElement, List<(MusicalElement, Offset)>> tupletContents,
+  ) {
+    if (tupletContents.values.every((drawn) => drawn.isEmpty)) {
+      return elements;
+    }
+    final out = <PositionedElement>[];
+    for (final positioned in elements) {
+      out.add(positioned);
+      final drawn = tupletContents[positioned];
+      if (drawn == null || drawn.isEmpty) continue;
+      final chordNotes = Set<Note>.identity()
+        ..addAll([
+          for (final (element, _) in drawn)
+            if (element is Chord) ...element.notes,
+        ]);
+      for (final (element, position) in drawn) {
+        if (element is Note && chordNotes.contains(element)) continue;
+        out.add(
+          PositionedElement(
+            element,
+            position,
+            system: positioned.system,
+            voiceNumber: positioned.voiceNumber,
+            onset: positioned.onset,
+            measureIndex: positioned.measureIndex,
+            staffBaselineY: positioned.staffBaselineY,
+          ),
+        );
+      }
+    }
+    return out;
   }
 
   /// Post-layout pass (#14): draws the connecting hyphen CENTERED between
@@ -1147,6 +1475,41 @@ class StaffRenderer {
       return;
     }
     final element = positioned.element;
+    final marks = DeferredMarks.current;
+    if (marks != null &&
+        marks.collects(canvas) &&
+        (element is Dynamic ||
+            element is MusicText ||
+            element is TempoMark ||
+            (element is RepeatMark &&
+                symbolAndTextRenderer.repeatMarkFloats(element)))) {
+      // The mark is painted later, by `DeferredMarks`, inside this scope.
+      marks.elementScope = (
+        kind: notemusElementKind(element),
+        source: element,
+        data: {
+          'system': '${positioned.system}',
+          if (positioned.measureIndex >= 0)
+            'measure': '${positioned.measureIndex + 1}',
+          'onset': '${positioned.onset}',
+          if (positioned.voiceNumber != null)
+            'voice': '${positioned.voiceNumber}',
+          ...notemusElementData(element),
+        },
+      );
+      try {
+        _renderElementBody(
+          canvas,
+          positioned,
+          allElements,
+          index,
+          renderBarlines: renderBarlines,
+        );
+      } finally {
+        marks.elementScope = null;
+      }
+      return;
+    }
     rec.beginElement(
       notemusElementKind(element),
       source: element,
@@ -1284,6 +1647,9 @@ class StaffRenderer {
         barlineRenderer.render(canvas, element, basePosition);
       }
     } else if (element is Chord && currentClef != null) {
+      for (final note in element.notes) {
+        _noteClefs[note] = currentClef!;
+      }
       for (final note in element.notes) {
         _noteOctaveShifts[note] = extraOctaveShift;
       }
@@ -1603,3 +1969,45 @@ class StaffRenderer {
 }
 
 enum _BarlineAnchorSide { left, right }
+
+/// The floating marks of one staff of one system, collected by
+/// [StaffRenderer.collectStaff] and not yet placed.
+class PendingStaffMarks {
+  PendingStaffMarks._(this._renderer, this._elements, this._marks, this.ink);
+
+  final StaffRenderer _renderer;
+  final List<PositionedElement> _elements;
+  final DeferredMarks _marks;
+  bool _finished = false;
+
+  /// Where the staff's ink is, in its own coordinates. Grows with the marks
+  /// once [finish] has placed them.
+  final core.InkProfile ink;
+
+  /// Places and paints the marks on [canvas] (in the staff's coordinates, as
+  /// it was for [StaffRenderer.collectStaff]).
+  ///
+  /// [below] / [above] are the neighbouring staves of the same system, drawn
+  /// [belowOffset] lower / [aboveOffset] higher (pixels, both positive): the
+  /// marks between two staves keep clear of both. Painting twice is a no-op.
+  void finish(
+    Canvas canvas, {
+    PendingStaffMarks? below,
+    double belowOffset = 0.0,
+    PendingStaffMarks? above,
+    double aboveOffset = 0.0,
+  }) {
+    if (_finished) return;
+    _finished = true;
+    _renderer._finishMarks(
+      canvas,
+      _elements,
+      _marks,
+      ink,
+      below: below?.ink,
+      belowOffset: belowOffset,
+      above: above?.ink,
+      aboveOffset: -aboveOffset,
+    );
+  }
+}

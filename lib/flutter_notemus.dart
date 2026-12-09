@@ -141,7 +141,7 @@ export 'src/editor/editor.dart';
 // returns pages painted by it and `GrandStaff` builds one, so consumers writing
 // their own `CustomPaint` need the type to be public.
 export 'src/rendering/grand_staff_painter.dart'
-    show GrandStaffPainter, staffGroupsSignature;
+    show GrandStaffLayoutTimings, GrandStaffPainter, staffGroupsSignature;
 // A score engraved on real pages (PageFormat from notemus_core): what
 // PagedScoreView shows with a pageFormat, what PdfExporter.exportPages
 // prints, and the PNG export per page.

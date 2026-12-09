@@ -11,6 +11,67 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Chords are beamed: an eighth-note chord is a beat of its beam group, with
   its stem from the far notehead to the beam and the beam clear of its near
   notehead, instead of a flag of its own. See the `notemus_core` changelog.
+### Changed — dynamics, hairpins, text and lyrics are placed against the notes
+
+- Dynamics, hairpins, expression and tempo text, rehearsal marks and lyrics
+  are no longer drawn at fixed offsets from the staff. `StaffRenderer` records
+  the exact ink of everything else it draws (glyph boxes from SMuFL, beams at
+  their slope, slurs along their curve, ledger lines, articulations, tuplet
+  brackets) and places each mark clear of it, moving it away from the staff
+  (and, on a grand staff, keeping it clear of the neighbouring staff too).
+  Dynamics and hairpins of a passage share one line, hairpins stop short of
+  the dynamics they connect, text above the staff stacks outward (expression,
+  tempo, rehearsal), and every lyric verse stays one straight line across the
+  system, below the dynamics. On a staff with lyrics, dynamics, hairpins and
+  expression text go above the staff (Gould), even when the source placed
+  them below. The rules and their sources are in
+  `doc/engraving/placement.md`.
+- New `MusicScoreTheme.markPlacement` (`MarkPlacementStyle`): turn the
+  placement off, follow the source's placement on sung staves, put lyrics
+  above the dynamics, or change the paddings, the alignment distance and how
+  far a squeezed mark may slide sideways.
+- Marks the source does not print (`print-object="no"`, a bare MusicXML
+  `<sound tempo>`) are no longer drawn; see `notemus_core`.
+
+### Fixed — slurs and ties clear the notes between their ends
+
+- Slurs and ties are shaped against the ink actually drawn on their staff
+  (noteheads, stems, beams, flags, accidentals, dots, articulations, rests,
+  ledger lines, tuplet brackets), recorded while the notes are painted. A
+  slur keeps 0.2 staff spaces of white from that ink; its ends attach at the
+  notehead, or at the stem end when the stem is on the slur's side, and clear
+  the articulations there. The rules and their sources (Gould, Ross,
+  Chlapik, SMuFL) are in `doc/engraving/slurs-and-ties.md`.
+- A slur's side follows the stems of all its notes (mixed stems above) or,
+  in polyphony, the voice. Chord ties fan out from the outer notes and inner
+  ties sit beside the heads; a tie's middle sits in a space rather than on a
+  staff line, and a tie stops short of a dot or an accidental in its path.
+- A slur between the two staves of a keyboard part is drawn as one curve
+  instead of two halves running to the edges of the system; slurs and ties
+  that start or end on a note inside a tuplet are drawn; a note after a clef
+  change gets its slur at the right height.
+- Goldens with slurs or ties change on purpose.
+### Changed — the engraving bench measures collisions on exact shapes
+
+- `tool/engraving_bench` paints each score once through `DisplayListCanvas`
+  instead of eleven times with single-category themes. Collisions are now
+  overlaps of the real ink (glyph outlines, filled paths, stroked lines, text
+  glyphs) between score elements, applied the same way to Verovio's SVG, and
+  each one names both elements with part, staff, measure and beat. The
+  report adds per-category totals, the worst files with locations, and a
+  "where to look" list: the 20 largest overlaps per category pair with a
+  cropped picture of the system. The old themed-layer rasters stay available
+  as `--method raster` for one release; `--method both` reports both scales.
+  The spacing metric reads the same recording, so the runner no longer uses
+  the `@visibleForTesting` `GrandStaffPainter.alignedSystem`. The baseline in
+  `doc/engraving-bench/BASELINE.md` is regenerated with both methods.
+
+### Added — `GrandStaffPainter.layoutTimings`
+
+- `GrandStaffPainter.layoutTimings` (a `GrandStaffLayoutTimings`) reports
+  where the constructor's layout time went: measuring, breaking, fitting,
+  finishing and hiding empty staves, in milliseconds. Additive; the layout
+  itself is unchanged.
 
 ### Changed — beam placement follows the engraving rules
 

@@ -27,6 +27,8 @@ import 'primitives/stem_renderer.dart';
 import 'symbol_and_text_renderer.dart';
 import '../text_font.dart';
 import '../lyric_layout.dart';
+import '../deferred_marks.dart';
+import 'package:notemus_core/notemus_core.dart' as core show MarkKind, MarkSide;
 import '../../export/display_list_canvas.dart';
 
 class NoteRenderer extends BaseGlyphRenderer {
@@ -107,6 +109,11 @@ class NoteRenderer extends BaseGlyphRenderer {
     );
   }
 
+  /// Called with every note this renderer draws and the position it was
+  /// drawn at. `StaffRenderer` uses it to find the notes a [Tuplet] draws,
+  /// which are not elements of the staff's own list, for slurs and ties.
+  void Function(Note note, Offset position)? onRendered;
+
   void render(
     Canvas canvas,
     Note note,
@@ -118,6 +125,7 @@ class NoteRenderer extends BaseGlyphRenderer {
     int extraOctaveShift = 0,
     double? dynamicLengthOverride,
   }) {
+    onRendered?.call(note, basePosition);
     _dynamicLengthOverride = dynamicLengthOverride;
     // [extraOctaveShift] is the displacement of the 8va/8vb bracket span the
     // note falls in, resolved by the caller (`StaffRenderer` walks the element
@@ -338,10 +346,31 @@ class NoteRenderer extends BaseGlyphRenderer {
           staffSpace: coordinates.staffSpace,
         );
 
+    // Collected by the staff when it places marks against its ink: the lyric
+    // line is common to the whole system, so it can only be fixed once every
+    // note, beam, slur and dynamic of the system is known.
+    final marks = DeferredMarks.current;
+    final defer = marks != null && marks.collects(canvas);
     for (int verseIndex = 0; verseIndex < syllables.length; verseIndex++) {
       final syllable = syllables[verseIndex];
       final lyricY = firstLineY + verseIndex * lineHeight;
-      _renderSyllable(canvas, syllable, noteX, lyricY, fontSize);
+      if (defer) {
+        marks.add(
+          DeferredMark(
+            kind: core.MarkKind.lyric,
+            side: core.MarkSide.below,
+            scope: (
+              kind: 'lyric',
+              source: syllable,
+              data: {'verse': '${verseIndex + 1}'},
+            ),
+            painter: (canvas, dy) =>
+                _renderSyllable(canvas, syllable, noteX, lyricY + dy, fontSize),
+          ),
+        );
+      } else {
+        _renderSyllable(canvas, syllable, noteX, lyricY, fontSize);
+      }
     }
   }
 

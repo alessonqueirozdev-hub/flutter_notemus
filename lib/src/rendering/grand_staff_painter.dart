@@ -25,12 +25,54 @@ import '../layout/layout_engine.dart';
 import '../smufl/smufl_metadata_loader.dart';
 import '../theme/music_score_theme.dart';
 import 'renderers/bracket_renderer.dart';
+import 'renderers/group_renderer.dart';
+import 'renderers/slur_renderer.dart';
 import 'staff_coordinate_system.dart';
 import 'staff_position_calculator.dart';
 import 'smufl_positioning_engine.dart';
 import 'staff_renderer.dart';
+import 'ink_tracking_canvas.dart';
 import 'tab/tab_staff_renderer.dart';
 import '../export/display_list_canvas.dart';
+
+/// Where the time of a [GrandStaffPainter]'s layout went, stage by stage,
+/// in milliseconds of wall-clock time.
+///
+/// Measured once, in the constructor; see [GrandStaffPainter.layoutTimings].
+/// Reading it costs nothing and changes nothing in the layout.
+@immutable
+class GrandStaffLayoutTimings {
+  const GrandStaffLayoutTimings({
+    required this.measuringMs,
+    required this.breakingMs,
+    required this.fittingMs,
+    required this.finishingMs,
+    required this.hidingEmptyStavesMs,
+  });
+
+  /// Measuring every measure's fixed and elastic width for the line breaker.
+  final double measuringMs;
+
+  /// Choosing the system breaks: the first plan and every re-plan after a
+  /// system that could not be squeezed into the width.
+  final double breakingMs;
+
+  /// Laying out each system's staves on the shared time grid at its spacing
+  /// scale, with the correction steps and justification.
+  final double fittingMs;
+
+  /// Finishing each system (moving unbeamed cross-staff notes to the staff
+  /// they are printed on).
+  final double finishingMs;
+
+  /// Dropping empty staves from systems (near zero unless
+  /// [GrandStaffPainter.hideEmptyStaves] is on).
+  final double hidingEmptyStavesMs;
+
+  /// The sum of the stages.
+  double get totalMs =>
+      measuringMs + breakingMs + fittingMs + finishingMs + hidingEmptyStavesMs;
+}
 
 /// Layout output for one staff in the group.
 class _StaffLayout {
@@ -397,8 +439,29 @@ class GrandStaffPainter extends CustomPainter {
     // the two would compare equal.
     contentSignature = staffGroupsSignature(this.groups);
     _breakAndLayout();
+    final hiding = Stopwatch()..start();
     _hideEmptyStaves();
+    _layoutTimings = GrandStaffLayoutTimings(
+      measuringMs: _ms(_measuring),
+      breakingMs: _ms(_breaking),
+      fittingMs: _ms(_fitting),
+      finishingMs: _ms(_finishing),
+      hidingEmptyStavesMs: _ms(hiding),
+    );
   }
+
+  /// Where the constructor's layout time went, stage by stage (for
+  /// benchmarks and profiling; the engraving bench reports it).
+  GrandStaffLayoutTimings get layoutTimings => _layoutTimings;
+  late final GrandStaffLayoutTimings _layoutTimings;
+
+  static double _ms(Stopwatch watch) => watch.elapsedMicroseconds / 1000.0;
+
+  // Stage clocks of [_breakAndLayout], read once into [layoutTimings].
+  final Stopwatch _measuring = Stopwatch();
+  final Stopwatch _breaking = Stopwatch();
+  final Stopwatch _fitting = Stopwatch();
+  final Stopwatch _finishing = Stopwatch();
 
   // --- Hidden staves ------------------------------------------------------
 
@@ -1333,24 +1396,34 @@ class GrandStaffPainter extends CustomPainter {
     if (n == 0) {
       _ranges = const [(start: 0, end: 0)];
       _scales = const [1.0];
-      _systems = [_finishSystem(_layoutAligned(0, 0, 1.0))];
+      _fitting.start();
+      final layouts = _layoutAligned(0, 0, 1.0);
+      _fitting.stop();
+      _finishing.start();
+      _systems = [_finishSystem(layouts)];
+      _finishing.stop();
       return;
     }
 
+    _measuring.start();
     final spans = _measureSpans();
+    _measuring.stop();
     final width = _lineWidth;
     final ranges = <({int start, int end})>[];
     final scales = <double>[];
     final systems = <List<_StaffLayout>>[];
 
+    _breaking.start();
     var lines = SystemBreaker.breakSystems(
       spans,
       width,
       options: _breakerOptions,
     );
+    _breaking.stop();
     var k = 0;
     while (k < lines.length) {
       final line = lines[k];
+      _fitting.start();
       final fitted = _fitSystem(
         line,
         spans,
@@ -1358,18 +1431,23 @@ class GrandStaffPainter extends CustomPainter {
         isLast: line.end == n - 1,
         previousScale: scales.isEmpty ? null : scales.last,
       );
+      _fitting.stop();
       if (fitted == null) {
         // Too wide even squeezed: break in front of its last measure and
         // plan the rest of the score again.
+        _breaking.start();
         lines = [
           ...lines.sublist(0, k),
           ..._replan(spans, line.start, line.end, width),
         ];
+        _breaking.stop();
         continue;
       }
       ranges.add((start: line.start, end: line.end));
       scales.add(fitted.scale);
+      _finishing.start();
       systems.add(_finishSystem(fitted.layouts));
+      _finishing.stop();
       k++;
     }
     _ranges = ranges;
@@ -1958,37 +2036,182 @@ class GrandStaffPainter extends CustomPainter {
     // page made a 40-page score paint 40 times over. A system's ink can reach
     // past its block (ledger lines, lyrics), so one block either side stays.
     final clip = canvas.getLocalClipBounds();
+    // The last staff of the system painted just before, and its y: the marks
+    // above the next system's first staff keep clear of its ink (the gap
+    // between systems is fixed, like the one between staves). A system the
+    // clip skips leaves no ceiling; it is then out of view anyway.
+    ({PendingStaffMarks marks, double y})? previousLast;
     for (var sysIdx = 0; sysIdx < _systems.length; sysIdx++) {
       final layouts = _systems[sysIdx];
-      if (layouts.isEmpty) continue;
+      if (layouts.isEmpty) {
+        previousLast = null;
+        continue;
+      }
       final blockTop = _systemTop(sysIdx);
       if (blockTop + 2 * systemBlockHeight < clip.top ||
           blockTop - systemBlockHeight > clip.bottom) {
+        previousLast = null;
         continue;
       }
       canvas.save();
       canvas.translate(0, _systemTop(sysIdx));
       final rec = DisplayListCanvas.of(canvas);
       rec?.beginElement('system', data: {'system': '$sysIdx'});
-      _paintSystem(canvas, size, layouts, baseline0, system: sysIdx);
+      final last = _paintSystem(
+        canvas,
+        size,
+        layouts,
+        baseline0,
+        system: sysIdx,
+        ceiling: previousLast,
+      );
+      previousLast = last == null
+          ? null
+          : (
+              marks: last,
+              y: _systemTop(sysIdx) + _rowOffset(sysIdx, layouts.length - 1),
+            );
       rec?.endElement();
       canvas.restore();
     }
   }
 
-  void _paintSystem(
+  /// Slurs of [system] that start on one staff and end on another staff of
+  /// the same braced part (a piano's two hands).
+  ///
+  /// Each staff only sees its own notes, so such a slur reaches each of them
+  /// as an unmatched boundary, the same as a slur broken by a line break.
+  /// A start on one staff is paired with the first later end of the same
+  /// number on another staff of the same braced group.
+  List<
+    ({
+      int startRow,
+      PositionedElement start,
+      int endRow,
+      PositionedElement end,
+      int number,
+    })
+  >
+  _crossStaffSlurs(List<_StaffLayout> layouts, int system) {
+    if (layouts.length < 2) return const [];
+    // Braced group of every row (null outside a brace).
+    final groupOfStaff = <int?>[];
+    for (var g = 0; g < groups.length; g++) {
+      final braced =
+          groups[g].bracket == BracketType.brace && groups[g].staves.length > 1;
+      for (var k = 0; k < groups[g].staves.length; k++) {
+        groupOfStaff.add(braced ? g : null);
+      }
+    }
+    int? groupOfRow(int row) {
+      final real = _realStaff(system, row);
+      return real < groupOfStaff.length ? groupOfStaff[real] : null;
+    }
+
+    final starts = <({int row, PositionedElement element, int number})>[];
+    final ends = <({int row, PositionedElement element, int number})>[];
+    for (var row = 0; row < layouts.length; row++) {
+      if (groupOfRow(row) == null || _rowTab(system, row) != null) continue;
+      final open = <int, PositionedElement>{};
+      for (final positioned in SlurRenderer.inReadingOrder(
+        layouts[row].elements,
+      )) {
+        final element = positioned.element;
+        if (element is! Note && element is! Chord) continue;
+        for (final event in GroupRenderer.slurEventsOf(element)) {
+          if (event.type == SlurType.start) {
+            open[event.number] = positioned;
+          } else if (event.type == SlurType.end) {
+            if (open.remove(event.number) == null) {
+              ends.add((row: row, element: positioned, number: event.number));
+            }
+          }
+        }
+      }
+      for (final entry in open.entries) {
+        starts.add((row: row, element: entry.value, number: entry.key));
+      }
+    }
+    if (starts.isEmpty || ends.isEmpty) return const [];
+
+    final pairs =
+        <
+          ({
+            int startRow,
+            PositionedElement start,
+            int endRow,
+            PositionedElement end,
+            int number,
+          })
+        >[];
+    final used = <int>{};
+    for (final start in starts) {
+      final group = groupOfRow(start.row);
+      var best = -1;
+      for (var k = 0; k < ends.length; k++) {
+        if (used.contains(k)) continue;
+        final end = ends[k];
+        if (end.row == start.row ||
+            end.number != start.number ||
+            groupOfRow(end.row) != group ||
+            end.element.position.dx <= start.element.position.dx) {
+          continue;
+        }
+        if (best < 0 ||
+            end.element.position.dx < ends[best].element.position.dx) {
+          best = k;
+        }
+      }
+      if (best < 0) continue;
+      used.add(best);
+      pairs.add((
+        startRow: start.row,
+        start: start.element,
+        endRow: ends[best].row,
+        end: ends[best].element,
+        number: start.number,
+      ));
+    }
+    return pairs;
+  }
+
+  /// Paints one system and returns the floating marks of its last staff
+  /// (placed, so their ink is final), for the next system's ceiling.
+  PendingStaffMarks? _paintSystem(
     Canvas canvas,
     Size size,
     List<_StaffLayout> layouts,
     double baseline0, {
     required int system,
+    ({PendingStaffMarks marks, double y})? ceiling,
   }) {
     // Notes drawn by the cross-staff beam pass (skipped by their home staff).
     final skipPerStaff = [
       for (var i = 0; i < layouts.length; i++) _crossStaffNotesOf(layouts, i),
     ];
 
+    // Slurs whose two ends are on different staves of one keyboard part.
+    final crossSlurs = _crossStaffSlurs(layouts, system);
+    final crossBoundaries = [
+      for (var i = 0; i < layouts.length; i++)
+        Map<MusicalElement, Set<(int, bool)>>.identity(),
+    ];
+    for (final slur in crossSlurs) {
+      crossBoundaries[slur.startRow]
+          .putIfAbsent(slur.start.element, () => {})
+          .add((slur.number, true));
+      crossBoundaries[slur.endRow].putIfAbsent(slur.end.element, () => {}).add((
+        slur.number,
+        false,
+      ));
+    }
+    final renderers = List<StaffRenderer?>.filled(layouts.length, null);
+
     final rec = DisplayListCanvas.of(canvas);
+    // Floating marks (dynamics, text, lyrics) of each staff, placed once every
+    // staff of the system is drawn so the marks between two staves can keep
+    // clear of both.
+    final pending = List<PendingStaffMarks?>.filled(layouts.length, null);
     for (var i = 0; i < layouts.length; i++) {
       canvas.save();
       canvas.translate(0, _rowOffset(system, i));
@@ -2020,7 +2243,7 @@ class GrandStaffPainter extends CustomPainter {
         metadata: metadata,
         theme: theme,
       );
-      renderer.renderStaff(
+      pending[i] = renderer.collectStaff(
         canvas,
         layouts[i].elements,
         size,
@@ -2031,15 +2254,134 @@ class GrandStaffPainter extends CustomPainter {
         skipNotes: skipPerStaff[i],
         // Bar numbers belong to the SYSTEM, so only the top staff prints them.
         renderMeasureNumbers: i == 0 && showMeasureNumbers,
+        crossStaffSlurBoundaries: crossBoundaries[i],
+        // Ties and slurs wait until every staff's notes are drawn, so each
+        // can see the staves next to it.
+        deferCurves: true,
+      );
+      renderers[i] = renderer;
+      rec?.endElement();
+      canvas.restore();
+    }
+
+    for (var i = 0; i < layouts.length; i++) {
+      final renderer = renderers[i];
+      if (renderer == null) continue;
+      canvas.save();
+      canvas.translate(0, _rowOffset(system, i));
+      rec?.beginElement(
+        'staff',
+        data: {'staff': '${_staffIndices?[system][i] ?? i}'},
+      );
+      // The curves' ink joins the staff's ink profile: the floating marks are
+      // placed after them, around them.
+      final ink = pending[i]?.ink;
+      renderer.renderDeferredCurves(
+        ink == null
+            ? canvas
+            : InkTrackingCanvas(
+                inner: canvas,
+                metadata: metadata,
+                profile: ink,
+                resolution: staffSpace / 4,
+              ),
+        neighbours: [
+          for (final j in [i - 1, i + 1])
+            if (j >= 0 && j < layouts.length && renderers[j] != null)
+              (renderers[j]!, _rowOffset(system, j) - _rowOffset(system, i)),
+        ],
       );
       rec?.endElement();
       canvas.restore();
     }
 
-    // Cross-staff beam groups, drawn after the staves so the beam sits between.
+    // Cross-staff slurs, drawn once the ink of both staves is known.
+    for (final slur in crossSlurs) {
+      final from = renderers[slur.startRow];
+      final to = renderers[slur.endRow];
+      if (from == null || to == null) continue;
+      canvas.save();
+      canvas.translate(0, _rowOffset(system, slur.startRow));
+      rec?.beginElement('slur', data: {'crossStaff': 'true'});
+      final slurInk = InkTrackingCanvas(
+        inner: canvas,
+        metadata: metadata,
+        resolution: staffSpace / 4,
+      );
+      from.slurRenderer.renderCrossStaffSlur(
+        canvas: slurInk,
+        start: slur.start,
+        end: slur.end,
+        endStaff: to.slurRenderer,
+        endOffset:
+            _rowOffset(system, slur.endRow) - _rowOffset(system, slur.startRow),
+        startClef: from.currentClef ?? Clef(clefType: ClefType.treble),
+        endClef: to.currentClef ?? Clef(clefType: ClefType.treble),
+        color: theme.slurColor ?? theme.noteheadColor,
+      );
+      rec?.endElement();
+      canvas.restore();
+      // The slur crosses the gap: every staff's profile gets its ink.
+      for (var i = 0; i < layouts.length; i++) {
+        final ink = pending[i]?.ink;
+        if (ink == null) continue;
+        final dy = _rowOffset(system, i) - _rowOffset(system, slur.startRow);
+        for (final b in slurInk.boxes) {
+          ink.addLTRB(b.left, b.top - dy, b.right, b.bottom - dy);
+        }
+      }
+    }
+
+    // Cross-staff beam groups, drawn after the staves so the beam sits
+    // between. Their notes, stems and beams live in the gap where the marks
+    // between the staves go, so their ink is recorded into every staff's
+    // profile (in that staff's coordinates) before any mark is placed.
+    final crossInk = InkTrackingCanvas(
+      inner: canvas,
+      metadata: metadata,
+      resolution: staffSpace / 4,
+    );
     rec?.beginElement('beam', data: {'crossStaff': 'true'});
-    _drawCrossStaffBeams(canvas, baseline0, layouts, system);
+    _drawCrossStaffBeams(crossInk, baseline0, layouts, system);
     rec?.endElement();
+    if (crossInk.boxes.isNotEmpty) {
+      for (var i = 0; i < layouts.length; i++) {
+        final ink = pending[i]?.ink;
+        if (ink == null) continue;
+        final dy = _rowOffset(system, i);
+        for (final b in crossInk.boxes) {
+          ink.addLTRB(b.left, b.top - dy, b.right, b.bottom - dy);
+        }
+      }
+    }
+
+    // Top to bottom, so a staff's marks above it see the marks the staff
+    // over it has just placed below itself.
+    for (var i = 0; i < layouts.length; i++) {
+      final marks = pending[i];
+      if (marks == null) continue;
+      canvas.save();
+      canvas.translate(0, _rowOffset(system, i));
+      rec?.beginElement(
+        'staff',
+        data: {'staff': '${_staffIndices?[system][i] ?? i}'},
+      );
+      marks.finish(
+        canvas,
+        below: i + 1 < layouts.length ? pending[i + 1] : null,
+        belowOffset: i + 1 < layouts.length
+            ? _rowOffset(system, i + 1) - _rowOffset(system, i)
+            : 0.0,
+        above: i > 0 ? pending[i - 1] : ceiling?.marks,
+        aboveOffset: i > 0
+            ? _rowOffset(system, i) - _rowOffset(system, i - 1)
+            : ceiling == null
+            ? 0.0
+            : _systemTop(system) + _rowOffset(system, 0) - ceiling.y,
+      );
+      rec?.endElement();
+      canvas.restore();
+    }
 
     // Vertical extent of the system: top line of the first staff to the bottom
     // line of the last staff (staff lines span 4 staff spaces around baseline).
@@ -2124,6 +2466,7 @@ class GrandStaffPainter extends CustomPainter {
       canvas.drawLine(Offset(leftX, topY), Offset(leftX, bottomY), paint);
       rec?.endElement();
     }
+    return pending.isEmpty ? null : pending.last;
   }
 
   /// Runs of staves whose barlines are drawn as one line: all of them when no

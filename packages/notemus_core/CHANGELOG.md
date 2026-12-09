@@ -14,6 +14,40 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   where a chord's stem starts. Without a voice forcing it, a group's stem
   direction counts every notehead of its chords.
 
+### Added — placement data for floating marks
+
+- `Dynamic.placement` (above/below, null = the engraver decides) and
+  `Dynamic.visible`, `TempoMark.visible`, `MusicText.visible` (false for a
+  mark kept for playback but not printed).
+- `InkProfile`, `FloatingMark`, `MarkPlacer` and `MarkPlacementMetrics`
+  (`src/layout/mark_placement.dart`): the pure-Dart placement of dynamics,
+  hairpins, text and lyrics against a staff's ink, used by flutter_notemus.
+
+### Fixed — MusicXML directions
+
+- A `<direction>` goes to the staff its `<staff>` names: in a two-staff part
+  every direction used to be added to both staves, so each dynamic of a piano
+  part was printed twice.
+- Dynamics and expression text are filed in front of the next note of their
+  own voice at the same time, instead of at the current end of voice 1 (a
+  left-hand "p" written after a `<backup>` landed on the barline).
+- `placement` and `print-object="no"` are read; a bare `<sound tempo>` gives
+  a `TempoMark` that is not printed, and a metronome mark with the words
+  around it in one `<direction>` ("Allegretto. (" q = 96 ")") gives one
+  `TempoMark` with both.
+- The MusicXML exporter writes `Dynamic.placement` and marks a hidden tempo
+  `print-object="no"`. MEI `@place` on `<dynam>`/`<hairpin>` and the JSON
+  model fields `placement`/`visible` are read.
+
+### Added — slur and tie shaping against ink (internal)
+
+- `SlurShaper` (in `lib/src/layout/slur_shaper.dart`, not exported) shapes
+  slurs and ties against an `InkObstacleMap` of the ink between their ends:
+  a cubic Bézier whose height follows the span, an endpoint pass, a slope
+  limit, and an obstacle pass that moves the control points (or, near an
+  end, the end) outward until a minimum clearance holds, keeping the curve
+  convex. Ties are shortened past dots and accidentals and kept off staff
+  lines. Used by `flutter_notemus`; see `doc/engraving/slurs-and-ties.md`.
 ### Changed — beam placement
 
 - `BeamAnalyzer` places the primary beam with a scored search on a
