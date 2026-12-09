@@ -13,6 +13,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:notemus_core/notemus_core.dart' as core;
 
+import '../rendering/ink_probe_canvas.dart';
 import '../rendering/ink_tracking_canvas.dart';
 
 /// Paints [painter] at [offset] on [canvas].
@@ -27,13 +28,21 @@ void paintTextPainter(
   Offset offset, {
   String? glyphName,
 }) {
-  // Unwrap ink tracking (see `InkTrackingCanvas`), recording the text's ink
-  // box on the way, then paint on whatever it wraps.
-  while (canvas is InkTrackingCanvas) {
+  // Unwrap the ink recorders (`InkProbeCanvas` for slurs, `InkTrackingCanvas`
+  // for the floating marks), recording the text's ink on the way, then paint
+  // on whatever they wrap.
+  if (canvas is InkProbeCanvas) {
+    canvas.recordTextPainter(painter, offset, glyphName);
+    paintTextPainter(canvas.delegate, painter, offset, glyphName: glyphName);
+    return;
+  }
+  if (canvas is InkTrackingCanvas) {
     canvas.recordText(painter, offset, glyphName: glyphName);
     final inner = canvas.inner;
-    if (inner == null) return;
-    canvas = inner;
+    if (inner != null) {
+      paintTextPainter(inner, painter, offset, glyphName: glyphName);
+    }
+    return;
   }
   if (canvas is DisplayListCanvas) {
     canvas.drawTextPainter(painter, offset, glyphName: glyphName);
@@ -106,15 +115,12 @@ class DisplayListCanvas implements Canvas {
   }
 
   /// The recorder [canvas] is, or null for a real canvas.
-  static DisplayListCanvas? of(Canvas canvas) {
-    var c = canvas;
-    while (c is InkTrackingCanvas) {
-      final inner = c.inner;
-      if (inner == null) return null;
-      c = inner;
-    }
-    return c is DisplayListCanvas ? c : null;
-  }
+  static DisplayListCanvas? of(Canvas canvas) => switch (canvas) {
+    DisplayListCanvas() => canvas,
+    InkProbeCanvas(:final delegate) => of(delegate),
+    InkTrackingCanvas(:final inner?) => of(inner),
+    _ => null,
+  };
 
   /// Number of recorders currently open (see [newPath]).
   static int _recording = 0;

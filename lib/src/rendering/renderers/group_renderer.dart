@@ -488,15 +488,21 @@ class GroupRenderer {
     }
   }
 
-  /// Identifica grupos de notes ligadas by slurs (público for SlurRenderer)
   /// Slur boundary events on an element. Uses the numbered [Note.slurs] when
   /// present (concurrent slurs); otherwise synthesizes a single number-0 event
   /// from the unnumbered [Note.slur]/[Chord.slur].
+  ///
+  /// A chord reports the numbered events of its notes. It used to report one
+  /// number-0 event, so a slur from a chord to a single note (number 1) never
+  /// found its end and was drawn as two halves running to the edges of the
+  /// system. Ends come before starts: a slur cannot start and end on one
+  /// element, so an element carrying both closes one slur and opens the next.
+  ///
   /// Public so `SlurRenderer` can pair slur boundaries with exactly the same
   /// rule when it looks for spans broken by a system break.
   static List<SlurEvent> slurEventsOf(dynamic element) {
     if (element is Note) {
-      if (element.slurs.isNotEmpty) return element.slurs;
+      if (element.slurs.isNotEmpty) return _endsFirst(element.slurs);
       if (element.slur == SlurType.start) {
         return const [SlurEvent(number: 0, type: SlurType.start)];
       }
@@ -506,6 +512,14 @@ class GroupRenderer {
       return const [];
     }
     if (element is Chord) {
+      final numbered = <SlurEvent>[];
+      final seen = <(int, SlurType)>{};
+      for (final note in element.notes) {
+        for (final event in note.slurs) {
+          if (seen.add((event.number, event.type))) numbered.add(event);
+        }
+      }
+      if (numbered.isNotEmpty) return _endsFirst(numbered);
       SlurType? s = element.slur;
       s ??= element.notes
           .map((n) => n.slur)
@@ -518,6 +532,16 @@ class GroupRenderer {
       }
     }
     return const [];
+  }
+
+  static List<SlurEvent> _endsFirst(List<SlurEvent> events) {
+    if (events.length < 2) return events;
+    return [
+      for (final e in events)
+        if (e.type == SlurType.end) e,
+      for (final e in events)
+        if (e.type != SlurType.end) e,
+    ];
   }
 
   /// Matches slur starts to ends by number (a stack/map keyed by slur number),

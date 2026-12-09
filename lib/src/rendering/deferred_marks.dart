@@ -22,6 +22,7 @@ import '../export/display_list_canvas.dart';
 import '../../core/core.dart' show TextPlacement;
 import '../smufl/smufl_metadata_loader.dart';
 import '../theme/mark_placement_style.dart';
+import 'ink_probe_canvas.dart';
 import 'ink_tracking_canvas.dart';
 
 /// Paints a mark on [canvas], moved down by [dy] (up when negative).
@@ -125,7 +126,16 @@ class DeferredMarks {
   double lyricDy = 0.0;
 
   /// Whether a renderer drawing on [canvas] should hand its mark over.
-  bool collects(Canvas canvas) => identical(canvas, target);
+  ///
+  /// The staff renderer may wrap [target] in the slurs' `InkProbeCanvas`
+  /// before handing it to the renderers; the probe is looked through.
+  bool collects(Canvas canvas) {
+    var c = canvas;
+    while (c is InkProbeCanvas) {
+      c = c.delegate;
+    }
+    return identical(c, target);
+  }
 
   /// Collects [mark]. A renderer that moved the canvas before reporting it
   /// (a `translate` around a group) gets the same move when it is painted.

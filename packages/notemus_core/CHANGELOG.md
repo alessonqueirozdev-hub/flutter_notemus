@@ -29,6 +29,15 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - The MusicXML exporter writes `Dynamic.placement` and marks a hidden tempo
   `print-object="no"`.
 
+### Added — slur and tie shaping against ink (internal)
+
+- `SlurShaper` (in `lib/src/layout/slur_shaper.dart`, not exported) shapes
+  slurs and ties against an `InkObstacleMap` of the ink between their ends:
+  a cubic Bézier whose height follows the span, an endpoint pass, a slope
+  limit, and an obstacle pass that moves the control points (or, near an
+  end, the end) outward until a minimum clearance holds, keeping the curve
+  convex. Ties are shortened past dots and accidentals and kept off staff
+  lines. Used by `flutter_notemus`; see `doc/engraving/slurs-and-ties.md`.
 ### Changed — beam placement
 
 - `BeamAnalyzer` places the primary beam with a scored search on a
