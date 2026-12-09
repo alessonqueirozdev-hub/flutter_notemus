@@ -11,6 +11,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Chords are beamed: an eighth-note chord is a beat of its beam group, with
   its stem from the far notehead to the beam and the beam clear of its near
   notehead, instead of a flag of its own. See the `notemus_core` changelog.
+
 ### Changed — dynamics, hairpins, text and lyrics are placed against the notes
 
 - Dynamics, hairpins, expression and tempo text, rehearsal marks and lyrics
