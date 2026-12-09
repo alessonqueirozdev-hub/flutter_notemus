@@ -553,8 +553,9 @@ class SMuFLPositioningEngine {
   /// longest stem of a group without shortening the shortest one below
   /// [minimumStemLengthSpaces] is to steepen the beam, and a group with an
   /// inner peak (measured: staff positions -2, +5, -2 give 3.50 / 7.00 / 3.50)
-  /// cannot be helped by any slope at all. `BeamAnalyzer` steepens as far as
-  /// the minimum allows and stops there; the residual case is handled upstream
+  /// cannot be helped by any slope at all. `BeamAnalyzer.placeBeam` prefers a
+  /// steeper slant, within the width limit, when a stem would pass this; the
+  /// residual case is handled upstream
   /// by `BeamGrouper.kMaximumBeamAmbitusSteps`, which never lets an automatic
   /// group span more than twelve diatonic steps in the first place.
   double maximumStemLengthSpaces({required int beamCount}) {
@@ -565,10 +566,10 @@ class SMuFLPositioningEngine {
 
   /// Calculates the ideal beam height at the position of the first note.
   ///
-  /// This is only the INITIAL placement of the beam line; it looks at the
-  /// extreme notes of the group and does not guarantee a minimum length for
-  /// every stem. The caller is expected to run the fit-and-shift pass against
-  /// [minimumStemLengthSpaces] afterwards (see `BeamAnalyzer`).
+  /// This is only a rough placement from the extreme notes of the group; it
+  /// does not guarantee a minimum length for every stem. Beams are placed by
+  /// `BeamAnalyzer.placeBeam`; this remains for the fallback beam drawer
+  /// (`GroupRenderer`), which runs only without a layout engine.
   double calculateBeamHeight({
     required int staffPosition,
     required bool stemUp,

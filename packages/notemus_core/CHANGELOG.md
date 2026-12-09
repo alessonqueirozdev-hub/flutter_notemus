@@ -15,6 +15,29 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   end, the end) outward until a minimum clearance holds, keeping the curve
   convex. Ties are shortened past dots and accidentals and kept off staff
   lines. Used by `flutter_notemus`; see `doc/engraving/slurs-and-ties.md`.
+### Changed — beam placement
+
+- `BeamAnalyzer` places the primary beam with a scored search on a
+  quarter-space grid (`placeBeam`): slant from `idealSlantSpaces` (Gould's
+  interval table, horizontal for concave, equal-ended and alternating groups,
+  at most `kMaximumBeamSlope` of the width), every stem at least
+  `minimumStemLengthSpaces`, the nearest note at the standard length, notes
+  far outside the staff reaching the middle line, and every beam level that
+  touches the staff quantized (`isQuantizedBeamCentre`: straddle, sit or
+  hang). The rules are in `doc/engraving/beams.md`.
+- `analyzeAdvancedBeamGroup` takes an optional `stemDirection` and
+  `obstacles` (`BeamObstacle`: another voice's noteheads and rests the beam
+  must clear); the layout passes both for groups in polyphonic bars, and
+  tracks open groups per voice. `RestGlyphs.staffPositionFor` is the rest
+  position rule `RestRenderer` draws with.
+- `BeamGrouper` puts chords on the beaming timeline as boundaries.
+
+### Fixed — `overrideNoteX` moves the beam ends with the note
+
+- `LayoutEngine.overrideNoteX` also moves the end of every
+  `AdvancedBeamGroup` anchored on the note (the left end on its first note,
+  the right end on its last), so a caller that moves notes after layout no
+  longer leaves a sloped beam extrapolated away from its stems.
 
 ### Added — LilyPond import and export
 
