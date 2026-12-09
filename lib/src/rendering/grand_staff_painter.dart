@@ -1978,8 +1978,6 @@ class GrandStaffPainter extends CustomPainter {
     }
   }
 
-  static const bool _neighbourInk = bool.fromEnvironment('EXP_NEIGHBOUR');
-
   /// Slurs of [system] that start on one staff and end on another staff of
   /// the same braced part (a piano's two hands).
   ///
@@ -2154,14 +2152,14 @@ class GrandStaffPainter extends CustomPainter {
         crossStaffSlurBoundaries: crossBoundaries[i],
         // Ties and slurs wait until every staff's notes are drawn, so each
         // can see the staves next to it.
-        deferCurves: _neighbourInk,
+        deferCurves: true,
       );
       renderers[i] = renderer;
       rec?.endElement();
       canvas.restore();
     }
 
-    for (var i = 0; i < layouts.length && _neighbourInk; i++) {
+    for (var i = 0; i < layouts.length; i++) {
       final renderer = renderers[i];
       if (renderer == null) continue;
       canvas.save();

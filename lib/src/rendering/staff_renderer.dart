@@ -386,9 +386,7 @@ class StaffRenderer {
           element is Chord ||
           element is Rest ||
           element is Tuplet;
-      probe.softRecording =
-          const bool.fromEnvironment('EXP_SOFT') &&
-          (element is Dynamic || element is MusicText);
+      probe.softRecording = (element is Dynamic || element is MusicText);
       drawnInTuplet = element is Tuplet
           ? (tupletContents[elements[i]] = [])
           : null;

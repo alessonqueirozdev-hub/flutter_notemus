@@ -28,14 +28,19 @@ beam is boxed where it is. The result is an `InkObstacleMap`: noteheads,
 stems, flags, beams, accidentals, augmentation dots, articulations,
 ornaments, rests, ledger lines, tuplet brackets and numbers.
 
-Left out on purpose:
+Recorded as **soft marks** instead:
 
-* dynamics and hairpins: a slur is placed closer to the notes than the
-  dynamics, which are placed around it (Gould p.105);
-* words (lyrics, directions, tempo), clefs, key and time signatures, pedal
-  marks, segni and codas;
-* staff lines: slurs and ties cross them freely (ties avoid them for
-  legibility, see below).
+* dynamics, hairpins and words (lyrics, directions): a slur is placed closer
+  to the notes than the dynamics, which are placed around it (Gould p.105),
+  so a slur never climbs over them; where its arch reaches into one, the arch
+  is made flatter, as long as the hard clearances above still hold;
+* the notes of the staves above and below (a grand staff draws every staff's
+  notes first and the curves after), treated the same way: a slur whose arch
+  would reach into the next staff is flattened rather than lifted over it.
+
+Left out: clefs, key and time signatures, pedal marks, segni and codas, and
+staff lines (slurs and ties cross them freely; ties avoid them for
+legibility, see below).
 
 What the probe records never depends on colours, so a theme that hides a
 category paints the same shapes.
@@ -94,7 +99,10 @@ from each end (`controlInset`).
     sample by the amount needed (the two weights are the cubic's Bernstein
     weights at that sample), which makes the curve asymmetric when the music
     rises or falls under it;
-  * repeated until every sample is clear (at most 48 steps).
+  * repeated until every sample is clear (at most 48 steps);
+  * then, where the arch reaches into a soft mark beyond it, the control
+    points are moved back towards the chord in steps of 15% (down to 60% of
+    the minimum height) while every hard clearance still holds.
   When ink close to an end cannot be cleared that way, the pass is run again
   with the control points at an eighth of the span, which lets the curve rise
   faster near the ends.

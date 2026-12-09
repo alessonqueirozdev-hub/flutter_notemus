@@ -54,8 +54,6 @@ class InkProbeCanvas implements Canvas {
   ];
   List<double> get _m => _stack.last;
 
-  static const bool _softMarks = bool.fromEnvironment('EXP_SOFT');
-
   /// Glyphs a slur passes over or under rather than around: dynamics, clefs,
   /// meters, pedal marks, segni and codas.
   static bool excludedGlyph(String name) =>
@@ -164,7 +162,6 @@ class InkProbeCanvas implements Canvas {
     if (glyphName == null) {
       // Words (lyrics, directions, dynamics spelled as text): soft marks,
       // boxed by their text line.
-      if (!_softMarks) return;
       _addLocal(
         offset.dx,
         offset.dy,
@@ -175,7 +172,6 @@ class InkProbeCanvas implements Canvas {
       return;
     }
     final isDynamic = glyphName.startsWith('dynamic');
-    if (isDynamic && !_softMarks) return;
     if (!isDynamic && excludedGlyph(glyphName)) return;
     final box = metadata.getGlyphInfo(glyphName)?.boundingBox;
     final fontSize = painter.text?.style?.fontSize;
