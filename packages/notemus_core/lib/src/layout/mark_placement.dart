@@ -411,8 +411,8 @@ class MarkPlacer {
 
   /// Outward distance for a mark with [range]: the nominal place when it is
   /// clear, further out when its own staff's ink is in the way, closer to the
-  /// staff when the neighbouring staff's ink comes that far, and the middle
-  /// of the gap when there is no clear place at all.
+  /// staff when the neighbouring staff's ink comes that far, and, when there
+  /// is no clear place at all, the height that overlaps the least ink.
   double _choose(
     ({double lo, double hi}) range, {
     List<FloatingMark> marks = const [],

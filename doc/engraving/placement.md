@@ -43,9 +43,18 @@ offset from the staff lines.
    space between two staves is shared: a mark below a staff must also stay
    clear of the ink of the staff under it, and a mark above a staff clear of
    the staff over it (including the marks that staff has just placed below
-   itself). When there is no clear place at all (a run of low ledger notes
-   over a high left hand, say), the mark takes the middle of the gap rather
-   than land on the other staff's notes; the staff gap itself is fixed.
+   itself). The same holds between systems: the marks above a system's first
+   staff clear the last staff of the system before it.
+5. When there is no clear place at all (a run of low ledger notes over a
+   high left hand, say; the staff and system gaps are fixed), the mark is put
+   where it overlaps the least ink: every height between its staff and the
+   far edge of its own ink is tried, counting the columns where it would
+   overlap ink on either staff, and grazing the padding counts for a tenth.
+   The profile keeps every run of ink per column, not only the extremes, so
+   a hole is found too, e.g. the free space between a staff and a slur that
+   hangs under it. A dynamic or a word that still overlaps ink, and is not
+   part of an aligned run, may then slide sideways by up to `maxNudge` (0.6
+   sp) if that clears it.
 
 Unless the staff below (or above) leaves it no room, a mark only ever moves
 away from its staff. Its nominal position (the one flutter_notemus always
