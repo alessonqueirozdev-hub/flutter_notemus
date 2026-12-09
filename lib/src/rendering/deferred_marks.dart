@@ -164,7 +164,7 @@ class DeferredMarks {
     List<({double left, double right})> barlines = const [],
   }) {
     if (marks.isEmpty) return;
-    final measure = (DeferredMark m) {
+    core.Rect2D? measure(DeferredMark m) {
       final probe = InkTrackingCanvas(
         inner: null,
         metadata: metadata,
@@ -172,7 +172,7 @@ class DeferredMarks {
       );
       m.painter(probe, 0.0);
       return probe.bounds;
-    };
+    }
 
     // Dynamics first: the hairpins are trimmed against them.
     for (final m in marks) {

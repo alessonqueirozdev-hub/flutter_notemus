@@ -100,11 +100,10 @@ Future<List<DlItem>> _record(
   Staff staff, {
   MarkPlacementStyle style = const MarkPlacementStyle(),
 }) async {
-  final list =
-      await ScoreSvgExporter(
-        metadata: SmuflMetadata(),
-        theme: MusicScoreTheme(markPlacement: style),
-      ).recordStaff(staff, width: 900, staffSpace: 12);
+  final list = await ScoreSvgExporter(
+    metadata: SmuflMetadata(),
+    theme: MusicScoreTheme(markPlacement: style),
+  ).recordStaff(staff, width: 900, staffSpace: 12);
   return list.items;
 }
 
