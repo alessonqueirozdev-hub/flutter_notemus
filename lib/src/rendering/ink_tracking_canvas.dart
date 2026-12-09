@@ -153,9 +153,8 @@ class InkTrackingCanvas implements Canvas {
   /// Records the ink of text painted with `paintTextPainter`.
   ///
   /// A music glyph gets its exact SMuFL bounding box; other text gets its
-  /// advance width and an ink height of 0.8 em above and 0.25 em below the
-  /// baseline (capitals and ascenders above, descenders below), which is far
-  /// closer to the letters than the paragraph's line box.
+  /// advance width and the height its letters reach (see [_textExtent]),
+  /// which is far closer to the ink than the paragraph's line box.
   void recordText(TextPainter painter, Offset offset, {String? glyphName}) {
     if (!tracking) return;
     final span = painter.text;
@@ -189,12 +188,52 @@ class InkTrackingCanvas implements Canvas {
       }
     }
     if (painter.width <= 0) return;
+    final extent = _textExtent(span?.toPlainText() ?? '');
+    if (extent == null) return;
     _ink(
       offset.dx,
-      baseline - fontSize * 0.8,
+      baseline - fontSize * extent.above,
       offset.dx + painter.width,
-      baseline + fontSize * 0.25,
+      baseline + fontSize * extent.below,
     );
+  }
+
+  /// How far the letters of [text] reach above and below the baseline, in
+  /// ems, from the kind of each character: x-height for plain lowercase,
+  /// ascender height for capitals, digits, ascending letters and brackets,
+  /// more for accented letters, and a descender for g, j, p, q, y, commas
+  /// and brackets. The figures are those of common book faces (x-height
+  /// about 0.5 em, cap height about 0.73, descender about 0.24); they keep a
+  /// lyric syllable like "sa" from claiming the height of "Ä".
+  static ({double above, double below})? _textExtent(String text) {
+    var above = 0.0, below = 0.0;
+    var any = false;
+    for (final rune in text.runes) {
+      final c = String.fromCharCode(rune);
+      if (c.trim().isEmpty) continue;
+      any = true;
+      final lower = c.toLowerCase(), upper = c.toUpperCase();
+      final isLetter = lower != upper;
+      double up;
+      if (rune > 0x7f && isLetter) {
+        up = c == upper ? 0.95 : 0.78;
+      } else if (isLetter && c == upper) {
+        up = 0.76;
+      } else if ('bdfhklt'.contains(c) ||
+          '0123456789()[]{}/|!?\'"&%#@'.contains(c)) {
+        up = 0.78;
+      } else if ('.,;:_'.contains(c)) {
+        up = 0.15;
+      } else if (c == '-' || c == '=' || c == '+' || c == '~') {
+        up = 0.4;
+      } else {
+        up = 0.56;
+      }
+      if (up > above) above = up;
+      final down = 'gjpqy,;()[]{}'.contains(c) ? 0.25 : 0.02;
+      if (down > below) below = down;
+    }
+    return any ? (above: above, below: below) : null;
   }
 
   // --- State -----------------------------------------------------------------
