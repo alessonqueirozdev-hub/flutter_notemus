@@ -21,6 +21,28 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   notes in the model's MIDI (77.30 % before). A file that really is
   overfull is kept as written and its bar is named in a warning. See the `notemus_core` changelog.
 
+### Changed — dynamics, hairpins, text and lyrics are placed against the notes
+
+- Dynamics, hairpins, expression and tempo text, rehearsal marks and lyrics
+  are no longer drawn at fixed offsets from the staff. `StaffRenderer` records
+  the exact ink of everything else it draws (glyph boxes from SMuFL, beams at
+  their slope, slurs along their curve, ledger lines, articulations, tuplet
+  brackets) and places each mark clear of it, moving it away from the staff
+  (and, on a grand staff, keeping it clear of the neighbouring staff too).
+  Dynamics and hairpins of a passage share one line, hairpins stop short of
+  the dynamics they connect, text above the staff stacks outward (expression,
+  tempo, rehearsal), and every lyric verse stays one straight line across the
+  system, below the dynamics. On a staff with lyrics, dynamics, hairpins and
+  expression text go above the staff (Gould), even when the source placed
+  them below. The rules and their sources are in
+  `doc/engraving/placement.md`.
+- New `MusicScoreTheme.markPlacement` (`MarkPlacementStyle`): turn the
+  placement off, follow the source's placement on sung staves, put lyrics
+  above the dynamics, or change the paddings, the alignment distance and how
+  far a squeezed mark may slide sideways.
+- Marks the source does not print (`print-object="no"`, a bare MusicXML
+  `<sound tempo>`) are no longer drawn; see `notemus_core`.
+
 ### Fixed — slurs and ties clear the notes between their ends
 
 - Slurs and ties are shaped against the ink actually drawn on their staff
@@ -1066,7 +1088,6 @@ and ADR-005 — call the newest milestone **2.8.0**, because that is the number 
 carried while it was being built. Same code, same measurements, same commits;
 only the published version number differs, and it differs because pub.dev had
 never seen 2.7.0.
-
 
 ### Milestone: the reconciled 2.7.1 audit — 50 findings, plus 3 at sign-off  *(developed as 2.8.0; never published)*
 

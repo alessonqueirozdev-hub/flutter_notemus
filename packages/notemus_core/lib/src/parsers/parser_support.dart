@@ -802,9 +802,21 @@ class _MeasureCursor {
   /// 1 instead of moving to the front of the next voice's notes, and a
   /// direction read in the middle of voice 2's notes, where voice 1 holds one
   /// long note, goes to voice 2 instead of the end of voice 1.
+  ///
+  /// A dynamic or expression text ([_followsNextNote]) read where this note
+  /// starts goes in front of THIS note, in its voice, whatever the number:
+  /// the "p" written after a `<backup>` for the second voice belongs to that
+  /// voice's first note, and the layout places it with that note.
   void place(int lane, double onset) {
     if (pending.isEmpty) return;
     for (final entry in pending) {
+      if (_followsNextNote(entry.element) &&
+          (entry.at - onset).abs() <= _boundaryTolerance) {
+        voice(lane)
+          ..closeTupletIfPending()
+          ..append(entry.element);
+        continue;
+      }
       if (!_insertAtBoundary(entry.element, entry.at)) {
         voice(lane)
           ..closeTupletIfPending()
@@ -1045,6 +1057,14 @@ bool _isSystemElement(MusicalElement element) {
       element is TimeSignature ||
       element is TempoMark;
 }
+
+/// Marks a MusicXML `<direction>` attaches to the NEXT note of its own voice
+/// (see the `direction` case of `_parseMeasure`). Tempo, rehearsal, octave
+/// and repeat marks keep their old place in voice 1: they belong to the whole
+/// staff or part, and voices 2+ do not lay out system elements.
+bool _followsNextNote(MusicalElement element) =>
+    element is Dynamic ||
+    (element is MusicText && element.type == TextType.expression);
 
 bool _isRhythmicElement(MusicalElement element) {
   return element is Note ||
@@ -2366,6 +2386,8 @@ class _JsonImportParser {
       customText: _asString(map['customText']) ?? _asString(map['text']),
       isHairpin: _asBool(map['isHairpin']) ?? false,
       length: _asDouble(map['length']),
+      placement: _parseTextPlacement(map['placement']),
+      visible: _asBool(map['visible']) ?? true,
     );
   }
 
@@ -2379,6 +2401,7 @@ class _JsonImportParser {
       bpm: _asInt(map['bpm']),
       text: _asString(map['text']),
       showMetronome: _asBool(map['showMetronome']) ?? true,
+      visible: _asBool(map['visible']) ?? true,
     );
   }
 
@@ -2393,6 +2416,7 @@ class _JsonImportParser {
       fontSize: _asDouble(map['fontSize']),
       bold: _asBool(map['bold']),
       italic: _asBool(map['italic']),
+      visible: _asBool(map['visible']) ?? true,
     );
   }
 }
@@ -3146,13 +3170,16 @@ class _MusicXmlImportParser {
         case 'direction':
           // `<staff>` says which staff of a multi-staff part a direction
           // belongs to (absent: the first). It was not read, so a piano's
-          // dynamics, hairpins and texts were imported on BOTH staves.
-          if (staffFilter != null &&
-              (_asInt(_childText(child, 'staff')) ?? 1) != staffFilter) {
-            break;
-          }
+          // dynamics, hairpins and texts were imported on BOTH staves. A
+          // tempo mark belongs to the whole part and is printed over its top
+          // staff, whichever staff the file filed it under.
+          final bool directionHere =
+              staffFilter == null ||
+              (_asInt(_childText(child, 'staff')) ?? 1) == staffFilter;
           for (final element in _parseMusicXmlDirections(child)) {
-            readNonNote(element);
+            if (directionHere || (staffFilter == 1 && element is TempoMark)) {
+              readNonNote(element);
+            }
           }
           break;
         case 'barline':
@@ -3997,15 +4024,29 @@ int _musicXmlStaffLines(Iterable<XmlElement> parts, {int? staffNumber}) {
 
 List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
   final List<MusicalElement> result = <MusicalElement>[];
+  // `placement` is an attribute of the <direction> (and, in MusicXML 4, may be
+  // repeated on the mark itself). Null means "the engraver decides".
+  final TextPlacement? directionPlacement = _musicXmlPlacement(
+    directionElement,
+  );
   for (final directionType in directionElement.findElements('direction-type')) {
     for (final child in directionType.children.whereType<XmlElement>()) {
+      final placement = _musicXmlPlacement(child) ?? directionPlacement;
+      // `print-object="no"`: part of the music, not of the page.
+      final visible = !_musicXmlHidden(child);
       switch (child.name.local) {
         case 'dynamics':
           final dynamicType = _parseDynamicType(
             child.children.whereType<XmlElement>().firstOrNull?.name.local,
           );
           if (dynamicType != null) {
-            result.add(Dynamic(type: dynamicType));
+            result.add(
+              Dynamic(
+                type: dynamicType,
+                placement: placement,
+                visible: visible,
+              ),
+            );
           }
           break;
         case 'words':
@@ -4015,7 +4056,14 @@ List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
           if (repeatType != null) {
             result.add(RepeatMark(type: repeatType, label: text));
           } else {
-            result.add(MusicText(text: text, type: TextType.expression));
+            result.add(
+              MusicText(
+                text: text,
+                type: TextType.expression,
+                placement: placement ?? TextPlacement.above,
+                visible: visible,
+              ),
+            );
           }
           break;
         case 'metronome':
@@ -4025,6 +4073,7 @@ List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
                   _parseDurationType(_childText(child, 'beat-unit')) ??
                   DurationType.quarter,
               bpm: _asInt(_childText(child, 'per-minute')),
+              visible: visible,
             ),
           );
           break;
@@ -4037,7 +4086,9 @@ List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
         case 'rehearsal':
           final text = child.innerText.trim();
           if (text.isNotEmpty) {
-            result.add(MusicText(text: text, type: TextType.rehearsal));
+            result.add(
+              MusicText(text: text, type: TextType.rehearsal, visible: visible),
+            );
           }
           break;
         case 'octave-shift':
@@ -4051,12 +4102,54 @@ List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
           // 'stop' just closes it (ignored here).
           final wtype = _normalizeToken(child.getAttribute('type'));
           if (wtype == 'crescendo') {
-            result.add(Dynamic(type: DynamicType.crescendo, isHairpin: true));
+            result.add(
+              Dynamic(
+                type: DynamicType.crescendo,
+                isHairpin: true,
+                placement: placement,
+                visible: visible,
+              ),
+            );
           } else if (wtype == 'diminuendo' || wtype == 'decrescendo') {
-            result.add(Dynamic(type: DynamicType.diminuendo, isHairpin: true));
+            result.add(
+              Dynamic(
+                type: DynamicType.diminuendo,
+                isHairpin: true,
+                placement: placement,
+                visible: visible,
+              ),
+            );
           }
           break;
       }
+    }
+  }
+
+  // "Lento" and "quarter = 48" written as two <direction-type>s of ONE
+  // <direction> are one tempo indication (Gould: the tempo word, then the
+  // metronome mark beside it). Read as two marks they were both anchored at
+  // the same x and drawn through each other.
+  final words = result.whereType<MusicText>().toList();
+  final tempos = result.whereType<TempoMark>().toList();
+  if (words.isNotEmpty &&
+      tempos.length == 1 &&
+      tempos.single.visible &&
+      tempos.single.text == null &&
+      words.every((w) => w.type == TextType.expression && w.visible)) {
+    // Exporters often wrap the metronome in words of its own: "Allegretto. ("
+    // before it and ")" after. The parentheses are the renderer's to draw.
+    final text = [
+      for (final w in words) w.text.replaceAll(RegExp(r'[()]'), '').trim(),
+    ].where((t) => RegExp(r'[^\s.,;:]').hasMatch(t)).join(' ');
+    final merged = TempoMark(
+      beatUnit: tempos.single.beatUnit,
+      bpm: tempos.single.bpm,
+      text: text.isEmpty ? null : text,
+    );
+    result[result.indexOf(words.first)] = merged;
+    result.remove(tempos.single);
+    for (final w in words.skip(1)) {
+      result.remove(w);
     }
   }
 
@@ -4066,14 +4159,35 @@ List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
   // <metronome> is the notated (graphical) mark and wins.
   //
   // MusicXML defines @tempo as quarter notes per minute, hence the fixed
-  // quarter beat unit.
+  // quarter beat unit. A bare <sound> prints nothing: it is a playback
+  // instruction (a gradual "rit." is often encoded as a run of them), so the
+  // mark is kept for playback and never drawn.
   if (!result.any((element) => element is TempoMark)) {
     final tempo = _musicXmlSoundTempo(directionElement);
-    if (tempo != null) result.add(tempo);
+    if (tempo != null) {
+      result.add(
+        TempoMark(beatUnit: tempo.beatUnit, bpm: tempo.bpm, visible: false),
+      );
+    }
   }
 
   return result;
 }
+
+/// `placement="above"|"below"` of a MusicXML element, or null.
+TextPlacement? _musicXmlPlacement(XmlElement element) {
+  switch (_normalizeToken(element.getAttribute('placement'))) {
+    case 'above':
+      return TextPlacement.above;
+    case 'below':
+      return TextPlacement.below;
+  }
+  return null;
+}
+
+/// True for a MusicXML element marked `print-object="no"`.
+bool _musicXmlHidden(XmlElement element) =>
+    _normalizeToken(element.getAttribute('print-object')) == 'no';
 
 /// [TempoMark] from a `<sound tempo="N">` child of [parent], or `null` when the
 /// element has no usable `@tempo`.

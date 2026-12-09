@@ -14,6 +14,7 @@ import 'package:flutter/painting.dart';
 import 'package:notemus_core/notemus_core.dart' as core;
 
 import '../rendering/ink_probe_canvas.dart';
+import '../rendering/ink_tracking_canvas.dart';
 
 /// Paints [painter] at [offset] on [canvas].
 ///
@@ -27,9 +28,20 @@ void paintTextPainter(
   Offset offset, {
   String? glyphName,
 }) {
+  // Unwrap the ink recorders (`InkProbeCanvas` for slurs, `InkTrackingCanvas`
+  // for the floating marks), recording the text's ink on the way, then paint
+  // on whatever they wrap.
   if (canvas is InkProbeCanvas) {
     canvas.recordTextPainter(painter, offset, glyphName);
     paintTextPainter(canvas.delegate, painter, offset, glyphName: glyphName);
+    return;
+  }
+  if (canvas is InkTrackingCanvas) {
+    canvas.recordText(painter, offset, glyphName: glyphName);
+    final inner = canvas.inner;
+    if (inner != null) {
+      paintTextPainter(inner, painter, offset, glyphName: glyphName);
+    }
     return;
   }
   if (canvas is DisplayListCanvas) {
@@ -106,6 +118,7 @@ class DisplayListCanvas implements Canvas {
   static DisplayListCanvas? of(Canvas canvas) => switch (canvas) {
     DisplayListCanvas() => canvas,
     InkProbeCanvas(:final delegate) => of(delegate),
+    InkTrackingCanvas(:final inner?) => of(inner),
     _ => null,
   };
 
