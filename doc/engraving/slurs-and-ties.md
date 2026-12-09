@@ -105,6 +105,22 @@ from each end (`controlInset`).
   `slurEndpointThickness` at the ends and `slurMidpointThickness` in the
   middle (Bravura: 0.1 and 0.22 sp); the shaper uses the same profile.
 
+### Which notes a slur joins
+
+* Slur starts and ends are matched by their number in **reading order**
+  (system, then left to right). A staff's element list holds a polyphonic bar
+  voice by voice, so in list order a slur that starts in one voice and ends in
+  the other could have its end before its start; it was then drawn as two
+  halves running to the edges of the system.
+* A chord carries the numbered slur events of its notes. It used to carry a
+  single unnumbered one, so a slur from a chord to a single note never found
+  its end (same symptom). On one element, ends are taken before starts.
+* A slur attaches to the outermost note of a chord on its side, whichever
+  note of the chord the file hung it on (ending on an inner note drew it
+  through the notes beyond).
+* Two slurs with the same two ends (a file that puts a slur on several notes
+  of a chord) are drawn once.
+
 ### Slurs across a line break, and across staves
 
 * A slur whose ends are on two systems is two halves (Gould p.109): one from
