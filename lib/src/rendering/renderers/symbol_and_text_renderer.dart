@@ -13,6 +13,8 @@ import '../../theme/music_score_theme.dart';
 import '../staff_coordinate_system.dart';
 import '../text_font.dart';
 import '../../export/display_list_canvas.dart';
+import '../deferred_marks.dart';
+import 'package:notemus_core/notemus_core.dart' as core show MarkKind, MarkSide;
 
 class HairpinGeometry {
   final Offset upperStart;
@@ -91,11 +93,38 @@ class SymbolAndTextRenderer {
     );
   }
 
+  /// Whether [repeatMark] is drawn above the staff (navigation marks and
+  /// repeat instructions) rather than inside it (measure-repeat signs).
+  bool repeatMarkFloats(RepeatMark repeatMark) =>
+      _getRepeatMarkGlyph(repeatMark.type) == null ||
+      _getRepeatMarkY(repeatMark.type) < coordinates.getStaffLineY(5);
+
   void renderRepeatMark(
     Canvas canvas,
     RepeatMark repeatMark,
     Offset basePosition,
   ) {
+    final marks = DeferredMarks.current;
+    if (marks != null &&
+        marks.collects(canvas) &&
+        repeatMarkFloats(repeatMark)) {
+      // Segno, coda and "D.C. al Fine" are directions above the staff: they
+      // are stacked with the tempo and expression text, clear of the notes.
+      marks.add(
+        DeferredMark(
+          kind: core.MarkKind.text,
+          side: core.MarkSide.above,
+          scope: marks.scopeFor('repeat', repeatMark),
+          painter: (canvas, dy) {
+            canvas.save();
+            canvas.translate(0, dy);
+            renderRepeatMark(canvas, repeatMark, basePosition);
+            canvas.restore();
+          },
+        ),
+      );
+      return;
+    }
     final glyphName = _getRepeatMarkGlyph(repeatMark.type);
     if (glyphName == null) {
       final fallbackText = _getRepeatMarkFallbackText(repeatMark.type);
@@ -314,6 +343,21 @@ class SymbolAndTextRenderer {
     double verticalOffset = 0.0,
     double? lengthOverride,
   }) {
+    // `print-object="no"`: kept for playback, never printed.
+    if (!dynamic.visible) return;
+
+    final marks = DeferredMarks.current;
+    if (marks != null && marks.collects(canvas)) {
+      _deferDynamic(
+        marks,
+        dynamic,
+        basePosition,
+        verticalOffset: verticalOffset,
+        lengthOverride: lengthOverride,
+      );
+      return;
+    }
+
     if (dynamic.isHairpin) {
       _renderHairpin(
         canvas,
@@ -360,17 +404,79 @@ class SymbolAndTextRenderer {
     }
   }
 
+  /// Hands a dynamic or hairpin to the staff's [DeferredMarks], to be drawn
+  /// once the ink it has to clear is known.
+  ///
+  /// Side: the source's own placement when it gave one, otherwise below the
+  /// staff, or above it on a sung staff (Gould: the lyrics own the space
+  /// below a vocal line).
+  void _deferDynamic(
+    DeferredMarks marks,
+    Dynamic dynamic,
+    Offset basePosition, {
+    required double verticalOffset,
+    double? lengthOverride,
+  }) {
+    final side = marks.sideForDynamic(dynamic.placement);
+    // Nominal line above the staff, mirroring the one below: the centre of a
+    // dynamic sits 2.5 staff spaces below the bottom line, or 2.2 above the
+    // top line (the letters' descenders face the staff there).
+    final shift = side == core.MarkSide.below
+        ? 0.0
+        : (coordinates.getStaffLineY(5) - coordinates.staffSpace * 2.2) -
+              (coordinates.getStaffLineY(1) + coordinates.staffSpace * 2.5);
+    final scope = marks.scopeFor('dynamic', dynamic);
+    if (dynamic.isHairpin) {
+      late final DeferredMark mark;
+      mark = DeferredMark(
+        kind: core.MarkKind.hairpin,
+        side: side,
+        scope: scope,
+        hairpinStart: basePosition.dx,
+        hairpinLength:
+            dynamic.length ?? lengthOverride ?? coordinates.staffSpace * 6,
+        painter: (canvas, dy) => _renderHairpin(
+          canvas,
+          dynamic,
+          Offset(mark.hairpinStart!, basePosition.dy),
+          verticalOffset: verticalOffset + shift + dy,
+          exactLength: mark.hairpinLength,
+        ),
+      );
+      marks.add(mark);
+      return;
+    }
+    marks.add(
+      DeferredMark(
+        kind: core.MarkKind.dynamic,
+        side: side,
+        scope: scope,
+        painter: (canvas, dy) => renderDynamic(
+          canvas,
+          dynamic,
+          basePosition,
+          verticalOffset: verticalOffset + shift + dy,
+        ),
+      ),
+    );
+  }
+
   void _renderHairpin(
     Canvas canvas,
     Dynamic dynamic,
     Offset basePosition, {
     double verticalOffset = 0.0,
     double? lengthOverride,
+    double? exactLength,
   }) {
-    // Precedence: explicit model length, then the computed span to the next
-    // dynamic/barline, then a 6-SS default stub.
+    // Precedence: a length already resolved against the neighbouring
+    // dynamics, then the explicit model length, then the computed span to the
+    // next dynamic/barline, then a 6-SS default stub.
     final length =
-        dynamic.length ?? lengthOverride ?? coordinates.staffSpace * 6;
+        exactLength ??
+        dynamic.length ??
+        lengthOverride ??
+        coordinates.staffSpace * 6;
     // Fix: Use same Y position that dynamic
     // Fix: LACERDA: Add verticalOffset for avoid overlap
     final hairpinY =
@@ -625,8 +731,43 @@ class SymbolAndTextRenderer {
   }
 
   void renderMusicText(Canvas canvas, MusicText text, Offset basePosition) {
+    if (!text.visible) return;
+    final marks = DeferredMarks.current;
+    if (marks != null &&
+        marks.collects(canvas) &&
+        text.placement != TextPlacement.inside) {
+      marks.add(
+        DeferredMark(
+          kind: switch (text.type) {
+            TextType.rehearsal => core.MarkKind.rehearsal,
+            TextType.tempo => core.MarkKind.tempo,
+            _ => core.MarkKind.text,
+          },
+          side:
+              text.type == TextType.expression ||
+                  text.type == TextType.instruction
+              ? marks.sideForDynamic(text.placement)
+              : text.placement == TextPlacement.below
+              ? core.MarkSide.below
+              : core.MarkSide.above,
+          scope: marks.scopeFor('text', text),
+          painter: (canvas, dy) =>
+              _paintMusicText(canvas, text, basePosition, dy),
+        ),
+      );
+      return;
+    }
+    _paintMusicText(canvas, text, basePosition, 0.0);
+  }
+
+  void _paintMusicText(
+    Canvas canvas,
+    MusicText text,
+    Offset basePosition,
+    double dy,
+  ) {
     final style = _resolveMusicTextStyle(text);
-    final yPosition = _resolveMusicTextY(text);
+    final yPosition = _resolveMusicTextY(text) + dy;
     final position = Offset(basePosition.dx, yPosition);
 
     if (text.type == TextType.rehearsal) {
@@ -696,6 +837,22 @@ class SymbolAndTextRenderer {
     /// one's way sideways.
     double levelOffset = 0.0,
   }) {
+    if (!tempo.visible) return;
+    final marks = DeferredMarks.current;
+    if (marks != null && marks.collects(canvas)) {
+      // The stacking row the layout engine reserved is not used: the placer
+      // stacks the marks against the real ink and each other.
+      marks.add(
+        DeferredMark(
+          kind: core.MarkKind.tempo,
+          side: core.MarkSide.above,
+          scope: marks.scopeFor('tempo', tempo),
+          painter: (canvas, dy) =>
+              renderTempoMark(canvas, tempo, basePosition, levelOffset: -dy),
+        ),
+      );
+      return;
+    }
     final style = _tempoTextStyle();
     final tempoCenterY = _tempoMarkCenterY() - levelOffset;
     var cursorX = basePosition.dx;

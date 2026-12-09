@@ -32,6 +32,7 @@ import 'staff_coordinate_system.dart';
 import 'staff_position_calculator.dart';
 import 'smufl_positioning_engine.dart';
 import 'staff_renderer.dart';
+import 'ink_tracking_canvas.dart';
 import 'tab/tab_staff_renderer.dart';
 import '../export/display_list_canvas.dart';
 
@@ -2036,19 +2037,41 @@ class GrandStaffPainter extends CustomPainter {
     // page made a 40-page score paint 40 times over. A system's ink can reach
     // past its block (ledger lines, lyrics), so one block either side stays.
     final clip = canvas.getLocalClipBounds();
+    // The last staff of the system painted just before, and its y: the marks
+    // above the next system's first staff keep clear of its ink (the gap
+    // between systems is fixed, like the one between staves). A system the
+    // clip skips leaves no ceiling; it is then out of view anyway.
+    ({PendingStaffMarks marks, double y})? previousLast;
     for (var sysIdx = 0; sysIdx < _systems.length; sysIdx++) {
       final layouts = _systems[sysIdx];
-      if (layouts.isEmpty) continue;
+      if (layouts.isEmpty) {
+        previousLast = null;
+        continue;
+      }
       final blockTop = _systemTop(sysIdx);
       if (blockTop + 2 * systemBlockHeight < clip.top ||
           blockTop - systemBlockHeight > clip.bottom) {
+        previousLast = null;
         continue;
       }
       canvas.save();
       canvas.translate(0, _systemTop(sysIdx));
       final rec = DisplayListCanvas.of(canvas);
       rec?.beginElement('system', data: {'system': '$sysIdx'});
-      _paintSystem(canvas, size, layouts, baseline0, system: sysIdx);
+      final last = _paintSystem(
+        canvas,
+        size,
+        layouts,
+        baseline0,
+        system: sysIdx,
+        ceiling: previousLast,
+      );
+      previousLast = last == null
+          ? null
+          : (
+              marks: last,
+              y: _systemTop(sysIdx) + _rowOffset(sysIdx, layouts.length - 1),
+            );
       rec?.endElement();
       canvas.restore();
     }
@@ -2161,12 +2184,15 @@ class GrandStaffPainter extends CustomPainter {
     return pairs;
   }
 
-  void _paintSystem(
+  /// Paints one system and returns the floating marks of its last staff
+  /// (placed, so their ink is final), for the next system's ceiling.
+  PendingStaffMarks? _paintSystem(
     Canvas canvas,
     Size size,
     List<_StaffLayout> layouts,
     double baseline0, {
     required int system,
+    ({PendingStaffMarks marks, double y})? ceiling,
   }) {
     // Notes drawn by the cross-staff beam pass (skipped by their home staff).
     final skipPerStaff = [
@@ -2191,6 +2217,10 @@ class GrandStaffPainter extends CustomPainter {
     final renderers = List<StaffRenderer?>.filled(layouts.length, null);
 
     final rec = DisplayListCanvas.of(canvas);
+    // Floating marks (dynamics, text, lyrics) of each staff, placed once every
+    // staff of the system is drawn so the marks between two staves can keep
+    // clear of both.
+    final pending = List<PendingStaffMarks?>.filled(layouts.length, null);
     for (var i = 0; i < layouts.length; i++) {
       canvas.save();
       canvas.translate(0, _rowOffset(system, i));
@@ -2222,7 +2252,7 @@ class GrandStaffPainter extends CustomPainter {
         metadata: metadata,
         theme: theme,
       );
-      renderer.renderStaff(
+      pending[i] = renderer.collectStaff(
         canvas,
         layouts[i].elements,
         size,
@@ -2253,8 +2283,18 @@ class GrandStaffPainter extends CustomPainter {
         'staff',
         data: {'staff': '${_staffIndices?[system][i] ?? i}'},
       );
+      // The curves' ink joins the staff's ink profile: the floating marks are
+      // placed after them, around them.
+      final ink = pending[i]?.ink;
       renderer.renderDeferredCurves(
-        canvas,
+        ink == null
+            ? canvas
+            : InkTrackingCanvas(
+                inner: canvas,
+                metadata: metadata,
+                profile: ink,
+                resolution: staffSpace / 4,
+              ),
         neighbours: [
           for (final j in [i - 1, i + 1])
             if (j >= 0 && j < layouts.length && renderers[j] != null)
@@ -2281,43 +2321,102 @@ class GrandStaffPainter extends CustomPainter {
       canvas.save();
       canvas.translate(0, _rowOffset(system, slur.startRow));
       rec?.beginElement('slur', data: {'crossStaff': 'true'});
+      final slurInk = InkTrackingCanvas(
+        inner: canvas,
+        metadata: metadata,
+        resolution: staffSpace / 4,
+      );
       if (crossCache != null) {
         if (k < crossCache.length) {
           from.slurRenderer.drawRecordedCurves(
-            canvas,
+            slurInk,
             crossCache[k],
             slurColor: theme.slurColor ?? theme.noteheadColor,
             tieColor: theme.tieColor ?? theme.noteheadColor,
           );
         }
-        rec?.endElement();
-        canvas.restore();
-        continue;
+      } else {
+        final log = <(CubicBezierCurve, bool)>[];
+        from.slurRenderer.drawLog = log;
+        from.slurRenderer.renderCrossStaffSlur(
+          canvas: slurInk,
+          start: slur.start,
+          end: slur.end,
+          endStaff: to.slurRenderer,
+          endOffset:
+              _rowOffset(system, slur.endRow) -
+              _rowOffset(system, slur.startRow),
+          startClef: from.currentClef ?? Clef(clefType: ClefType.treble),
+          endClef: to.currentClef ?? Clef(clefType: ClefType.treble),
+          color: theme.slurColor ?? theme.noteheadColor,
+        );
+        from.slurRenderer.drawLog = null;
+        crossLog!.add(log);
       }
-      final log = <(CubicBezierCurve, bool)>[];
-      from.slurRenderer.drawLog = log;
-      from.slurRenderer.renderCrossStaffSlur(
-        canvas: canvas,
-        start: slur.start,
-        end: slur.end,
-        endStaff: to.slurRenderer,
-        endOffset:
-            _rowOffset(system, slur.endRow) - _rowOffset(system, slur.startRow),
-        startClef: from.currentClef ?? Clef(clefType: ClefType.treble),
-        endClef: to.currentClef ?? Clef(clefType: ClefType.treble),
-        color: theme.slurColor ?? theme.noteheadColor,
-      );
-      from.slurRenderer.drawLog = null;
-      crossLog!.add(log);
       rec?.endElement();
       canvas.restore();
+      // The slur crosses the gap: every staff's profile gets its ink.
+      for (var i = 0; i < layouts.length; i++) {
+        final ink = pending[i]?.ink;
+        if (ink == null) continue;
+        final dy = _rowOffset(system, i) - _rowOffset(system, slur.startRow);
+        for (final b in slurInk.boxes) {
+          ink.addLTRB(b.left, b.top - dy, b.right, b.bottom - dy);
+        }
+      }
     }
     if (crossLog != null) _crossCurveCache[system] = crossLog;
 
-    // Cross-staff beam groups, drawn after the staves so the beam sits between.
+    // Cross-staff beam groups, drawn after the staves so the beam sits
+    // between. Their notes, stems and beams live in the gap where the marks
+    // between the staves go, so their ink is recorded into every staff's
+    // profile (in that staff's coordinates) before any mark is placed.
+    final crossInk = InkTrackingCanvas(
+      inner: canvas,
+      metadata: metadata,
+      resolution: staffSpace / 4,
+    );
     rec?.beginElement('beam', data: {'crossStaff': 'true'});
-    _drawCrossStaffBeams(canvas, baseline0, layouts, system);
+    _drawCrossStaffBeams(crossInk, baseline0, layouts, system);
     rec?.endElement();
+    if (crossInk.boxes.isNotEmpty) {
+      for (var i = 0; i < layouts.length; i++) {
+        final ink = pending[i]?.ink;
+        if (ink == null) continue;
+        final dy = _rowOffset(system, i);
+        for (final b in crossInk.boxes) {
+          ink.addLTRB(b.left, b.top - dy, b.right, b.bottom - dy);
+        }
+      }
+    }
+
+    // Top to bottom, so a staff's marks above it see the marks the staff
+    // over it has just placed below itself.
+    for (var i = 0; i < layouts.length; i++) {
+      final marks = pending[i];
+      if (marks == null) continue;
+      canvas.save();
+      canvas.translate(0, _rowOffset(system, i));
+      rec?.beginElement(
+        'staff',
+        data: {'staff': '${_staffIndices?[system][i] ?? i}'},
+      );
+      marks.finish(
+        canvas,
+        below: i + 1 < layouts.length ? pending[i + 1] : null,
+        belowOffset: i + 1 < layouts.length
+            ? _rowOffset(system, i + 1) - _rowOffset(system, i)
+            : 0.0,
+        above: i > 0 ? pending[i - 1] : ceiling?.marks,
+        aboveOffset: i > 0
+            ? _rowOffset(system, i) - _rowOffset(system, i - 1)
+            : ceiling == null
+            ? 0.0
+            : _systemTop(system) + _rowOffset(system, 0) - ceiling.y,
+      );
+      rec?.endElement();
+      canvas.restore();
+    }
 
     // Vertical extent of the system: top line of the first staff to the bottom
     // line of the last staff (staff lines span 4 staff spaces around baseline).
@@ -2402,6 +2501,7 @@ class GrandStaffPainter extends CustomPainter {
       canvas.drawLine(Offset(leftX, topY), Offset(leftX, bottomY), paint);
       rec?.endElement();
     }
+    return pending.isEmpty ? null : pending.last;
   }
 
   /// Runs of staves whose barlines are drawn as one line: all of them when no
