@@ -166,14 +166,37 @@ void main() {
         .whereType<DlElement>()
         .toSet();
     expect(dynamics.length, greaterThanOrEqualTo(4));
-    // One line: the hairpin's middle and the letters' boxes overlap in y.
-    final boxes = items
-        .where((i) => i.category == DlCategory.dynamic && i.bounds != null)
-        .map((i) => i.bounds!)
-        .toList();
-    final top = boxes.map((b) => b.top).reduce((a, b) => a > b ? a : b);
-    final bottom = boxes.map((b) => b.bottom).reduce((a, b) => a < b ? a : b);
-    expect(top, lessThan(bottom), reason: 'every box crosses one common y');
+    // The p, the hairpin it opens and the f that closes it form one run:
+    // their boxes all cross one common y. (The mp, bars later, may have a
+    // line of its own.)
+    Rect2D? boxOf(bool Function(Dynamic) which) {
+      Rect2D? out;
+      for (final i in items) {
+        final owner = i.ownerOfKind({'dynamic'});
+        final source = owner?.source;
+        final b = i.bounds;
+        if (source is! Dynamic || b == null || !which(source)) continue;
+        out = out == null
+            ? b
+            : Rect2D.fromLTRB(
+                out.left < b.left ? out.left : b.left,
+                out.top < b.top ? out.top : b.top,
+                out.right > b.right ? out.right : b.right,
+                out.bottom > b.bottom ? out.bottom : b.bottom,
+              );
+      }
+      return out;
+    }
+
+    final run = [
+      boxOf((d) => d.type == DynamicType.p),
+      boxOf((d) => d.isHairpin),
+      boxOf((d) => d.type == DynamicType.f),
+    ];
+    expect(run, everyElement(isNotNull));
+    final top = run.map((b) => b!.top).reduce((a, b) => a > b ? a : b);
+    final bottom = run.map((b) => b!.bottom).reduce((a, b) => a < b ? a : b);
+    expect(top, lessThan(bottom), reason: 'p, hairpin and f share a line');
   });
 
   test('text above the staff clears the notes and stacks', () async {
