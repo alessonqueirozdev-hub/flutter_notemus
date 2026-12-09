@@ -3978,7 +3978,9 @@ class LayoutEngine {
           .fold<int>(0, (a, b) => a > b ? a : b);
       return sung > 0 ? staffSpace * (4.0 + 1.1 * sung) : staffSpace * 2.2;
     }
-    if (element is Dynamic) return staffSpace * 4.5;
+    if (element is Dynamic) {
+      return _dynamicAbove(element) ? staffSpace * 2.0 : staffSpace * 4.5;
+    }
     if (element is Rest) return staffSpace * 2.2;
     return staffSpace * 2.0;
   }
@@ -4024,6 +4026,30 @@ class LayoutEngine {
       }
     }
     return 0.0;
+  }
+
+  /// Whether [dynamic] is drawn above the staff: always on a staff that
+  /// carries lyrics (the renderer's default,
+  /// `MarkPlacementStyle.dynamicsAboveVocalStaves`), else its own placement.
+  bool _dynamicAbove(Dynamic dynamic) {
+    if (!dynamic.visible) return false;
+    if (_staffIsSung) return true;
+    return dynamic.placement == TextPlacement.above;
+  }
+
+  late final bool _staffIsSung = staff.measures.any(
+    (measure) =>
+        (measure is MultiVoiceMeasure ? measure.allElements : measure.elements)
+            .any(_isSungElement),
+  );
+
+  static bool _isSungElement(MusicalElement element) {
+    if (element is Note) return element.syllables?.isNotEmpty ?? false;
+    if (element is Chord) {
+      return element.notes.any((n) => n.syllables?.isNotEmpty ?? false);
+    }
+    if (element is Tuplet) return element.elements.any(_isSungElement);
+    return false;
   }
 
   /// Stacking level for each mark that floats ABOVE the staff, per system.
@@ -4085,8 +4111,10 @@ class LayoutEngine {
   /// Deliberately NOT every floating element: dynamics and hairpins live below
   /// the staff, and an octave bracket spans rather than sits.
   bool _floatsAboveStaff(MusicalElement element) {
-    if (element is TempoMark) return true;
+    // A mark that is not printed takes no room.
+    if (element is TempoMark) return element.visible;
     if (element is MusicText) {
+      if (!element.visible) return false;
       switch (element.type) {
         case TextType.lyrics:
         case TextType.dynamics:
@@ -4108,6 +4136,7 @@ class LayoutEngine {
     if (element is Tuplet) {
       return _tupletVerticalReach(element, positioned.position.dy).above;
     }
+    if (element is MusicText && !element.visible) return staffSpace * 2.0;
     if (element is MusicText) {
       final stack = (aboveStaffLevels[element] ?? 0) * aboveStaffLevelHeight;
       switch (element.type) {
@@ -4119,6 +4148,11 @@ class LayoutEngine {
         default:
           return staffSpace * 4.6 + stack;
       }
+    }
+    if (element is TempoMark && !element.visible) return staffSpace * 2.0;
+    if (element is Dynamic) {
+      // Centre 2.2 staff spaces above the top line, plus the letters.
+      return _dynamicAbove(element) ? staffSpace * 5.0 : staffSpace * 2.0;
     }
     if (element is TempoMark) {
       // 5.0 was not enough and never had been: a tempo mark's centre sits 3.95

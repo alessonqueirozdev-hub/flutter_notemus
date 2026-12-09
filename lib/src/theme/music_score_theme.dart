@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../rendering/text_font.dart';
+import 'mark_placement_style.dart';
 import 'tablature_style.dart';
 
 // `MusicTextFont` is the runtime switch behind [MusicScoreTheme.textFontFamily]
@@ -12,6 +13,7 @@ import 'tablature_style.dart';
 // the one theme library the public barrel already exports. (The permanent home
 // for this line is the barrel itself; see the sprint notes.)
 export '../rendering/text_font.dart' show MusicTextFont, kMusicTextFontFallback;
+export 'mark_placement_style.dart';
 export 'tablature_style.dart';
 
 class MusicScoreTheme {
@@ -108,6 +110,10 @@ class MusicScoreTheme {
   /// How tablature staves are drawn (line spacing, rhythm, rests).
   final TablatureStyle tablature;
 
+  /// Where dynamics, hairpins, tempo/expression text and lyrics are placed
+  /// around the staff, and how much room they keep from the notes.
+  final MarkPlacementStyle markPlacement;
+
   const MusicScoreTheme({
     // Cores básicas
     this.staffLineColor = Colors.black,
@@ -166,6 +172,7 @@ class MusicScoreTheme {
     this.textFontFamily,
     this.textFontPackage,
     this.tablature = const TablatureStyle(),
+    this.markPlacement = const MarkPlacementStyle(),
   });
 
   /// Installs [textFontFamily] as the primary of the package-wide text chain.
@@ -289,6 +296,7 @@ class MusicScoreTheme {
     String? textFontFamily,
     String? textFontPackage,
     TablatureStyle? tablature,
+    MarkPlacementStyle? markPlacement,
   }) {
     return MusicScoreTheme(
       staffLineColor: staffLineColor ?? this.staffLineColor,
@@ -329,6 +337,7 @@ class MusicScoreTheme {
       textFontFamily: textFontFamily ?? this.textFontFamily,
       textFontPackage: textFontPackage ?? this.textFontPackage,
       tablature: tablature ?? this.tablature,
+      markPlacement: markPlacement ?? this.markPlacement,
     );
   }
 }

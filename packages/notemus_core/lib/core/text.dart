@@ -115,6 +115,10 @@ class MusicText extends MusicalElement {
   /// gives one (a Guitar Pro chord diagram, a MusicXML `<frame>`).
   final ChordShape? chordShape;
 
+  /// False for text that is part of the music but not printed (MusicXML
+  /// `print-object="no"`). It is never drawn.
+  final bool visible;
+
   MusicText({
     required this.text,
     required this.type,
@@ -124,5 +128,6 @@ class MusicText extends MusicalElement {
     this.bold,
     this.italic,
     this.chordShape,
+    this.visible = true,
   });
 }

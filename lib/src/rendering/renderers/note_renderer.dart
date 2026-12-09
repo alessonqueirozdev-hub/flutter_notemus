@@ -27,6 +27,8 @@ import 'primitives/stem_renderer.dart';
 import 'symbol_and_text_renderer.dart';
 import '../text_font.dart';
 import '../lyric_layout.dart';
+import '../deferred_marks.dart';
+import 'package:notemus_core/notemus_core.dart' as core show MarkKind, MarkSide;
 import '../../export/display_list_canvas.dart';
 
 class NoteRenderer extends BaseGlyphRenderer {
@@ -344,10 +346,31 @@ class NoteRenderer extends BaseGlyphRenderer {
           staffSpace: coordinates.staffSpace,
         );
 
+    // Collected by the staff when it places marks against its ink: the lyric
+    // line is common to the whole system, so it can only be fixed once every
+    // note, beam, slur and dynamic of the system is known.
+    final marks = DeferredMarks.current;
+    final defer = marks != null && marks.collects(canvas);
     for (int verseIndex = 0; verseIndex < syllables.length; verseIndex++) {
       final syllable = syllables[verseIndex];
       final lyricY = firstLineY + verseIndex * lineHeight;
-      _renderSyllable(canvas, syllable, noteX, lyricY, fontSize);
+      if (defer) {
+        marks.add(
+          DeferredMark(
+            kind: core.MarkKind.lyric,
+            side: core.MarkSide.below,
+            scope: (
+              kind: 'lyric',
+              source: syllable,
+              data: {'verse': '${verseIndex + 1}'},
+            ),
+            painter: (canvas, dy) =>
+                _renderSyllable(canvas, syllable, noteX, lyricY + dy, fontSize),
+          ),
+        );
+      } else {
+        _renderSyllable(canvas, syllable, noteX, lyricY, fontSize);
+      }
     }
   }
 

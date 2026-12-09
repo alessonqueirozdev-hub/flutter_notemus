@@ -750,6 +750,14 @@ bool _isSystemElement(MusicalElement element) {
       element is TempoMark;
 }
 
+/// Marks a MusicXML `<direction>` attaches to the NEXT note of its own voice
+/// (see the `direction` case of `_parseMeasure`). Tempo, rehearsal, octave
+/// and repeat marks keep their old place in voice 1: they belong to the whole
+/// staff or part, and voices 2+ do not lay out system elements.
+bool _followsNextNote(MusicalElement element) =>
+    element is Dynamic ||
+    (element is MusicText && element.type == TextType.expression);
+
 bool _isRhythmicElement(MusicalElement element) {
   return element is Note ||
       element is Rest ||
@@ -2070,6 +2078,8 @@ class _JsonImportParser {
       customText: _asString(map['customText']) ?? _asString(map['text']),
       isHairpin: _asBool(map['isHairpin']) ?? false,
       length: _asDouble(map['length']),
+      placement: _parseTextPlacement(map['placement']),
+      visible: _asBool(map['visible']) ?? true,
     );
   }
 
@@ -2083,6 +2093,7 @@ class _JsonImportParser {
       bpm: _asInt(map['bpm']),
       text: _asString(map['text']),
       showMetronome: _asBool(map['showMetronome']) ?? true,
+      visible: _asBool(map['visible']) ?? true,
     );
   }
 
@@ -2097,6 +2108,7 @@ class _JsonImportParser {
       fontSize: _asDouble(map['fontSize']),
       bold: _asBool(map['bold']),
       italic: _asBool(map['italic']),
+      visible: _asBool(map['visible']) ?? true,
     );
   }
 }
@@ -2724,6 +2736,24 @@ class _MusicXmlImportParser {
       }
     }
 
+    // Dynamics and expression text wait for the note they are written before.
+    // They used to be appended to voice 1 at once, wherever voice 1 happened
+    // to be: a "p" written after a <backup> for the left hand (MuseScore's
+    // voice 5) landed after the right hand's LAST note, i.e. on the barline.
+    // Now they are filed in front of the next note that starts at the same
+    // time, in that note's voice, so the layout co-positions them with it.
+    final List<MusicalElement> pendingDirections = <MusicalElement>[];
+    double pendingDirectionsAt = 0.0;
+
+    void flushPendingDirections({double? at}) {
+      if (pendingDirections.isEmpty) return;
+      if (at != null && at == pendingDirectionsAt) return;
+      for (final element in pendingDirections) {
+        voice(1).append(element);
+      }
+      pendingDirections.clear();
+    }
+
     for (final child in measureElement.children.whereType<XmlElement>()) {
       switch (child.name.local) {
         case 'attributes':
@@ -2758,11 +2788,30 @@ class _MusicXmlImportParser {
           }
           break;
         case 'direction':
+          // A <direction> names its staff (`<staff>`, 1 when absent). In a
+          // multi-staff part every staff is parsed on its own, and without
+          // this test each one received EVERY direction of the part: the
+          // left hand's "p" was printed under the right hand as well, and the
+          // right hand's under the left.
+          final int directionStaff = _asInt(_childText(child, 'staff')) ?? 1;
+          final bool directionHere =
+              staffFilter == null || directionStaff == staffFilter;
           for (final element in _parseMusicXmlDirections(child)) {
-            appendLeadElement(element);
+            if (_followsNextNote(element)) {
+              if (!directionHere) continue;
+              flushPendingDirections(at: cursor);
+              pendingDirections.add(element);
+              pendingDirectionsAt = cursor;
+            } else if (directionHere ||
+                (staffFilter == 1 && element is TempoMark)) {
+              // A tempo mark belongs to the whole part and is printed over
+              // its top staff, whichever staff the file filed it under.
+              appendLeadElement(element);
+            }
           }
           break;
         case 'barline':
+          flushPendingDirections();
           for (final element in _parseMusicXmlBarline(child)) {
             appendLeadElement(element);
           }
@@ -2833,6 +2882,16 @@ class _MusicXmlImportParser {
                 voiceNumber: voiceNumber,
                 onset: cursor,
               );
+            }
+            if (pendingDirections.isNotEmpty) {
+              if (cursor == pendingDirectionsAt) {
+                for (final element in pendingDirections) {
+                  voice(voiceNumber).append(element);
+                }
+                pendingDirections.clear();
+              } else {
+                flushPendingDirections();
+              }
             }
             _parseMusicXmlNoteNode(
               child,
@@ -2909,6 +2968,10 @@ class _MusicXmlImportParser {
           break;
       }
     }
+
+    // Directions after the bar's last note (a hairpin that starts on the
+    // barline, a "dim." over the final rest) keep the old home: voice 1.
+    flushPendingDirections();
 
     // Materialise a gap a trailing `<forward>` left in a voice that has
     // content. A voice made of nothing but forwards is not created: an empty
@@ -3442,15 +3505,29 @@ int _musicXmlStaffLines(Iterable<XmlElement> parts, {int? staffNumber}) {
 
 List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
   final List<MusicalElement> result = <MusicalElement>[];
+  // `placement` is an attribute of the <direction> (and, in MusicXML 4, may be
+  // repeated on the mark itself). Null means "the engraver decides".
+  final TextPlacement? directionPlacement = _musicXmlPlacement(
+    directionElement,
+  );
   for (final directionType in directionElement.findElements('direction-type')) {
     for (final child in directionType.children.whereType<XmlElement>()) {
+      final placement = _musicXmlPlacement(child) ?? directionPlacement;
+      // `print-object="no"`: part of the music, not of the page.
+      final visible = !_musicXmlHidden(child);
       switch (child.name.local) {
         case 'dynamics':
           final dynamicType = _parseDynamicType(
             child.children.whereType<XmlElement>().firstOrNull?.name.local,
           );
           if (dynamicType != null) {
-            result.add(Dynamic(type: dynamicType));
+            result.add(
+              Dynamic(
+                type: dynamicType,
+                placement: placement,
+                visible: visible,
+              ),
+            );
           }
           break;
         case 'words':
@@ -3460,7 +3537,14 @@ List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
           if (repeatType != null) {
             result.add(RepeatMark(type: repeatType, label: text));
           } else {
-            result.add(MusicText(text: text, type: TextType.expression));
+            result.add(
+              MusicText(
+                text: text,
+                type: TextType.expression,
+                placement: placement ?? TextPlacement.above,
+                visible: visible,
+              ),
+            );
           }
           break;
         case 'metronome':
@@ -3470,6 +3554,7 @@ List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
                   _parseDurationType(_childText(child, 'beat-unit')) ??
                   DurationType.quarter,
               bpm: _asInt(_childText(child, 'per-minute')),
+              visible: visible,
             ),
           );
           break;
@@ -3482,7 +3567,9 @@ List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
         case 'rehearsal':
           final text = child.innerText.trim();
           if (text.isNotEmpty) {
-            result.add(MusicText(text: text, type: TextType.rehearsal));
+            result.add(
+              MusicText(text: text, type: TextType.rehearsal, visible: visible),
+            );
           }
           break;
         case 'octave-shift':
@@ -3496,12 +3583,54 @@ List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
           // 'stop' just closes it (ignored here).
           final wtype = _normalizeToken(child.getAttribute('type'));
           if (wtype == 'crescendo') {
-            result.add(Dynamic(type: DynamicType.crescendo, isHairpin: true));
+            result.add(
+              Dynamic(
+                type: DynamicType.crescendo,
+                isHairpin: true,
+                placement: placement,
+                visible: visible,
+              ),
+            );
           } else if (wtype == 'diminuendo' || wtype == 'decrescendo') {
-            result.add(Dynamic(type: DynamicType.diminuendo, isHairpin: true));
+            result.add(
+              Dynamic(
+                type: DynamicType.diminuendo,
+                isHairpin: true,
+                placement: placement,
+                visible: visible,
+              ),
+            );
           }
           break;
       }
+    }
+  }
+
+  // "Lento" and "quarter = 48" written as two <direction-type>s of ONE
+  // <direction> are one tempo indication (Gould: the tempo word, then the
+  // metronome mark beside it). Read as two marks they were both anchored at
+  // the same x and drawn through each other.
+  final words = result.whereType<MusicText>().toList();
+  final tempos = result.whereType<TempoMark>().toList();
+  if (words.isNotEmpty &&
+      tempos.length == 1 &&
+      tempos.single.visible &&
+      tempos.single.text == null &&
+      words.every((w) => w.type == TextType.expression && w.visible)) {
+    // Exporters often wrap the metronome in words of its own: "Allegretto. ("
+    // before it and ")" after. The parentheses are the renderer's to draw.
+    final text = [
+      for (final w in words) w.text.replaceAll(RegExp(r'[()]'), '').trim(),
+    ].where((t) => RegExp(r'[^\s.,;:]').hasMatch(t)).join(' ');
+    final merged = TempoMark(
+      beatUnit: tempos.single.beatUnit,
+      bpm: tempos.single.bpm,
+      text: text.isEmpty ? null : text,
+    );
+    result[result.indexOf(words.first)] = merged;
+    result.remove(tempos.single);
+    for (final w in words.skip(1)) {
+      result.remove(w);
     }
   }
 
@@ -3511,14 +3640,35 @@ List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {
   // <metronome> is the notated (graphical) mark and wins.
   //
   // MusicXML defines @tempo as quarter notes per minute, hence the fixed
-  // quarter beat unit.
+  // quarter beat unit. A bare <sound> prints nothing: it is a playback
+  // instruction (a gradual "rit." is often encoded as a run of them), so the
+  // mark is kept for playback and never drawn.
   if (!result.any((element) => element is TempoMark)) {
     final tempo = _musicXmlSoundTempo(directionElement);
-    if (tempo != null) result.add(tempo);
+    if (tempo != null) {
+      result.add(
+        TempoMark(beatUnit: tempo.beatUnit, bpm: tempo.bpm, visible: false),
+      );
+    }
   }
 
   return result;
 }
+
+/// `placement="above"|"below"` of a MusicXML element, or null.
+TextPlacement? _musicXmlPlacement(XmlElement element) {
+  switch (_normalizeToken(element.getAttribute('placement'))) {
+    case 'above':
+      return TextPlacement.above;
+    case 'below':
+      return TextPlacement.below;
+  }
+  return null;
+}
+
+/// True for a MusicXML element marked `print-object="no"`.
+bool _musicXmlHidden(XmlElement element) =>
+    _normalizeToken(element.getAttribute('print-object')) == 'no';
 
 /// [TempoMark] from a `<sound tempo="N">` child of [parent], or `null` when the
 /// element has no usable `@tempo`.
