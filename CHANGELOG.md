@@ -14,10 +14,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   of a tuplet's last note inside it, treats a chord of grace notes as taking
   no time, marks unmarked pickups, and reads senza-misura, additive and
   composite meters. On the 570 files of the engraving bench: bars made
-  overfull by the import {OVERFULL}, voices with no notes 8 750 → {EMPTY},
+  overfull by the import 782 → 4, voices with no notes 8 750 → 7,
   tuplet noteheads lost from their tuplet 3 149 → 0, unmarked pickups 76 →
-  {PICKUPS}, and notes whose onset agrees with Verovio's reading 96.61 % →
-  {ONSET}. A file that really is overfull is kept as written and its bar is
+  1, and notes whose onset agrees with Verovio's reading 96.61 % →
+  99.90 %; LilyPond's MIDI of the exported score finds 90.08 % of its
+  notes in the model's MIDI (77.30 % before). A file that really is overfull is kept as written and its bar is
   named in a warning. See the `notemus_core` changelog.
 
 ### Changed — the engraving bench measures collisions on exact shapes

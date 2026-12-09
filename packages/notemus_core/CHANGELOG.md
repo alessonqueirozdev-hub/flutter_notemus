@@ -14,12 +14,13 @@ its MEI) on the 570 files of the engraving bench:
 
 | | before | after |
 |---|---:|---:|
-| bars overfull because of the import | 782 | {OVERFULL_N} |
-| voices with no rhythmic content | 8 750 | {EMPTY_N} |
+| bars overfull because of the import | 782 | 4 |
+| voices with no rhythmic content | 8 750 | 7 |
 | tuplet noteheads outside their tuplet | 3 149 (732 bars) | 0 |
-| short first bars not marked implicit | 76 | {PICKUPS_N} |
-| bars whose onsets differ from Verovio's | 1 793 (8.56 %) | {BARS_N} |
-| notes with Verovio's onset | 96.61 % | {ONSET_N} |
+| short first bars not marked implicit | 76 | 1 |
+| bars whose onsets differ from Verovio's | 1 793 (8.56 %) | 51 (0.26 %) |
+| notes with Verovio's onset | 96.61 % | 99.90 % |
+| LilyPond MIDI notes found in the model's MIDI (`tool/lilypond_midi_check.dart`) | 77.30 % | 90.08 % |
 
 - Every note lands on the file's time cursor. A voice whose next note starts
   after its content ends is padded with invisible `Space` (inside a hidden
