@@ -6,6 +6,20 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Fixed — MusicXML import builds the bars and voices the file encodes
+
+- The importer (in `notemus_core`) places every note where the file's time
+  cursor says (`<backup>`, `<forward>`, `<chord/>`, grace notes, voices that
+  cross a piano's staves), reads `<direction><staff>`, keeps the chord tones
+  of a tuplet's last note inside it, treats a chord of grace notes as taking
+  no time, marks unmarked pickups, and reads senza-misura, additive and
+  composite meters. On the 570 files of the engraving bench: bars made
+  overfull by the import {OVERFULL}, voices with no notes 8 750 → {EMPTY},
+  tuplet noteheads lost from their tuplet 3 149 → 0, unmarked pickups 76 →
+  {PICKUPS}, and notes whose onset agrees with Verovio's reading 96.61 % →
+  {ONSET}. A file that really is overfull is kept as written and its bar is
+  named in a warning. See the `notemus_core` changelog.
+
 ### Changed — beam placement follows the engraving rules
 
 - Beams are placed by the rules written out in `doc/engraving/beams.md`
