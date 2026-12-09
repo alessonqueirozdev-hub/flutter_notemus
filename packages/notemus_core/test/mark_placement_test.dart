@@ -164,5 +164,18 @@ void main() {
       expect(a.placed.top, greaterThanOrEqualTo(76 - 1e-9));
       expect(b.dy, lessThan(a.dy));
     });
+
+    test('with no room outside, a mark may sit in the hole between the '
+        'staff and a slur hanging under it', () {
+      // A slur 5 px thick at y = 70..75 under the staff (bottom line 40);
+      // the staff below starts 50 px lower, its notes reach up to y = 80
+      // here. The hole 40..70 holds a 10 px dynamic, the gap below does not.
+      final own = InkProfile(resolution: 2.5)..addLTRB(0, 70, 12, 75);
+      final next = InkProfile(resolution: 2.5)..addLTRB(0, -30, 12, 30);
+      final p = _mark(MarkKind.dynamic, MarkSide.below, 0, 55, 10, 65);
+      MarkPlacer(_metrics).place([p], own, below: next, belowOffset: 110);
+      expect(p.placed.top, greaterThanOrEqualTo(40));
+      expect(p.placed.bottom, lessThanOrEqualTo(70));
+    });
   });
 }

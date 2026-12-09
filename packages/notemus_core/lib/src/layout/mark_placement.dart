@@ -99,6 +99,12 @@ class InkProfile {
   final List<double> _top = <double>[];
   final List<double> _bottom = <double>[];
 
+  /// Every vertical run of ink per column, as flat (top, bottom) pairs: the
+  /// extremes above lose the holes, e.g. the free space between a staff and
+  /// a slur hanging below it, which is where a mark with nowhere else to go
+  /// can still sit clear.
+  final List<List<double>> _spans = <List<double>>[];
+
   /// Whether any ink has been added.
   bool get isEmpty => _top.isEmpty;
 
@@ -111,6 +117,7 @@ class InkProfile {
     while (_top.length <= column) {
       _top.add(double.infinity);
       _bottom.add(double.negativeInfinity);
+      _spans.add(<double>[]);
     }
   }
 
@@ -132,7 +139,36 @@ class InkProfile {
     for (var c = first; c <= last; c++) {
       if (top < _top[c]) _top[c] = top;
       if (bottom > _bottom[c]) _bottom[c] = bottom;
+      final spans = _spans[c];
+      final n = spans.length;
+      // A stroke recorded as a chain of small boxes arrives as touching
+      // runs: extend the last run instead of adding one.
+      if (n >= 2 && top <= spans[n - 1] && bottom >= spans[n - 2]) {
+        if (top < spans[n - 2]) spans[n - 2] = top;
+        if (bottom > spans[n - 1]) spans[n - 1] = bottom;
+      } else {
+        spans
+          ..add(top)
+          ..add(bottom);
+      }
     }
+  }
+
+  /// How deep the band [top]..[bottom] overlaps the ink of the column holding
+  /// [x], with the ink moved down by [shift]: the largest overlap with any
+  /// one run of ink, 0 when the band is clear.
+  double overlapAt(double x, double top, double bottom, {double shift = 0}) {
+    final c = _column(x);
+    if (c >= _spans.length) return 0.0;
+    final spans = _spans[c];
+    var out = 0.0;
+    for (var i = 0; i + 1 < spans.length; i += 2) {
+      final o =
+          math.min(bottom, spans[i + 1] + shift) -
+          math.max(top, spans[i] + shift);
+      if (o > out) out = o;
+    }
+    return out;
   }
 
   /// Lowest ink (largest y) of the column holding [x].
@@ -383,7 +419,16 @@ class MarkPlacer {
     // columns of ink, on either staff (then the shallowest overlap): a mark
     // that grazes one low note beats one that sits in the middle of two.
     final step = profile.resolution;
-    final from = range.hi - step * 2, to = range.lo + step * 2;
+    // From touching the staff (a hole between the staff and a slur hanging
+    // under it may be clear) to just past this staff's ink.
+    var from = range.hi - step * 2;
+    for (final m in marks) {
+      final touching = side == MarkSide.below
+          ? metrics.staffBottom - m.box.top
+          : m.box.bottom - metrics.staffTop;
+      from = math.min(from, touching);
+    }
+    final to = range.lo + step * 2;
     var best = (range.lo + range.hi) / 2;
     var bestCost = double.infinity;
     for (var o = from; o <= to + 1e-9; o += step) {
@@ -405,10 +450,23 @@ class MarkPlacer {
   /// it only enters the padding), plus a small share of the depth. (Counting runs of columns, i.e. objects hit, was
   /// measured too: it trades slur overlaps for stem overlaps and is worse
   /// overall on the engraving-bench corpus.)
-  static double _columnCost(double depth, double pad) {
-    if (depth <= 0) return 0.0;
-    if (depth <= pad) return 0.1;
-    return 1 + (depth - pad) * 0.01;
+  /// One column's cost: 1 (plus a share of the depth) where the band
+  /// overlaps ink, a tenth where only its padding does, 0 where it is clear.
+  /// Grazing the padding is cheap so that in a tight gap the mark may touch
+  /// its neighbours rather than sit on them.
+  static double _bandCost(
+    InkProfile ink,
+    double x,
+    double top,
+    double bottom,
+    double pad,
+    double shift,
+  ) {
+    final real = ink.overlapAt(x, top, bottom, shift: shift);
+    if (real > 0) return 1 + real * 0.01;
+    return ink.overlapAt(x, top - pad, bottom + pad, shift: shift) > 0
+        ? 0.1
+        : 0.0;
   }
 
   double _overlap(
@@ -426,26 +484,12 @@ class MarkPlacer {
       x < m.box.right + metrics.horizontalPadding;
       x += step
     ) {
-      var own = 0.0, next = 0.0;
-      if (side == MarkSide.below) {
-        final o = profile.bottomAt(x);
-        if (o.isFinite && top < o + pad) own = o + pad - top;
-        final n = _below?.topAt(x);
-        if (n != null && n.isFinite && bottom > n + _belowOffset - pad) {
-          next = bottom - (n + _belowOffset - pad);
-        }
-      } else {
-        final o = profile.topAt(x);
-        if (o.isFinite && bottom > o - pad) own = bottom - (o - pad);
-        final n = _above?.bottomAt(x);
-        if (n != null && n.isFinite && top < n + _aboveOffset + pad) {
-          next = n + _aboveOffset + pad - top;
-        }
+      cost += _bandCost(profile, x, top, bottom, pad, 0.0);
+      final neighbour = side == MarkSide.below ? _below : _above;
+      if (neighbour != null) {
+        final shift = side == MarkSide.below ? _belowOffset : _aboveOffset;
+        cost += _bandCost(neighbour, x, top, bottom, pad, shift);
       }
-      // `own` and `next` include the padding: only the part beyond it is
-      // ink on ink. Grazing the padding costs a tenth, so in a tight gap the
-      // mark may touch its neighbours rather than sit on them.
-      cost += _columnCost(own, pad) + _columnCost(next, pad);
     }
     // Never into either staff.
     if (side == MarkSide.below) {
