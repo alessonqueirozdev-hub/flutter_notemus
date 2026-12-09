@@ -1,4 +1,4 @@
-"""Per-file work: the Verovio side, and the analysis of notemus masks.
+"""Per-file work: the Verovio side, and the analysis of the notemus output.
 
 ``python -m bench.worker verovio <entry.json> <out.json>`` runs Verovio on one
 file in its own process, so a crash or a hang costs one file, not the run.
@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 from lxml import etree
 
-from . import metrics, raster
+from . import geometry, metrics, raster
 
 HERE = Path(__file__).resolve().parent.parent
 REPO = HERE.parent.parent
@@ -220,7 +220,9 @@ def spacing_rows(svg_text, system_offset, measure_index, graces, onsets, staff_s
     return rows, system_no
 
 
-def run_verovio(entry: dict, analyse_ink: bool, text_font: str) -> dict:
+def run_verovio(entry: dict, methods: tuple[str, ...], text_font: str) -> dict:
+    """Verovio on one file. ``methods`` are the collision methods to apply
+    (``exact``, ``raster``), empty for none."""
     import verovio
 
     out = {"id": entry["id"]}
@@ -250,14 +252,14 @@ def run_verovio(entry: dict, analyse_ink: bool, text_font: str) -> dict:
     out["reading"] = reading
     rows = []
     systems = 0
-    collisions = []
+    raster_cols: list | None = [] if "raster" in methods else None
     for svg in svgs:
         ssu = raster._staff_space_units(
             etree.fromstring(svg.encode("utf-8"), parser=etree.XMLParser(huge_tree=True))
         ) or 180.0
         page_rows, next_system = spacing_rows(svg, systems, measure_index, graces, onsets, ssu)
         rows.extend(page_rows)
-        if analyse_ink and collisions is not None:
+        if raster_cols is not None:
             try:
                 page = raster.rasterize_page(svg, PIXELS_PER_SPACE, text_font, MUSIC_FONT)
                 spans = []
@@ -265,15 +267,26 @@ def run_verovio(entry: dict, analyse_ink: bool, text_font: str) -> dict:
                     staves = system["staves"]
                     if staves:
                         spans.append((min(t for t, _ in staves), max(b for _, b in staves)))
-                collisions.extend(metrics.collisions(page["masks"], spans, PIXELS_PER_SPACE, systems))
+                raster_cols.extend(metrics.collisions(page["masks"], spans, PIXELS_PER_SPACE, systems))
             except Exception as error:  # noqa: BLE001 - a rasterizer bug is ours, not Verovio's
-                out["inkError"] = f"{type(error).__name__}: {error}"[:300]
-                collisions = None
+                out["inkError"] = f"raster: {type(error).__name__}: {error}"[:300]
+                raster_cols = None
         systems = next_system
     out["systems"] = systems
     out["pages"] = pages
     out["spacing"] = metrics.spacing(rows)
-    if analyse_ink and collisions is not None:
+    collisions = {}
+    if raster_cols is not None:
+        collisions["raster"] = raster_cols
+    if "exact" in methods:
+        start = time.perf_counter()
+        try:
+            units, owners, staves = geometry.verovio_units(svgs, text_font, MUSIC_FONT, measure_index, onsets, graces)
+            collisions["exact"] = geometry.collisions(units, owners, staves)
+        except Exception as error:  # noqa: BLE001
+            out["inkError"] = f"exact: {type(error).__name__}: {error}"[:300]
+        out["exactMs"] = (time.perf_counter() - start) * 1000
+    if methods:
         out["collisions"] = collisions
     out["status"] = "ok"
     return out
@@ -289,25 +302,57 @@ def read_mask(path: str) -> np.ndarray:
     return np.unpackbits(bits, axis=1)[:, : int(width)].astype(bool)
 
 
-def analyse_notemus(record: dict, keep_masks: bool = False) -> dict:
+def system_spans(record: dict, pixels_per_space: float) -> list[tuple[float, float]]:
+    """Each system's staff span in pixels (top line of its first staff to the
+    bottom line of its last), from the per-system staff rectangles the
+    runner read off the display list."""
+    rects = record.get("staffRects") or []
+    spans = []
+    for s in range(record["systems"]):
+        ys = [(r[3], r[5]) for r in rects if r[0] == s]
+        if ys:
+            spans.append((min(a for a, _ in ys) * pixels_per_space, max(b for _, b in ys) * pixels_per_space))
+    if len(spans) == record["systems"]:
+        return spans
+    # No staff lines recorded (a paint error, or tablature only): the uniform
+    # layout every five-line score uses.
+    geo = record["geometry"]
+    spans = []
+    for s in range(record["systems"]):
+        first = geo["topInset"] + s * geo["systemBlock"] + 5.0
+        last = first + (geo["staves"] - 1) * geo["staffGap"]
+        spans.append(((first - 2.0) * pixels_per_space, (last + 2.0) * pixels_per_space))
+    return spans
+
+
+def analyse_notemus(record: dict, keep: bool = False) -> dict:
     """Collisions and spacing for one ``done`` line of the notemus runner."""
-    out = {k: v for k, v in record.items() if k not in ("spacing", "layers", "event")}
+    out = {k: v for k, v in record.items() if k not in ("spacing", "layers", "event", "items")}
     if record.get("spacing") is not None:
         out["spacing"] = metrics.spacing(record["spacing"])
+    collisions = {}
+    items = record.get("items")
+    if items:
+        start = time.perf_counter()
+        try:
+            data = json.loads(Path(items).read_text())
+            units, owners = geometry.notemus_units(data)
+            collisions["exact"] = geometry.collisions(units, owners, data["staves"], record.get("staffParts"))
+        except Exception as error:  # noqa: BLE001 - a bug in this harness
+            out["inkError"] = f"exact: {type(error).__name__}: {error}"[:300]
+        out["exactMs"] = (time.perf_counter() - start) * 1000
+        if not keep:
+            Path(items).unlink(missing_ok=True)
     layers = record.get("layers")
     if layers:
-        geo = record["geometry"]
-        p = geo["pixelsPerSpace"]
+        p = record["geometry"]["pixelsPerSpace"]
         masks = {name: read_mask(path) for name, path in layers.items()}
-        spans = []
-        for s in range(record["systems"]):
-            first = geo["topInset"] + s * geo["systemBlock"] + 5.0
-            last = first + (geo["staves"] - 1) * geo["staffGap"]
-            spans.append(((first - 2.0) * p, (last + 2.0) * p))
-        out["collisions"] = metrics.collisions(masks, spans, p)
-        if not keep_masks:
+        collisions["raster"] = metrics.collisions(masks, system_spans(record, p), p)
+        if not keep:
             for path in layers.values():
                 Path(path).unlink(missing_ok=True)
+    if items or layers:
+        out["collisions"] = collisions
     return out
 
 
@@ -315,7 +360,7 @@ def main() -> None:
     command, entry_path, out_path = sys.argv[1:4]
     entry = json.loads(Path(entry_path).read_text())
     if command == "verovio":
-        result = run_verovio(entry, entry.get("ink", True), entry["textFont"])
+        result = run_verovio(entry, tuple(entry.get("methods", ("exact",))), entry["textFont"])
     else:
         raise SystemExit(f"unknown command {command}")
     Path(out_path).write_text(json.dumps(result))

@@ -118,27 +118,17 @@ Classification uses, in order: the kind of the owning element (a glyph in a
 strokes inside a note (vertical = stem, horizontal = ledger line); a line
 inside a `beam` scope is a stem (beam painters draw their group's stems).
 
-### Replacing the 11-layer workaround of `tool/engraving_bench`
+### The engraving bench reads it
 
-Today `notemus_runner_test.dart` paints every score 11 more times, each with a
-`MusicScoreTheme` in which only one ink category is opaque, and reads the
-pixels back to get one mask per category. With the element map one pass is
-enough:
-
-1. Record once: `final list = DisplayListCanvas.record(size, (c) =>
-   painter.paint(c, size), fonts: await NotemusVectorFonts.load());`
-2. Group `list.items` by `category` into the bench's layers:
-   `notehead` (+ `notehead` glyphs inside clusters), `stem`, `beam`,
-   `accidental`, `rest`, `articulation` (+ `ornament`), `dynamic`, `slur`,
-   `text` (+ `lyric`), `clefkey`, `barline`.
-3. Either keep the pixel rule (paint each layer's items into its own mask,
-   using the item `bounds` or, for exact ink, the item's command replayed
-   onto a raster canvas), or switch collisions to geometry: intersect the
-   `bounds` of items of different layers, which also names the two elements
-   that collide (`item.element.id`).
-
-The bench switch itself is a follow-up; the display list already carries
-everything listed above.
+`tool/engraving_bench` paints every score once through `DisplayListCanvas`
+(with `glyphNameOf: metadata.glyphNameForCodepoint`, as the SVG exporter
+does) and exports `list.items`: each item's bench layer (from `category`),
+its owning element (the innermost non-structural scope, a chord rather than
+a note inside it, with the `system`, `staff`, `measure` and `onset` of the
+scopes around it) and its exact shape (glyph outlines through
+`VectorFontSet`, filled paths, stroked lines). Collisions are overlaps of
+those shapes between elements; see the bench README, "What is measured".
+This replaced the eleven themed paints of the first release.
 
 ## Gregorian chant and Jianpu
 

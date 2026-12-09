@@ -1,6 +1,6 @@
 """Engraving benchmark driver: flutter_notemus against Verovio.
 
-    python -m bench.run [--fast] [--limit N] [--jobs K] [--shards S]
+    python -m bench.run [--fast] [--method exact|raster|both] [--limit N] [--jobs K] [--shards S]
 
 Run from ``tool/engraving_bench``. See README.md.
 """
@@ -47,14 +47,14 @@ def text_font(explicit: str | None) -> str:
 # --------------------------------------------------------------------------
 
 
-def verovio_phase(files, work: Path, jobs: int, timeout: float, ink: bool, font: str) -> dict:
+def verovio_phase(files, work: Path, jobs: int, timeout: float, methods: tuple[str, ...], font: str) -> dict:
     out_dir = work / "verovio"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     def one(entry):
         entry_path = out_dir / f"{entry['id']}.in.json"
         out_path = out_dir / f"{entry['id']}.json"
-        entry_path.write_text(json.dumps({**entry, "ink": ink, "textFont": font}))
+        entry_path.write_text(json.dumps({**entry, "methods": list(methods), "textFont": font}))
         try:
             proc = subprocess.run(
                 [sys.executable, "-m", "bench.worker", "verovio", str(entry_path), str(out_path)],
@@ -111,11 +111,17 @@ def _read_lines(path: Path, offset: int) -> tuple[list[dict], int]:
     return lines, offset + end + 1
 
 
-def notemus_shard(shard_no, files, work: Path, timeout: float, ink: bool, font: str, analyse, keep):
-    """Run one shard of files through ``flutter test``, restarting after a hang or crash."""
-    shard_dir = work / "notemus" / f"shard{shard_no}"
+def notemus_shard(shard_no, files, work: Path, timeout: float, methods: tuple[str, ...], font: str, analyse, keep, crops=False):
+    """Run one shard of files through ``flutter test``, restarting after a hang or crash.
+
+    With ``crops`` the files carry ``crops`` lists and the runner paints them
+    instead of benchmarking."""
+    shard_dir = work / "notemus" / (f"crops{shard_no}" if crops else f"shard{shard_no}")
     masks = shard_dir / "masks"
+    items = shard_dir / "items"
     masks.mkdir(parents=True, exist_ok=True)
+    items.mkdir(parents=True, exist_ok=True)
+    method = "both" if len(methods) == 2 else methods[0] if methods else "none"
     remaining = list(files)
     results = {}
     futures = []
@@ -123,13 +129,21 @@ def notemus_shard(shard_no, files, work: Path, timeout: float, ink: bool, font: 
     while remaining:
         attempt += 1
         out = shard_dir / f"out{attempt}.jsonl"
+        out.unlink(missing_ok=True)  # the runner appends; never read a previous run's lines
         config = shard_dir / f"config{attempt}.json"
         config.write_text(
             json.dumps(
                 {
-                    "files": [{"id": f["id"], "path": f["local"]} for f in remaining],
+                    "mode": "crops" if crops else "bench",
+                    "files": [
+                        {"id": f["id"], "path": f["local"], **({"crops": f["crops"]} if crops else {})}
+                        for f in remaining
+                    ],
                     "out": str(out),
-                    "masksDir": str(masks) if ink else None,
+                    "method": method,
+                    "masksDir": str(masks) if "raster" in methods else None,
+                    "itemsDir": str(items) if "exact" in methods else None,
+                    "cropPixelsPerSpace": report.CROP_PIXELS_PER_SPACE,
                     "staffSpace": 10.0,
                     "pageWidthSp": worker.PAGE_WIDTH_SP,
                     "pixelsPerSpace": worker.PIXELS_PER_SPACE,
@@ -197,7 +211,7 @@ def notemus_shard(shard_no, files, work: Path, timeout: float, ink: bool, font: 
     return results
 
 
-def notemus_phase(files, work: Path, shards: int, jobs: int, timeout: float, ink: bool, font: str, keep: bool):
+def notemus_phase(files, work: Path, shards: int, jobs: int, timeout: float, methods: tuple[str, ...], font: str, keep: bool):
     ordered = sorted(files, key=lambda f: -f.get("bytes", 0))
     buckets = [ordered[i::shards] for i in range(shards)]
     results = {}
@@ -208,7 +222,7 @@ def notemus_phase(files, work: Path, shards: int, jobs: int, timeout: float, ink
 
         with cf.ThreadPoolExecutor(shards) as pool:
             jobs_ = [
-                pool.submit(notemus_shard, i, b, work, timeout, ink, font, analyse, keep)
+                pool.submit(notemus_shard, i, b, work, timeout, methods, font, analyse, keep)
                 for i, b in enumerate(buckets)
                 if b
             ]
@@ -216,6 +230,34 @@ def notemus_phase(files, work: Path, shards: int, jobs: int, timeout: float, ink
                 results.update(job.result())
                 log(f"notemus: {len(results)}/{len(files)} files")
     return results
+
+
+class _Done:
+    """A finished future for lines that need no analysis (crop pass)."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def result(self):
+        return self.value
+
+
+def crops_phase(spots: list[dict], files: list[dict], work: Path, out_dir: Path, timeout: float, font: str) -> int:
+    """Paints the "where to look" pictures with one ``flutter test`` process."""
+    by_file: dict[str, list] = {}
+    for spot in spots:
+        crop_path = out_dir / spot["crop"]
+        crop_path.parent.mkdir(parents=True, exist_ok=True)
+        by_file.setdefault(spot["file"], []).append(
+            {"out": str(crop_path), "rect": spot["cropRect"], "marks": [spot["boxA"], spot["boxB"]]}
+        )
+    entries = [{**f, "crops": by_file[f["id"]]} for f in files if f["id"] in by_file]
+    if not entries:
+        return 0
+    results = notemus_shard(
+        0, entries, work, timeout * 4, (), font, lambda line, keep: _Done(line), False, crops=True
+    )
+    return sum(r.get("crops", 0) for r in results.values() if r)
 
 
 # --------------------------------------------------------------------------
@@ -229,11 +271,19 @@ def main() -> None:
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--shards", type=int, default=0, help="parallel flutter test processes (default jobs/2, max 4)")
     parser.add_argument("--timeout", type=float, default=180.0, help="per-file timeout, seconds")
+    parser.add_argument(
+        "--method",
+        choices=("exact", "raster", "both"),
+        default="exact",
+        help="collision method: exact shapes from the display list (default), the old themed-layer "
+        "rasters (kept for one release), or both",
+    )
     parser.add_argument("--no-ink", action="store_true", help="skip the collision metric (much faster)")
+    parser.add_argument("--no-crops", action="store_true", help="skip the 'where to look' pictures")
     parser.add_argument("--work", default=str(HERE / "work"))
     parser.add_argument("--out", help="report directory (default <work>/report)")
     parser.add_argument("--text-font")
-    parser.add_argument("--keep", action="store_true", help="keep the notemus ink masks")
+    parser.add_argument("--keep", action="store_true", help="keep the notemus item files and ink masks")
     args = parser.parse_args()
 
     work = Path(args.work).resolve()
@@ -246,12 +296,30 @@ def main() -> None:
     files = corpus.fetch(manifest, selected, work / "corpus")
     log("corpus fetched and verified")
 
+    methods: tuple[str, ...] = () if args.no_ink else ("exact", "raster") if args.method == "both" else (args.method,)
+
     started = time.time()
-    verovio = verovio_phase(files, work, args.jobs, args.timeout, not args.no_ink, font)
+    verovio = verovio_phase(files, work, args.jobs, args.timeout, methods, font)
     verovio_seconds = time.time() - started
     started = time.time()
-    notemus = notemus_phase(files, work, shards, args.jobs, args.timeout, not args.no_ink, font, args.keep)
+    notemus = notemus_phase(files, work, shards, args.jobs, args.timeout, methods, font, args.keep)
     notemus_seconds = time.time() - started
+
+    spots = report.where_to_look(files, notemus) if "exact" in methods else []
+    crops_seconds = 0.0
+    if spots and not args.no_crops:
+        started = time.time()
+        if out_dir.exists():
+            shutil.rmtree(out_dir / "crops", ignore_errors=True)
+        painted = crops_phase(spots, files, work, out_dir, args.timeout, font)
+        crops_seconds = time.time() - started
+        log(f"{painted} crops painted")
+        for spot in spots:
+            if not (out_dir / spot["crop"]).exists():
+                spot["crop"] = None
+    else:
+        for spot in spots:
+            spot["crop"] = None
 
     run_info = {
         "mode": "fast" if args.fast else "full",
@@ -259,11 +327,13 @@ def main() -> None:
         "limit": args.limit,
         "only": args.only,
         "ink": not args.no_ink,
+        "methods": list(methods),
         "jobs": args.jobs,
         "shards": shards,
         "timeoutSeconds": args.timeout,
         "verovioSeconds": round(verovio_seconds, 1),
         "notemusSeconds": round(notemus_seconds, 1),
+        "cropsSeconds": round(crops_seconds, 1),
         "pixelsPerSpace": worker.PIXELS_PER_SPACE,
         "pageWidthSp": worker.PAGE_WIDTH_SP,
         "verovioOptions": worker.VEROVIO_OPTIONS,
@@ -274,7 +344,7 @@ def main() -> None:
         ).stdout.strip(),
         "python": sys.version.split()[0],
     }
-    report.write(out_dir, manifest, files, notemus, verovio, run_info)
+    report.write(out_dir, manifest, files, notemus, verovio, run_info, spots)
     log(f"report written to {out_dir}")
 
 
