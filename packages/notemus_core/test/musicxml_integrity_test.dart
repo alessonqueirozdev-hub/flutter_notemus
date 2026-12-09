@@ -261,6 +261,51 @@ void main() {
       expect(voice5[1], isA<Note>());
     });
 
+    // The time cursor and #106's "a dynamic belongs to the next note" rule,
+    // together: a dynamic read after a <backup> goes in front of the note
+    // that starts there, in that note's voice; one read where no note starts
+    // next goes to the lowest voice with an event boundary there; a tempo
+    // mark filed under staff 2 is printed over staff 1.
+    test('a dynamic after a <backup> goes to the voice that starts there', () {
+      final xml = _doc('''
+<measure number="1">$pianoAttrs
+  ${_n('C', 5, 2, 'half', voice: 1, staff: 1)}
+  ${_backup(2)}
+  <direction><direction-type><dynamics><p/></dynamics></direction-type><staff>1</staff></direction>
+  ${_n('E', 4, 1, 'quarter', voice: 2, staff: 1)}
+  <direction><direction-type><dynamics><f/></dynamics></direction-type><staff>1</staff></direction>
+  ${_backup(1)}
+  ${_n('G', 4, 1, 'quarter', voice: 3, staff: 1)}
+  ${_n('A', 4, 1, 'quarter', voice: 2, staff: 1)}
+  ${_backup(2)}
+  <direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>60</per-minute></metronome></direction-type><staff>2</staff></direction>
+  ${_n('C', 3, 2, 'half', voice: 5, staff: 2)}
+</measure>''');
+      final staves = MusicXMLParser.scoreFromMusicXML(xml).allStaves;
+      final upper = staves[0].measures.single as MultiVoiceMeasure;
+      List<String> kinds(List<MusicalElement> elements) => [
+        for (final e in elements)
+          if (e is Dynamic)
+            e.type.name
+          else if (e is Note)
+            e.pitch.step
+          else if (e is Rest)
+            'rest',
+      ];
+      expect(kinds(upper.getVoice(1)!.elements), ['C']);
+      // "p" stands in front of voice 2's first note. "f" is read one quarter
+      // in, but the next note (G4) starts at 0, after a <backup>: it goes to
+      // the lowest voice with a boundary one quarter in, voice 2, in front
+      // of A4.
+      expect(kinds(upper.getVoice(2)!.elements), ['p', 'E', 'f', 'A']);
+      expect(_onsets(upper), ['A4@1.000', 'C5@0.000', 'E4@0.000', 'G4@0.000']);
+      expect(upper.allElements.whereType<TempoMark>(), hasLength(1));
+      expect(
+        staves[1].measures.single.allElements.whereType<TempoMark>(),
+        hasLength(1),
+      );
+    });
+
     // OpenScore Lieder: a voice that goes to the other staff for a beamed
     // group and comes back was closed up, so its later notes slid back.
     test('a voice that crosses staves keeps its onsets on both staves', () {
