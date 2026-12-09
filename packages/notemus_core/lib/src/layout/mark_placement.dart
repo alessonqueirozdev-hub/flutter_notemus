@@ -139,19 +139,27 @@ class InkProfile {
     for (var c = first; c <= last; c++) {
       if (top < _top[c]) _top[c] = top;
       if (bottom > _bottom[c]) _bottom[c] = bottom;
-      final spans = _spans[c];
-      final n = spans.length;
-      // A stroke recorded as a chain of small boxes arrives as touching
-      // runs: extend the last run instead of adding one.
-      if (n >= 2 && top <= spans[n - 1] && bottom >= spans[n - 2]) {
-        if (top < spans[n - 2]) spans[n - 2] = top;
-        if (bottom > spans[n - 1]) spans[n - 1] = bottom;
+      _addSpan(_spans[c], top, bottom);
+    }
+  }
+
+  /// Adds the run [top]..[bottom] to [spans], merged with every run it
+  /// touches (a stroke recorded as a chain of small boxes stays one run).
+  static void _addSpan(List<double> spans, double top, double bottom) {
+    var t = top, b = bottom;
+    var i = 0;
+    while (i + 1 < spans.length) {
+      if (t <= spans[i + 1] && b >= spans[i]) {
+        if (spans[i] < t) t = spans[i];
+        if (spans[i + 1] > b) b = spans[i + 1];
+        spans.removeRange(i, i + 2);
       } else {
-        spans
-          ..add(top)
-          ..add(bottom);
+        i += 2;
       }
     }
+    spans
+      ..add(t)
+      ..add(b);
   }
 
   /// How deep the band [top]..[bottom] overlaps the ink of the column holding
@@ -431,10 +439,17 @@ class MarkPlacer {
     final to = range.lo + step * 2;
     var best = (range.lo + range.hi) / 2;
     var bestCost = double.infinity;
-    for (var o = from; o <= to + 1e-9; o += step) {
+    for (var o = from; o <= to + 1e-9; o += step * 2) {
       var cost = 0.0;
       for (final m in marks) {
-        cost += _overlap(m, _dy(side, o), profile, side);
+        cost += _overlap(
+          m,
+          _dy(side, o),
+          profile,
+          side,
+          budget: bestCost - cost,
+        );
+        if (cost > bestCost) break;
       }
       final tie = (o - (range.lo + range.hi) / 2).abs() * 1e-6;
       if (cost + tie < bestCost) {
@@ -473,8 +488,9 @@ class MarkPlacer {
     FloatingMark m,
     double dy,
     InkProfile profile,
-    MarkSide side,
-  ) {
+    MarkSide side, {
+    double budget = double.infinity,
+  }) {
     final pad = _padding(m);
     final top = m.box.top + dy, bottom = m.box.bottom + dy;
     final step = profile.resolution;
@@ -490,6 +506,8 @@ class MarkPlacer {
         final shift = side == MarkSide.below ? _belowOffset : _aboveOffset;
         cost += _bandCost(neighbour, x, top, bottom, pad, shift);
       }
+      // Already worse than the best place found: no need to finish.
+      if (cost > budget) return cost;
     }
     // Never into either staff.
     if (side == MarkSide.below) {
@@ -571,7 +589,7 @@ class MarkPlacer {
     if (metrics.maxNudge <= 0) return;
     var bestCost = _overlap(m, m.dy, profile, side);
     if (bestCost == 0) return;
-    final step = profile.resolution;
+    final step = profile.resolution * 2;
     final n = (metrics.maxNudge / step).floor();
     for (var i = 1; i <= n; i++) {
       for (final sign in const [1, -1]) {
