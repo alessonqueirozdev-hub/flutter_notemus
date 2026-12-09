@@ -25,6 +25,8 @@ import '../layout/layout_engine.dart';
 import '../smufl/smufl_metadata_loader.dart';
 import '../theme/music_score_theme.dart';
 import 'renderers/bracket_renderer.dart';
+import 'renderers/group_renderer.dart';
+import 'renderers/slur_renderer.dart';
 import 'staff_coordinate_system.dart';
 import 'staff_position_calculator.dart';
 import 'smufl_positioning_engine.dart';
@@ -2051,6 +2053,105 @@ class GrandStaffPainter extends CustomPainter {
     }
   }
 
+  /// Slurs of [system] that start on one staff and end on another staff of
+  /// the same braced part (a piano's two hands).
+  ///
+  /// Each staff only sees its own notes, so such a slur reaches each of them
+  /// as an unmatched boundary, the same as a slur broken by a line break.
+  /// A start on one staff is paired with the first later end of the same
+  /// number on another staff of the same braced group.
+  List<
+    ({
+      int startRow,
+      PositionedElement start,
+      int endRow,
+      PositionedElement end,
+      int number,
+    })
+  >
+  _crossStaffSlurs(List<_StaffLayout> layouts, int system) {
+    if (layouts.length < 2) return const [];
+    // Braced group of every row (null outside a brace).
+    final groupOfStaff = <int?>[];
+    for (var g = 0; g < groups.length; g++) {
+      final braced =
+          groups[g].bracket == BracketType.brace && groups[g].staves.length > 1;
+      for (var k = 0; k < groups[g].staves.length; k++) {
+        groupOfStaff.add(braced ? g : null);
+      }
+    }
+    int? groupOfRow(int row) {
+      final real = _realStaff(system, row);
+      return real < groupOfStaff.length ? groupOfStaff[real] : null;
+    }
+
+    final starts = <({int row, PositionedElement element, int number})>[];
+    final ends = <({int row, PositionedElement element, int number})>[];
+    for (var row = 0; row < layouts.length; row++) {
+      if (groupOfRow(row) == null || _rowTab(system, row) != null) continue;
+      final open = <int, PositionedElement>{};
+      for (final positioned in SlurRenderer.inReadingOrder(
+        layouts[row].elements,
+      )) {
+        final element = positioned.element;
+        if (element is! Note && element is! Chord) continue;
+        for (final event in GroupRenderer.slurEventsOf(element)) {
+          if (event.type == SlurType.start) {
+            open[event.number] = positioned;
+          } else if (event.type == SlurType.end) {
+            if (open.remove(event.number) == null) {
+              ends.add((row: row, element: positioned, number: event.number));
+            }
+          }
+        }
+      }
+      for (final entry in open.entries) {
+        starts.add((row: row, element: entry.value, number: entry.key));
+      }
+    }
+    if (starts.isEmpty || ends.isEmpty) return const [];
+
+    final pairs =
+        <
+          ({
+            int startRow,
+            PositionedElement start,
+            int endRow,
+            PositionedElement end,
+            int number,
+          })
+        >[];
+    final used = <int>{};
+    for (final start in starts) {
+      final group = groupOfRow(start.row);
+      var best = -1;
+      for (var k = 0; k < ends.length; k++) {
+        if (used.contains(k)) continue;
+        final end = ends[k];
+        if (end.row == start.row ||
+            end.number != start.number ||
+            groupOfRow(end.row) != group ||
+            end.element.position.dx <= start.element.position.dx) {
+          continue;
+        }
+        if (best < 0 ||
+            end.element.position.dx < ends[best].element.position.dx) {
+          best = k;
+        }
+      }
+      if (best < 0) continue;
+      used.add(best);
+      pairs.add((
+        startRow: start.row,
+        start: start.element,
+        endRow: ends[best].row,
+        end: ends[best].element,
+        number: start.number,
+      ));
+    }
+    return pairs;
+  }
+
   void _paintSystem(
     Canvas canvas,
     Size size,
@@ -2062,6 +2163,23 @@ class GrandStaffPainter extends CustomPainter {
     final skipPerStaff = [
       for (var i = 0; i < layouts.length; i++) _crossStaffNotesOf(layouts, i),
     ];
+
+    // Slurs whose two ends are on different staves of one keyboard part.
+    final crossSlurs = _crossStaffSlurs(layouts, system);
+    final crossBoundaries = [
+      for (var i = 0; i < layouts.length; i++)
+        Map<MusicalElement, Set<(int, bool)>>.identity(),
+    ];
+    for (final slur in crossSlurs) {
+      crossBoundaries[slur.startRow]
+          .putIfAbsent(slur.start.element, () => {})
+          .add((slur.number, true));
+      crossBoundaries[slur.endRow].putIfAbsent(slur.end.element, () => {}).add((
+        slur.number,
+        false,
+      ));
+    }
+    final renderers = List<StaffRenderer?>.filled(layouts.length, null);
 
     final rec = DisplayListCanvas.of(canvas);
     for (var i = 0; i < layouts.length; i++) {
@@ -2106,6 +2224,55 @@ class GrandStaffPainter extends CustomPainter {
         skipNotes: skipPerStaff[i],
         // Bar numbers belong to the SYSTEM, so only the top staff prints them.
         renderMeasureNumbers: i == 0 && showMeasureNumbers,
+        crossStaffSlurBoundaries: crossBoundaries[i],
+        // Ties and slurs wait until every staff's notes are drawn, so each
+        // can see the staves next to it.
+        deferCurves: true,
+      );
+      renderers[i] = renderer;
+      rec?.endElement();
+      canvas.restore();
+    }
+
+    for (var i = 0; i < layouts.length; i++) {
+      final renderer = renderers[i];
+      if (renderer == null) continue;
+      canvas.save();
+      canvas.translate(0, _rowOffset(system, i));
+      rec?.beginElement(
+        'staff',
+        data: {'staff': '${_staffIndices?[system][i] ?? i}'},
+      );
+      renderer.renderDeferredCurves(
+        canvas,
+        neighbours: [
+          for (final j in [i - 1, i + 1])
+            if (j >= 0 && j < layouts.length && renderers[j] != null)
+              (renderers[j]!, _rowOffset(system, j) - _rowOffset(system, i)),
+        ],
+      );
+      rec?.endElement();
+      canvas.restore();
+    }
+
+    // Cross-staff slurs, drawn once the ink of both staves is known.
+    for (final slur in crossSlurs) {
+      final from = renderers[slur.startRow];
+      final to = renderers[slur.endRow];
+      if (from == null || to == null) continue;
+      canvas.save();
+      canvas.translate(0, _rowOffset(system, slur.startRow));
+      rec?.beginElement('slur', data: {'crossStaff': 'true'});
+      from.slurRenderer.renderCrossStaffSlur(
+        canvas: canvas,
+        start: slur.start,
+        end: slur.end,
+        endStaff: to.slurRenderer,
+        endOffset:
+            _rowOffset(system, slur.endRow) - _rowOffset(system, slur.startRow),
+        startClef: from.currentClef ?? Clef(clefType: ClefType.treble),
+        endClef: to.currentClef ?? Clef(clefType: ClefType.treble),
+        color: theme.slurColor ?? theme.noteheadColor,
       );
       rec?.endElement();
       canvas.restore();

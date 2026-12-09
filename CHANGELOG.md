@@ -18,8 +18,27 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   tuplet noteheads lost from their tuplet 3 149 → 0, unmarked pickups 76 →
   1, and notes whose onset agrees with Verovio's reading 96.61 % →
   99.90 %; LilyPond's MIDI of the exported score finds 90.08 % of its
-  notes in the model's MIDI (77.30 % before). A file that really is overfull is kept as written and its bar is
-  named in a warning. See the `notemus_core` changelog.
+  notes in the model's MIDI (77.30 % before). A file that really is
+  overfull is kept as written and its bar is named in a warning. See the `notemus_core` changelog.
+
+### Fixed — slurs and ties clear the notes between their ends
+
+- Slurs and ties are shaped against the ink actually drawn on their staff
+  (noteheads, stems, beams, flags, accidentals, dots, articulations, rests,
+  ledger lines, tuplet brackets), recorded while the notes are painted. A
+  slur keeps 0.2 staff spaces of white from that ink; its ends attach at the
+  notehead, or at the stem end when the stem is on the slur's side, and clear
+  the articulations there. The rules and their sources (Gould, Ross,
+  Chlapik, SMuFL) are in `doc/engraving/slurs-and-ties.md`.
+- A slur's side follows the stems of all its notes (mixed stems above) or,
+  in polyphony, the voice. Chord ties fan out from the outer notes and inner
+  ties sit beside the heads; a tie's middle sits in a space rather than on a
+  staff line, and a tie stops short of a dot or an accidental in its path.
+- A slur between the two staves of a keyboard part is drawn as one curve
+  instead of two halves running to the edges of the system; slurs and ties
+  that start or end on a note inside a tuplet are drawn; a note after a clef
+  change gets its slur at the right height.
+- Goldens with slurs or ties change on purpose.
 
 ### Changed — the engraving bench measures collisions on exact shapes
 

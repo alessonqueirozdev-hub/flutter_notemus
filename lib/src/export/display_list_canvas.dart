@@ -13,6 +13,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:notemus_core/notemus_core.dart' as core;
 
+import '../rendering/ink_probe_canvas.dart';
+
 /// Paints [painter] at [offset] on [canvas].
 ///
 /// On a real canvas this is exactly `painter.paint(canvas, offset)`. On a
@@ -25,6 +27,11 @@ void paintTextPainter(
   Offset offset, {
   String? glyphName,
 }) {
+  if (canvas is InkProbeCanvas) {
+    canvas.recordTextPainter(painter, offset, glyphName);
+    paintTextPainter(canvas.delegate, painter, offset, glyphName: glyphName);
+    return;
+  }
   if (canvas is DisplayListCanvas) {
     canvas.drawTextPainter(painter, offset, glyphName: glyphName);
     return;
@@ -96,8 +103,11 @@ class DisplayListCanvas implements Canvas {
   }
 
   /// The recorder [canvas] is, or null for a real canvas.
-  static DisplayListCanvas? of(Canvas canvas) =>
-      canvas is DisplayListCanvas ? canvas : null;
+  static DisplayListCanvas? of(Canvas canvas) => switch (canvas) {
+    DisplayListCanvas() => canvas,
+    InkProbeCanvas(:final delegate) => of(delegate),
+    _ => null,
+  };
 
   /// Number of recorders currently open (see [newPath]).
   static int _recording = 0;
