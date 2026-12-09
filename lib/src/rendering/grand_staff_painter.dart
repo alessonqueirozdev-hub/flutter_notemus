@@ -32,6 +32,45 @@ import 'staff_renderer.dart';
 import 'tab/tab_staff_renderer.dart';
 import '../export/display_list_canvas.dart';
 
+/// Where the time of a [GrandStaffPainter]'s layout went, stage by stage,
+/// in milliseconds of wall-clock time.
+///
+/// Measured once, in the constructor; see [GrandStaffPainter.layoutTimings].
+/// Reading it costs nothing and changes nothing in the layout.
+@immutable
+class GrandStaffLayoutTimings {
+  const GrandStaffLayoutTimings({
+    required this.measuringMs,
+    required this.breakingMs,
+    required this.fittingMs,
+    required this.finishingMs,
+    required this.hidingEmptyStavesMs,
+  });
+
+  /// Measuring every measure's fixed and elastic width for the line breaker.
+  final double measuringMs;
+
+  /// Choosing the system breaks: the first plan and every re-plan after a
+  /// system that could not be squeezed into the width.
+  final double breakingMs;
+
+  /// Laying out each system's staves on the shared time grid at its spacing
+  /// scale, with the correction steps and justification.
+  final double fittingMs;
+
+  /// Finishing each system (moving unbeamed cross-staff notes to the staff
+  /// they are printed on).
+  final double finishingMs;
+
+  /// Dropping empty staves from systems (near zero unless
+  /// [GrandStaffPainter.hideEmptyStaves] is on).
+  final double hidingEmptyStavesMs;
+
+  /// The sum of the stages.
+  double get totalMs =>
+      measuringMs + breakingMs + fittingMs + finishingMs + hidingEmptyStavesMs;
+}
+
 /// Layout output for one staff in the group.
 class _StaffLayout {
   final List<PositionedElement> elements;
@@ -397,8 +436,29 @@ class GrandStaffPainter extends CustomPainter {
     // the two would compare equal.
     contentSignature = staffGroupsSignature(this.groups);
     _breakAndLayout();
+    final hiding = Stopwatch()..start();
     _hideEmptyStaves();
+    _layoutTimings = GrandStaffLayoutTimings(
+      measuringMs: _ms(_measuring),
+      breakingMs: _ms(_breaking),
+      fittingMs: _ms(_fitting),
+      finishingMs: _ms(_finishing),
+      hidingEmptyStavesMs: _ms(hiding),
+    );
   }
+
+  /// Where the constructor's layout time went, stage by stage (for
+  /// benchmarks and profiling; the engraving bench reports it).
+  GrandStaffLayoutTimings get layoutTimings => _layoutTimings;
+  late final GrandStaffLayoutTimings _layoutTimings;
+
+  static double _ms(Stopwatch watch) => watch.elapsedMicroseconds / 1000.0;
+
+  // Stage clocks of [_breakAndLayout], read once into [layoutTimings].
+  final Stopwatch _measuring = Stopwatch();
+  final Stopwatch _breaking = Stopwatch();
+  final Stopwatch _fitting = Stopwatch();
+  final Stopwatch _finishing = Stopwatch();
 
   // --- Hidden staves ------------------------------------------------------
 
@@ -1333,24 +1393,34 @@ class GrandStaffPainter extends CustomPainter {
     if (n == 0) {
       _ranges = const [(start: 0, end: 0)];
       _scales = const [1.0];
-      _systems = [_finishSystem(_layoutAligned(0, 0, 1.0))];
+      _fitting.start();
+      final layouts = _layoutAligned(0, 0, 1.0);
+      _fitting.stop();
+      _finishing.start();
+      _systems = [_finishSystem(layouts)];
+      _finishing.stop();
       return;
     }
 
+    _measuring.start();
     final spans = _measureSpans();
+    _measuring.stop();
     final width = _lineWidth;
     final ranges = <({int start, int end})>[];
     final scales = <double>[];
     final systems = <List<_StaffLayout>>[];
 
+    _breaking.start();
     var lines = SystemBreaker.breakSystems(
       spans,
       width,
       options: _breakerOptions,
     );
+    _breaking.stop();
     var k = 0;
     while (k < lines.length) {
       final line = lines[k];
+      _fitting.start();
       final fitted = _fitSystem(
         line,
         spans,
@@ -1358,18 +1428,23 @@ class GrandStaffPainter extends CustomPainter {
         isLast: line.end == n - 1,
         previousScale: scales.isEmpty ? null : scales.last,
       );
+      _fitting.stop();
       if (fitted == null) {
         // Too wide even squeezed: break in front of its last measure and
         // plan the rest of the score again.
+        _breaking.start();
         lines = [
           ...lines.sublist(0, k),
           ..._replan(spans, line.start, line.end, width),
         ];
+        _breaking.stop();
         continue;
       }
       ranges.add((start: line.start, end: line.end));
       scales.add(fitted.scale);
+      _finishing.start();
       systems.add(_finishSystem(fitted.layouts));
+      _finishing.stop();
       k++;
     }
     _ranges = ranges;

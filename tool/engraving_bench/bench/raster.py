@@ -315,8 +315,32 @@ class Canvas:
             pts = pts + [pts[0]]
         self.draw[layer].line(pts, fill=1, width=w, joint="curve")
 
+    def text(self, layer: str, shape) -> None:
+        _kind, x0, y0, runs, anchor = shape
+        fonts = [_font(path, int(round(size))) for _t, size, path in runs]
+        total = sum(f.getlength(t) for (t, _s, _p), f in zip(runs, fonts))
+        x = x0 - (total if anchor == "end" else total / 2 if anchor == "middle" else 0)
+        draw = self.draw[layer]
+        for (text, _size, _path), font in zip(runs, fonts):
+            draw.text((x, y0), text, font=font, fill=1, anchor="ls")
+            x += font.getlength(text)
+
+    def add(self, layer: str, shape) -> None:
+        """Draws one shape of the walker (see ``geometry`` for the format)."""
+        kind = shape[0]
+        if kind == "fill":
+            self.fill_evenodd(layer, [_tuples(p) for p in shape[1]])
+        elif kind == "stroke":
+            self.stroke(layer, _tuples(shape[1]), shape[2], shape[3])
+        else:
+            self.text(layer, shape)
+
     def masks(self) -> dict[str, np.ndarray]:
         return {name: np.array(img, dtype=bool) for name, img in self.layers.items()}
+
+
+def _tuples(a: np.ndarray) -> list[tuple[float, float]]:
+    return list(zip(a[:, 0].tolist(), a[:, 1].tolist()))
 
 
 @lru_cache(maxsize=64)
@@ -337,27 +361,64 @@ def _category(classes: list[str], inherited: str | None | bool) -> str | None | 
     return inherited
 
 
-def rasterize_page(svg_text: str, pixels_per_space: float, text_font: str, music_font: str) -> dict:
-    """Return ``{"masks": {layer: bool array}, "systems": [...], "size": (w, h)}``.
+def _category(classes: list[str], inherited: str | None | bool) -> str | None | bool:
+    """Category of an element given its classes and the one inherited.
 
-    ``systems`` lists each ``g.system`` in page order with its staff middle
-    lines in pixels, used to attribute collisions to systems.
+    ``False`` means "nothing classified yet" (distinct from ``None`` =
+    deliberately unpainted).
     """
+    for c in classes:
+        if c in CLASS_CATEGORY:
+            return CLASS_CATEGORY[c]
+    return inherited
+
+
+# Verovio classes that make a score element own the ink drawn inside it, for
+# the exact method (``geometry.py``). Everything inside a note (notehead,
+# stem, flag, dots, accidentals, articulations, lyrics) belongs to the note,
+# and a note inside a chord to the chord, the way flutter_notemus draws them
+# inside one element scope.
+OWNER_CLASSES = {
+    "note",
+    "chord",
+    "rest",
+    "mRest",
+    "multiRest",
+    "clef",
+    "keySig",
+    "meterSig",
+    "barLine",
+    "beam",
+    "fTrem",
+    "bTrem",
+    "slur",
+    "tie",
+    "lv",
+    "dynam",
+    "hairpin",
+    "dir",
+    "tempo",
+    "harm",
+    "reh",
+    "fermata",
+    "trill",
+    "mordent",
+    "turn",
+    "ornam",
+    "grpSym",
+}
+
+
+def _page_root(svg_text: str):
     root = etree.fromstring(svg_text.encode("utf-8"), parser=etree.XMLParser(huge_tree=True))
     inner = root.find(f"{SVG_NS}svg")
     if inner is None:
         inner = root
-    vb = [float(x) for x in _NUM.findall(inner.get("viewBox", "0 0 21000 29700"))]
-    # Verovio's definition scale: one staff space is 2 * unit * 10 = 180 units
-    # with the default unit of 9. Measured from the staff lines below rather
-    # than assumed.
-    staff_space_units = _staff_space_units(inner) or 180.0
-    k = pixels_per_space / staff_space_units
-    width = int(math.ceil(vb[2] * k)) + 1
-    height = int(math.ceil(vb[3] * k)) + 1
-    canvas = Canvas(width, height)
+    return root, inner
 
-    glyphs: dict[str, list[list[tuple[float, float]]]] = {}
+
+def _glyph_defs(root) -> dict[str, list[np.ndarray]]:
+    glyphs: dict[str, list[np.ndarray]] = {}
     for g in root.iter(f"{SVG_NS}g"):
         gid = g.get("id")
         parent = g.getparent()
@@ -368,11 +429,48 @@ def rasterize_page(svg_text: str, pixels_per_space: float, text_font: str, music
                 for pts, _closed in parse_path(path.get("d", "")):
                     polys.append(_apply(m, pts))
             glyphs[gid] = polys
+    return glyphs
 
-    base = np.array([[k, 0, -vb[0] * k], [0, k, -vb[1] * k], [0, 0, 1]])
-    systems: list[dict] = []
-    _walk(inner, base, False, canvas, glyphs, text_font, music_font, systems, k)
-    return {"masks": canvas.masks(), "systems": systems, "size": (width, height)}
+
+def walk_page(svg_text: str, text_font: str, music_font: str, units_per_pixel: float | None, y_offset: float = 0.0) -> dict:
+    """Every classified shape of one Verovio page.
+
+    Coordinates are pixels at ``1 / units_per_pixel`` pixels per staff space
+    when given (``rasterize_page``), staff spaces otherwise, with
+    ``y_offset`` added. Returns ``{"shapes": [(layer, owner, system, shape)],
+    "owners": [(kind, id, system, staff, measure_id)], "systems": [...],
+    "size": (w, h)}``; ``systems`` lists each ``g.system`` with its staves'
+    vertical spans and rectangles.
+    """
+    root, inner = _page_root(svg_text)
+    vb = [float(x) for x in _NUM.findall(inner.get("viewBox", "0 0 21000 29700"))]
+    # Verovio's definition scale: one staff space is 2 * unit * 10 = 180 units
+    # with the default unit of 9. Measured from the staff lines below rather
+    # than assumed.
+    staff_space_units = _staff_space_units(inner) or 180.0
+    k = (1.0 / units_per_pixel if units_per_pixel else 1.0) / staff_space_units
+    base = np.array([[k, 0, -vb[0] * k], [0, k, -vb[1] * k + y_offset], [0, 0, 1]])
+    walker = _Walker(_glyph_defs(root), text_font, music_font)
+    walker.walk(inner, base, False, (-1, None, -1, -1, ""))
+    return {
+        "shapes": walker.shapes,
+        "owners": walker.owners,
+        "systems": walker.systems,
+        "size": (int(math.ceil(vb[2] * k)) + 1, int(math.ceil(vb[3] * k)) + 1),
+    }
+
+
+def rasterize_page(svg_text: str, pixels_per_space: float, text_font: str, music_font: str) -> dict:
+    """Return ``{"masks": {layer: bool array}, "systems": [...], "size": (w, h)}``.
+
+    ``systems`` lists each ``g.system`` in page order with its staff middle
+    lines in pixels, used to attribute collisions to systems.
+    """
+    page = walk_page(svg_text, text_font, music_font, 1.0 / pixels_per_space)
+    canvas = Canvas(*page["size"])
+    for layer, _owner, _system, shape in page["shapes"]:
+        canvas.add(layer, shape)
+    return {"masks": canvas.masks(), "systems": page["systems"], "size": page["size"]}
 
 
 def _staff_space_units(inner) -> float | None:
@@ -389,37 +487,152 @@ def _staff_space_units(inner) -> float | None:
     return None
 
 
-def _walk(node, m, cat, canvas, glyphs, text_font, music_font, systems, k):
-    for child in node:
-        tag = child.tag if isinstance(child.tag, str) else ""
-        if not tag.startswith(SVG_NS):
-            continue
-        name = tag[len(SVG_NS) :]
-        if name in ("defs", "style", "desc", "title"):
-            continue
-        classes = (child.get("class") or "").split()
-        if "placeholder" in classes or child.get("visibility") == "hidden":
-            continue
-        cm = m @ _matrix(child.get("transform"))
-        ccat = _category(classes, cat)
-        if name == "g":
-            if "system" in classes:
-                systems.append({"staves": []})
-            if "staff" in classes and systems:
-                ys = []
-                for p in child.findall(f"{SVG_NS}path"):
-                    for pts, _ in parse_path(p.get("d", "")):
-                        ys.extend(y for _, y in _apply(cm, pts))
-                if ys:
-                    systems[-1]["staves"].append((min(ys), max(ys)))
-            _walk(child, cm, ccat, canvas, glyphs, text_font, music_font, systems, k)
-            continue
-        if name == "svg":
-            _walk(child, cm, ccat, canvas, glyphs, text_font, music_font, systems, k)
-            continue
-        if not isinstance(ccat, str):
-            continue  # unclassified or deliberately unpainted
-        _draw(name, child, cm, ccat, canvas, glyphs, text_font, music_font, k)
+class _Walker:
+    """Walks a Verovio page, classifying every drawable element.
+
+    The context tuple is ``(system, measure_id, staff, owner, owner_kind)``.
+    """
+
+    def __init__(self, glyphs, text_font, music_font):
+        self.glyphs = glyphs
+        self.text_font = text_font
+        self.music_font = music_font
+        self.shapes: list = []
+        self.owners: list = []
+        self.systems: list[dict] = []
+
+    def walk(self, node, m, cat, ctx):
+        for child in node:
+            tag = child.tag if isinstance(child.tag, str) else ""
+            if not tag.startswith(SVG_NS):
+                continue
+            name = tag[len(SVG_NS) :]
+            if name in ("defs", "style", "desc", "title"):
+                continue
+            classes = (child.get("class") or "").split()
+            if "placeholder" in classes or child.get("visibility") == "hidden":
+                continue
+            cm = m @ _matrix(child.get("transform"))
+            ccat = _category(classes, cat)
+            if name == "g":
+                self.walk(child, cm, ccat, self._enter(child, classes, cm, ctx))
+                continue
+            if name == "svg":
+                self.walk(child, cm, ccat, ctx)
+                continue
+            if not isinstance(ccat, str):
+                continue  # unclassified or deliberately unpainted
+            for shape in self._shapes(name, child, cm):
+                self.shapes.append((ccat, ctx[3], ctx[0], shape))
+
+    def _enter(self, g, classes, m, ctx):
+        system, measure, staff, owner, owner_kind = ctx
+        if "system" in classes:
+            self.systems.append({"staves": [], "staffRects": []})
+            system = len(self.systems) - 1
+        if "measure" in classes:
+            measure = g.get("id")
+            staff = -1
+        if "staff" in classes:
+            parent = g.getparent()
+            staff = [c for c in parent if "staff" in (c.get("class") or "").split()].index(g)
+            if self.systems:
+                pts = []
+                for p in g.findall(f"{SVG_NS}path"):
+                    for sub, _ in parse_path(p.get("d", "")):
+                        pts.append(_apply(m, sub))
+                if pts:
+                    a = np.concatenate(pts)
+                    self.systems[-1]["staves"].append((float(a[:, 1].min()), float(a[:, 1].max())))
+                    self.systems[-1]["staffRects"].append(
+                        (float(a[:, 0].min()), float(a[:, 1].min()), float(a[:, 0].max()), float(a[:, 1].max()))
+                    )
+        kind = next((c for c in classes if c in OWNER_CLASSES), None)
+        if kind and g.get("id") and not (kind == "note" and owner_kind == "chord"):
+            self.owners.append((kind, g.get("id"), system, staff, measure))
+            owner, owner_kind = len(self.owners) - 1, kind
+        return (system, measure, staff, owner, owner_kind)
+
+    def _shapes(self, name, el, m):
+        if name == "use":
+            href = el.get(XLINK_HREF) or el.get("href") or ""
+            polys = self.glyphs.get(href.lstrip("#"))
+            if not polys:
+                return
+            x = float(el.get("x", 0) or 0)
+            y = float(el.get("y", 0) or 0)
+            um = m @ np.array([[1, 0, x], [0, 1, y], [0, 0, 1]])
+            yield ("fill", [_apply_np(um, p) for p in polys])
+            return
+        fill = el.get("fill") != "none"
+        sw = _stroke_width(el, m)
+        if name == "path":
+            subpaths = parse_path(el.get("d", ""))
+            polys = [_apply_np(m, pts) for pts, _ in subpaths]
+            if fill:
+                yield ("fill", polys)
+            if sw > 0:
+                for (_pts, closed), p in zip(subpaths, polys):
+                    yield ("stroke", p, sw, closed)
+        elif name in ("polygon", "polyline"):
+            v = [float(n) for n in _NUM.findall(el.get("points", ""))]
+            if len(v) < 4:
+                return
+            pts = _apply_np(m, list(zip(v[0::2], v[1::2])))
+            if fill:
+                yield ("fill", [pts])
+            if sw > 0:
+                yield ("stroke", pts, sw, name == "polygon")
+        elif name == "rect":
+            x, y = float(el.get("x", 0)), float(el.get("y", 0))
+            w, h = float(el.get("width", 0)), float(el.get("height", 0))
+            yield ("fill", [_apply_np(m, [(x, y), (x + w, y), (x + w, y + h), (x, y + h)])])
+        elif name == "ellipse" or name == "circle":
+            cx, cy = float(el.get("cx", 0)), float(el.get("cy", 0))
+            rx = float(el.get("rx", el.get("r", 0)))
+            ry = float(el.get("ry", el.get("r", 0)))
+            pts = [(cx + rx * math.cos(t), cy + ry * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 16, endpoint=False)]
+            yield ("fill", [_apply_np(m, pts)])
+        elif name == "text":
+            shape = self._text(el, m)
+            if shape is not None:
+                yield shape
+
+    def _text(self, el, m):
+        runs = []
+
+        def collect(node, size, family):
+            fs = node.get("font-size")
+            if fs:
+                size = float(_NUM.findall(fs)[0])
+            family = node.get("font-family") or family
+            if node.text and node.text.strip():
+                runs.append((node.text, size, family))
+            for child in node:
+                collect(child, size, family)
+                if child.tail and child.tail.strip():
+                    runs.append((child.tail, size, family))
+
+        collect(el, 0.0, "")
+        runs = [r for r in runs if r[1] > 0]
+        if not runs:
+            return None
+        scale = math.sqrt(abs(np.linalg.det(m[:2, :2])))
+        x0, y0 = _apply(m, [(float(el.get("x", 0) or 0), float(el.get("y", 0) or 0))])[0]
+        placed = [
+            (
+                text,
+                size * scale,
+                self.music_font if ("Bravura" in family or "Leipzig" in family) else self.text_font,
+            )
+            for text, size, family in runs
+        ]
+        return ("text", x0, y0, placed, el.get("text-anchor", "start"))
+
+
+def _apply_np(m: np.ndarray, pts) -> np.ndarray:
+    a = np.asarray(pts, dtype=float).reshape(-1, 2)
+    return np.stack([m[0, 0] * a[:, 0] + m[0, 1] * a[:, 1] + m[0, 2], m[1, 0] * a[:, 0] + m[1, 1] * a[:, 1] + m[1, 2]], axis=1)
 
 
 def _stroke_width(el, m) -> float:
@@ -428,84 +641,3 @@ def _stroke_width(el, m) -> float:
         return 0.0
     scale = math.sqrt(abs(np.linalg.det(m[:2, :2])))
     return float(_NUM.findall(sw)[0]) * scale
-
-
-def _draw(name, el, m, layer, canvas, glyphs, text_font, music_font, k):
-    if name == "use":
-        href = el.get(XLINK_HREF) or el.get("href") or ""
-        polys = glyphs.get(href.lstrip("#"))
-        if not polys:
-            return
-        x = float(el.get("x", 0) or 0)
-        y = float(el.get("y", 0) or 0)
-        um = m @ np.array([[1, 0, x], [0, 1, y], [0, 0, 1]])
-        canvas.fill_evenodd(layer, [_apply(um, p) for p in polys])
-        return
-    fill = el.get("fill") != "none"
-    sw = _stroke_width(el, m)
-    if name == "path":
-        subpaths = parse_path(el.get("d", ""))
-        polys = [_apply(m, pts) for pts, _ in subpaths]
-        if fill:
-            canvas.fill_evenodd(layer, polys)
-        if sw > 0:
-            for (pts, closed), p in zip(subpaths, polys):
-                canvas.stroke(layer, p, sw, closed)
-    elif name in ("polygon", "polyline"):
-        v = [float(n) for n in _NUM.findall(el.get("points", ""))]
-        pts = _apply(m, list(zip(v[0::2], v[1::2]))) if len(v) >= 4 else []
-        if not pts:
-            return
-        if fill:
-            canvas.fill_evenodd(layer, [pts])
-        if sw > 0:
-            canvas.stroke(layer, pts, sw, name == "polygon")
-    elif name == "rect":
-        x, y = float(el.get("x", 0)), float(el.get("y", 0))
-        w, h = float(el.get("width", 0)), float(el.get("height", 0))
-        pts = _apply(m, [(x, y), (x + w, y), (x + w, y + h), (x, y + h)])
-        canvas.fill_evenodd(layer, [pts])
-    elif name == "ellipse" or name == "circle":
-        cx, cy = float(el.get("cx", 0)), float(el.get("cy", 0))
-        rx = float(el.get("rx", el.get("r", 0)))
-        ry = float(el.get("ry", el.get("r", 0)))
-        pts = [(cx + rx * math.cos(t), cy + ry * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 16, endpoint=False)]
-        canvas.fill_evenodd(layer, [_apply(m, pts)])
-    elif name == "text":
-        _draw_text(el, m, layer, canvas, text_font, music_font)
-
-
-def _draw_text(el, m, layer, canvas, text_font, music_font):
-    runs = []
-
-    def collect(node, size, family):
-        fs = node.get("font-size")
-        if fs:
-            size = float(_NUM.findall(fs)[0])
-        family = node.get("font-family") or family
-        if node.text and node.text.strip():
-            runs.append((node.text, size, family))
-        for child in node:
-            collect(child, size, family)
-            if child.tail and child.tail.strip():
-                runs.append((child.tail, size, family))
-
-    collect(el, 0.0, "")
-    runs = [r for r in runs if r[1] > 0]
-    if not runs:
-        return
-    scale = math.sqrt(abs(np.linalg.det(m[:2, :2])))
-    x0, y0 = _apply(m, [(float(el.get("x", 0) or 0), float(el.get("y", 0) or 0))])[0]
-    fonts = []
-    total = 0.0
-    for text, size, family in runs:
-        path = music_font if ("Bravura" in family or "Leipzig" in family) else text_font
-        font = _font(path, int(round(size * scale)))
-        fonts.append(font)
-        total += font.getlength(text)
-    anchor = el.get("text-anchor", "start")
-    x = x0 - (total if anchor == "end" else total / 2 if anchor == "middle" else 0)
-    draw = canvas.draw[layer]
-    for (text, _size, _family), font in zip(runs, fonts):
-        draw.text((x, y0), text, font=font, fill=1, anchor="ls")
-        x += font.getlength(text)

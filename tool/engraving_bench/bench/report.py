@@ -3,12 +3,22 @@
 from __future__ import annotations
 
 import json
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
-from . import metrics
+from . import metrics, raster
 
 WORST = 10
+# "Where to look": collisions listed per pair, and at most this many from one
+# file, so that one pathological score does not fill the list.
+WHERE_TOP = 20
+WHERE_PER_FILE = 2
+CROP_PIXELS_PER_SPACE = 10
+METHODS = ("exact", "raster")
+METHOD_TITLES = {
+    "exact": "exact: element pairs whose ink overlaps",
+    "raster": "raster: overlapping pixel regions, the scale before this release",
+}
 
 
 def _pct(n: int, d: int) -> str:
@@ -60,22 +70,120 @@ def _engine_summary(e: dict | None) -> dict:
     sp = e.get("spacing")
     if sp:
         out["spacing"] = {k: sp[k] for k in ("rhoMedian", "rhoMin", "cvMedian", "nonPositive", "pairs")}
+    if e.get("layoutStagesMs"):
+        out["layoutStagesMs"] = {k: round(v, 2) for k, v in e["layoutStagesMs"].items()}
+    if e.get("recordMs") is not None:
+        out["recordMs"] = round(e["recordMs"], 2)
     if e.get("collisions") is not None:
-        cols = e["collisions"]
         systems = e.get("systems") or 1
-        per_system = Counter(c["system"] for c in cols)
-        out["collisions"] = {
-            "total": len(cols),
-            "perSystem": round(len(cols) / systems, 3),
-            "systemsWithAny": len(per_system),
-            "byPair": dict(Counter(c["pair"] for c in cols).most_common()),
-            "worstSystem": per_system.most_common(1)[0] if per_system else None,
-            "sample": sorted(cols, key=lambda c: -c["area"])[:8],
-        }
+        out["collisions"] = {}
+        for method, cols in e["collisions"].items():
+            per_system = Counter(c["system"] for c in cols)
+            layers: Counter = Counter()
+            for c in cols:
+                layers.update(c["pair"].split("/"))
+            out["collisions"][method] = {
+                "total": len(cols),
+                "perSystem": round(len(cols) / systems, 3),
+                "systemsWithAny": len(per_system),
+                "byPair": dict(Counter(c["pair"] for c in cols).most_common()),
+                "byLayer": dict(layers.most_common()),
+                "worstSystem": per_system.most_common(1)[0] if per_system else None,
+                "sample": sorted(cols, key=lambda c: -c["area"])[:8],
+            }
     return out
 
 
-def write(out_dir: Path, manifest: dict, files: list[dict], notemus: dict, verovio: dict, run: dict) -> dict:
+def where(c: dict) -> str:
+    """``m. 12, beat 2.5, staff 1`` for an exact collision (1-based measure
+    index counted from the first measure of the file, pickups included)."""
+    parts = []
+    if c.get("measure", -1) is not None and c.get("measure", -1) >= 0:
+        parts.append(f"m. {c['measure'] + 1}")
+    if c.get("beat") is not None:
+        parts.append(f"beat {c['beat']:g}")
+    staff = (c.get("a") or {}).get("staff", -1)
+    if staff is not None and staff >= 0:
+        parts.append(f"staff {staff + 1}")
+    parts.append(f"system {c['system'] + 1}")
+    return ", ".join(parts)
+
+
+def element(d: dict) -> str:
+    """``note n123 (staff 2, m. 4, beat 1.5)``."""
+    if not d:
+        return "?"
+    text = f"{d.get('kind', '?')}" + (f" `{d['id']}`" if d.get("id") else "")
+    extra = []
+    if d.get("part") is not None:
+        extra.append(f"part {d['part'] + 1}")
+    if d.get("staff", -1) >= 0:
+        extra.append(f"staff {d['staff'] + 1}")
+    if d.get("measure", -1) >= 0 and not d.get("near"):
+        extra.append(f"m. {d['measure'] + 1}")
+    if d.get("beat") is not None:
+        extra.append(f"beat {d['beat']:g}")
+    return text + (f" ({', '.join(extra)})" if extra else "")
+
+
+def describe(c: dict) -> str:
+    a, b = c["pair"].split("/")
+    return f"{where(c)}: {a} of {element(c.get('a'))} x {b} of {element(c.get('b'))}, {c['area']:.2f} sp²"
+
+
+def where_to_look(files: list[dict], notemus: dict) -> list[dict]:
+    """The largest exact collisions of flutter_notemus, per pair, with the
+    region of the system to crop for the report."""
+    names = {f["id"]: f["name"] for f in files}
+    by_pair: dict[str, list] = defaultdict(list)
+    for fid, rec in notemus.items():
+        if not rec or rec.get("status") != "ok":
+            continue
+        for c in (rec.get("collisions") or {}).get("exact") or []:
+            by_pair[c["pair"]].append((fid, c))
+    spots = []
+    for a, b in metrics.PAIRS:
+        pair = f"{a}/{b}"
+        per_file: Counter = Counter()
+        rank = 0
+        for fid, c in sorted(by_pair.get(pair, []), key=lambda t: (-t[1]["area"], t[0])):
+            if per_file[fid] >= WHERE_PER_FILE:
+                continue
+            per_file[fid] += 1
+            rank += 1
+            spots.append(
+                {
+                    "pair": pair,
+                    "rank": rank,
+                    "file": fid,
+                    "name": names.get(fid, fid),
+                    **{k: c.get(k) for k in ("system", "measure", "beat", "a", "b", "area", "x", "y", "boxA", "boxB")},
+                    "cropRect": _crop_rect(notemus[fid], c),
+                    "crop": f"crops/{a}-{b}/{rank:02d}.png",
+                }
+            )
+            if rank == WHERE_TOP:
+                break
+    return spots
+
+
+def _crop_rect(rec: dict, c: dict) -> list[float]:
+    """The system around a collision: its staves plus room above and below,
+    32 staff spaces wide around the overlap."""
+    rows = [r for r in rec.get("staffRects") or [] if r[0] == c["system"]]
+    boxes = [c["boxA"], c["boxB"]]
+    top = min([r[3] for r in rows] + [b[1] for b in boxes]) - 4.0
+    bottom = max([r[5] for r in rows] + [b[3] for b in boxes]) + 4.0
+    if bottom - top > 70.0:
+        top, bottom = c["y"] - 35.0, c["y"] + 35.0
+    width = (rec.get("geometry") or {}).get("width") or (c["x"] + 16.0)
+    left = max(0.0, min(c["x"] - 16.0, width - 32.0))
+    return [round(left, 2), round(top, 2), round(min(width, left + 32.0), 2), round(bottom, 2)]
+
+
+def write(
+    out_dir: Path, manifest: dict, files: list[dict], notemus: dict, verovio: dict, run: dict, spots: list[dict] | None = None
+) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     records = []
     for f in files:
@@ -92,7 +200,13 @@ def write(out_dir: Path, manifest: dict, files: list[dict], notemus: dict, verov
         records.append(rec)
 
     summary = summarise(records, run)
-    report = {"run": run, "summary": summary, "sources": manifest["sources"], "files": records}
+    report = {
+        "run": run,
+        "summary": summary,
+        "sources": manifest["sources"],
+        "whereToLook": spots or [],
+        "files": records,
+    }
     (out_dir / "report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False))
     (out_dir / "summary.md").write_text(markdown(report))
     return report
@@ -120,23 +234,35 @@ def summarise(records: list[dict], run: dict) -> dict:
     }
 
     for engine in ("notemus", "verovio"):
-        ink = [r for r in both if "collisions" in r[engine]]
-        total = sum(r[engine]["collisions"]["total"] for r in ink)
-        systems = sum(r[engine]["systems"] or 0 for r in ink)
-        with_any = sum(r[engine]["collisions"]["systemsWithAny"] for r in ink)
-        pairs: Counter = Counter()
-        for r in ink:
-            pairs.update(r[engine]["collisions"]["byPair"])
-        s[f"{engine}Collisions"] = {
-            "files": len(ink),
-            "total": total,
-            "systems": systems,
-            "perSystem": round(total / systems, 3) if systems else None,
-            "systemsWithAny": with_any,
-            "systemsWithAnyPct": round(100.0 * with_any / systems, 1) if systems else None,
-            "filesWithNone": sum(1 for r in ink if r[engine]["collisions"]["total"] == 0),
-            "byPair": dict(pairs.most_common()),
-        }
+        s[f"{engine}Collisions"] = {}
+        for method in METHODS:
+            ink = [
+                r
+                for r in both
+                if method in (r["notemus"].get("collisions") or {}) and method in (r["verovio"].get("collisions") or {})
+            ]
+            if not ink:
+                continue
+            cols = [r[engine]["collisions"][method] for r in ink]
+            total = sum(c["total"] for c in cols)
+            systems = sum(r[engine]["systems"] or 0 for r in ink)
+            with_any = sum(c["systemsWithAny"] for c in cols)
+            pairs: Counter = Counter()
+            layers: Counter = Counter()
+            for c in cols:
+                pairs.update(c["byPair"])
+                layers.update(c.get("byLayer") or {})
+            s[f"{engine}Collisions"][method] = {
+                "files": len(ink),
+                "total": total,
+                "systems": systems,
+                "perSystem": round(total / systems, 3) if systems else None,
+                "systemsWithAny": with_any,
+                "systemsWithAnyPct": round(100.0 * with_any / systems, 1) if systems else None,
+                "filesWithNone": sum(1 for c in cols if c["total"] == 0),
+                "byPair": dict(pairs.most_common()),
+                "byLayer": dict(layers.most_common()),
+            }
         sp = [r[engine]["spacing"] for r in both if r[engine].get("spacing")]
         s[f"{engine}Spacing"] = {
             "files": len(sp),
@@ -159,6 +285,11 @@ def summarise(records: list[dict], run: dict) -> dict:
             "parseLayoutMsPerMeasureMedian": _q(both_speed, 0.5),
             "parseLayoutMsPerMeasureP90": _q(both_speed, 0.9),
         }
+    stages: Counter = Counter()
+    for r in records:
+        stages.update(r["notemus"].get("layoutStagesMs") or {})
+    s["notemusLayoutStagesMs"] = {k: round(v, 1) for k, v in stages.items()}
+    s["notemusRecordMs"] = round(sum(r["notemus"].get("recordMs") or 0 for r in records), 1)
     ratios = [
         r["notemus"]["systems"] / r["verovio"]["systems"]
         for r in both
@@ -203,16 +334,33 @@ def worst_lists(records: list[dict], run: dict) -> dict[str, list[tuple[str, str
         for r in fid[:WORST]
         if r["fidelity"]["agreement"] < 1.0 or r["fidelity"]["badMeasures"]
     ]
-    ink = [r for r in both if "collisions" in r["notemus"] and "collisions" in r["verovio"]]
-    ink.sort(key=lambda r: -(r["notemus"]["collisions"]["perSystem"] - r["verovio"]["collisions"]["perSystem"]))
-    w["Collisions: most per system (flutter_notemus minus Verovio)"] = [
-        (
-            _name(r),
-            f"{r['notemus']['collisions']['perSystem']:.1f}/system vs {r['verovio']['collisions']['perSystem']:.1f}; "
-            f"top pairs: {', '.join(f'{k} {v}' for k, v in list(r['notemus']['collisions']['byPair'].items())[:3])}",
-        )
-        for r in ink[:WORST]
+    method = next(
+        (m for m in METHODS if any(m in (r["notemus"].get("collisions") or {}) for r in both)),
+        None,
+    )
+    ink = [
+        r
+        for r in both
+        if method
+        and method in (r["notemus"].get("collisions") or {})
+        and method in (r["verovio"].get("collisions") or {})
     ]
+
+    def per_system(r, engine):
+        return r[engine]["collisions"][method]["perSystem"]
+
+    ink.sort(key=lambda r: -(per_system(r, "notemus") - per_system(r, "verovio")))
+    rows = []
+    for r in ink[:WORST]:
+        c = r["notemus"]["collisions"][method]
+        detail = (
+            f"{c['perSystem']:.1f}/system vs {per_system(r, 'verovio'):.1f}; "
+            f"top pairs: {', '.join(f'{k} {v}' for k, v in list(c['byPair'].items())[:3])}"
+        )
+        if method == "exact":
+            detail += "".join(f"\n  - {describe(x)}" for x in c["sample"][:3])
+        rows.append((_name(r), detail))
+    w[f"Collisions ({method}): most per system (flutter_notemus minus Verovio), largest overlaps"] = rows
     sp = [r for r in both if (r["notemus"].get("spacing") or {}).get("rhoMedian") is not None]
     sp.sort(key=lambda r: r["notemus"]["spacing"]["rhoMedian"])
     w["Spacing: weakest duration/space correlation"] = [
@@ -251,7 +399,8 @@ def markdown(report: dict) -> str:
     run, s, records = report["run"], report["summary"], report["files"]
     n_files = len(records)
     ns, vs = s["notemusStatus"], s["verovioStatus"]
-    nc, vc = s["notemusCollisions"], s["verovioCollisions"]
+    nc_all, vc_all = s["notemusCollisions"], s["verovioCollisions"]
+    methods = [m for m in METHODS if m in nc_all and m in vc_all]
     nsp, vsp = s["notemusSpacing"], s["verovioSpacing"]
     nspd, vspd = s["notemusSpeed"], s["verovioSpeed"]
     f = s["fidelity"]
@@ -272,9 +421,18 @@ def markdown(report: dict) -> str:
         f"{_fmt(f['meanAgreement'], 4)} mean over {f['files']} files | reference |",
         f"| Files read identically (every note) | {f['perfectFiles']}/{f['files']} | reference |",
         f"| Same measure count | {f['measureCountEqual']}/{f['files']} | reference |",
-        f"| Collisions per system | {_fmt(nc['perSystem'])} | {_fmt(vc['perSystem'])} |",
-        f"| Systems with at least one collision | {_fmt(nc['systemsWithAnyPct'], 1)}% | {_fmt(vc['systemsWithAnyPct'], 1)}% |",
-        f"| Files with no collision | {nc['filesWithNone']}/{nc['files']} | {vc['filesWithNone']}/{vc['files']} |",
+        *[
+            row
+            for m in methods
+            for row in (
+                f"| Collisions per system ({METHOD_TITLES[m]}) | {_fmt(nc_all[m]['perSystem'])} | "
+                f"{_fmt(vc_all[m]['perSystem'])} |",
+                f"| Systems with at least one collision ({m}) | {_fmt(nc_all[m]['systemsWithAnyPct'], 1)}% | "
+                f"{_fmt(vc_all[m]['systemsWithAnyPct'], 1)}% |",
+                f"| Files with no collision ({m}) | {nc_all[m]['filesWithNone']}/{nc_all[m]['files']} | "
+                f"{vc_all[m]['filesWithNone']}/{vc_all[m]['files']} |",
+            )
+        ],
         f"| Spacing: duration/space rank correlation (median file) | {_fmt(nsp['rhoMedian'])} | {_fmt(vsp['rhoMedian'])} |",
         f"| Spacing: same duration, unequal space (median CV) | {_fmt(nsp['cvMedian'], 3)} | {_fmt(vsp['cvMedian'], 3)} |",
         f"| Onset columns at or left of the previous one | {nsp['nonPositive']} of {nsp['pairs']} | {vsp['nonPositive']} of {vsp['pairs']} |",
@@ -308,14 +466,73 @@ def markdown(report: dict) -> str:
         f"| Rests | {f['rests'][0]} | {f['rests'][1]} |",
         f"| Grace notes | {f['graces'][0]} | {f['graces'][1]} |",
         "",
-        "## Collisions by category pair",
-        "",
-        "| Pair | flutter_notemus | Verovio |",
-        "|---|---:|---:|",
     ]
-    pairs = sorted(set(nc["byPair"]) | set(vc["byPair"]), key=lambda p: -nc["byPair"].get(p, 0))
-    for p in pairs:
-        lines.append(f"| {p} | {nc['byPair'].get(p, 0)} | {vc['byPair'].get(p, 0)} |")
+    if methods:
+        head = " | ".join(f"notemus {m} | Verovio {m}" for m in methods)
+        rule = "|".join("---:|---:" for _ in methods)
+        lines += [
+            "## Collisions by category",
+            "",
+            "Each collision counts once for each of its two categories.",
+            "",
+            f"| Category | {head} |",
+            f"|---|{rule}|",
+        ]
+        first = methods[0]
+        for layer in sorted(raster.LAYERS, key=lambda x: -nc_all[first]["byLayer"].get(x, 0)):
+            cells = " | ".join(
+                f"{nc_all[m]['byLayer'].get(layer, 0)} | {vc_all[m]['byLayer'].get(layer, 0)}" for m in methods
+            )
+            lines.append(f"| {layer} | {cells} |")
+        lines += [
+            "",
+            "## Collisions by category pair",
+            "",
+            f"| Pair | {head} |",
+            f"|---|{rule}|",
+        ]
+        pairs = sorted(
+            {p for m in methods for p in (*nc_all[m]["byPair"], *vc_all[m]["byPair"])},
+            key=lambda p: -nc_all[first]["byPair"].get(p, 0),
+        )
+        for p in pairs:
+            cells = " | ".join(f"{nc_all[m]['byPair'].get(p, 0)} | {vc_all[m]['byPair'].get(p, 0)}" for m in methods)
+            lines.append(f"| {p} | {cells} |")
+    stages = s.get("notemusLayoutStagesMs") or {}
+    total = sum(stages.values())
+    if total:
+        lines += [
+            "",
+            "## Where flutter_notemus' layout time goes",
+            "",
+            "Sum over every file, from `GrandStaffPainter.layoutTimings`. The display-list recording "
+            f"that every measurement reads took {s.get('notemusRecordMs', 0) / 1000:.1f} s in all.",
+            "",
+            "| Stage | Time (s) | Share |",
+            "|---|---:|---:|",
+        ]
+        for stage, ms in sorted(stages.items(), key=lambda kv: -kv[1]):
+            lines.append(f"| {stage} | {ms / 1000:.1f} | {_pct(ms, total)} |")
+    spots = report.get("whereToLook") or []
+    if spots:
+        lines += [
+            "",
+            "## Where to look",
+            "",
+            f"The largest exact overlaps of flutter_notemus, up to {WHERE_TOP} per pair and {WHERE_PER_FILE} per file, "
+            "largest first. Measures are 1-based indices from the first measure of the file (pickups count), "
+            "beats are quarter notes from the barline plus one. In each picture (system region, "
+            f"{CROP_PIXELS_PER_SPACE} px per staff space) the first element is outlined in red, the second in blue. "
+            "`near` locations come from the closest note, for elements that span several beats.",
+        ]
+        by_pair: dict[str, list] = defaultdict(list)
+        for spot in spots:
+            by_pair[spot["pair"]].append(spot)
+        for pair, rows in sorted(by_pair.items(), key=lambda kv: -nc_all.get("exact", {}).get("byPair", {}).get(kv[0], 0)):
+            lines += ["", f"### {pair} ({nc_all.get('exact', {}).get('byPair', {}).get(pair, 0)} in all)", ""]
+            for spot in rows:
+                pic = f" [picture]({spot['crop']})" if spot.get("crop") else ""
+                lines.append(f"{spot['rank']}. {_name(spot)}, {describe(spot)}.{pic}")
     lines += ["", "## Worst offenders", ""]
     for title, rows in worst_lists(records, run).items():
         lines += [f"### {title}", ""]
