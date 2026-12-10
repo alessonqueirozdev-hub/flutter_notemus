@@ -2934,14 +2934,14 @@ class LayoutEngine {
       // 4. Seconds and unisons between voices (rule 3): one of the two heads
       // moves one notehead to the right, and the room is reserved here so it
       // cannot run into the next column.
-      final displaced = _displacedVoiceAt(voices, flowOf, cursor, onset);
+      final displacement = _displacedVoiceAt(voices, flowOf, cursor, onset);
 
       // 5. Place everything.
       for (var v = 0; v < voices.length; v++) {
         final seq = seqs[v];
         final flow = flowOf[v];
         if (flow.isEmpty) continue;
-        final shift = displaced == v ? head : 0.0;
+        final shift = displacement.voice == v ? displacement.shift : 0.0;
         // X of each flow item: the last one on the column, the ones before
         // it (grace notes, zero-length marks) backwards from it.
         final xs = List<double>.filled(flow.length, 0.0);
@@ -3064,8 +3064,8 @@ class LayoutEngine {
 
   final Map<Space, Rest> _spaceProxies = Map<Space, Rest>.identity();
 
-  /// Which voice (index into [voices]) moves one notehead to the right at
-  /// this onset, or -1 when none does.
+  /// Which voice (index into [voices]) moves to the right at this onset, and
+  /// by how much; voice -1 when none does.
   ///
   /// Two voices whose noteheads are a second apart at the same instant cannot
   /// share the column: the LOWER note moves to the right, so the two stems
@@ -3074,15 +3074,19 @@ class LayoutEngine {
   /// head with two stems; a unison of different values (a white head against
   /// a black one, a dotted against an undotted note) is split the same way.
   /// When only the upper note carries a dot, the upper note moves instead, so
-  /// its dot does not land on the other head.
-  int _displacedVoiceAt(
+  /// its dot does not land on the other head. An accidental travels with its
+  /// head, so the note WITHOUT one is preferred; when the moving note has
+  /// one, it moves by its accidental's width too, so the accidental stands
+  /// between the two heads instead of on the other one.
+  ({int voice, double shift}) _displacedVoiceAt(
     List<Voice> voices,
     List<List<MusicalElement>> flowOf,
     LayoutCursor cursor,
     double onset,
   ) {
+    const none = (voice: -1, shift: 0.0);
     final clef = cursor.activeClef;
-    if (clef == null) return -1;
+    if (clef == null) return none;
     final shift = _octaveTimeline.isEmpty
         ? cursor.activeOctaveShift
         : _octaveTimeline.shiftAt(
@@ -3115,7 +3119,7 @@ class LayoutEngine {
         ],
       ));
     }
-    if (mains.length < 2) return -1;
+    if (mains.length < 2) return none;
     var best = 99;
     ({int voice, MusicalElement element, List<int> positions})? a, b;
     var pa = 0, pb = 0;
@@ -3135,7 +3139,7 @@ class LayoutEngine {
         }
       }
     }
-    if (best > 1 || a == null || b == null) return -1;
+    if (best > 1 || a == null || b == null) return none;
     Duration durationOf(MusicalElement e) =>
         e is Note ? e.duration : (e as Chord).duration;
     final da = durationOf(a.element), db = durationOf(b.element);
@@ -3144,7 +3148,7 @@ class LayoutEngine {
         da.dots == db.dots &&
         a.positions.length == 1 &&
         b.positions.length == 1) {
-      return -1; // one shared notehead
+      return none; // one shared notehead
     }
     // The lower of the two (for a unison: the higher-numbered voice).
     final aLower =
@@ -3153,8 +3157,16 @@ class LayoutEngine {
     final lower = aLower ? a : b;
     final upper = aLower ? b : a;
     final dl = aLower ? da : db, du = aLower ? db : da;
-    if (du.dots > 0 && dl.dots == 0) return upper.voice;
-    return lower.voice;
+    var moving = (du.dots > 0 && dl.dots == 0) ? upper : lower;
+    final staying = identical(moving, upper) ? lower : upper;
+    final movingAccidental = _leftExtent(moving.element);
+    final stayingAccidental = _leftExtent(staying.element);
+    if (movingAccidental > 0 && stayingAccidental <= 0) {
+      moving = staying;
+    }
+    final head = noteheadBlackWidth * staffSpace;
+    final accidental = _leftExtent(moving.element);
+    return (voice: moving.voice, shift: head + accidental);
   }
 
   /// Musical time [element] consumes, in whole notes.

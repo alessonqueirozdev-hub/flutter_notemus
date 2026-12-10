@@ -388,6 +388,26 @@ void main() {
       expect(xs[dotted]! - xs[plain]!, closeTo(head, 0.01));
     });
 
+    test('the note without an accidental is the one that moves', () {
+      // A second where only the LOWER note carries a sharp: moving it would
+      // carry its sharp onto the upper head, so the upper note moves.
+      final upper = n('E', 5, DurationType.quarter, voice: 1);
+      final lower = Note(
+        pitch: const Pitch(step: 'D', octave: 5, alter: 1),
+        duration: const Duration(DurationType.quarter),
+        voice: 2,
+      );
+      final engine = laidOut([
+        twoVoices(
+          [upper, n('C', 5, DurationType.quarter, voice: 1)],
+          [lower, n('A', 4, DurationType.quarter, voice: 2)],
+          beats: 2,
+        ),
+      ]);
+      final xs = engine.noteXPositions;
+      expect(xs[upper]!, greaterThan(xs[lower]!));
+    });
+
     test('events at the same onset share the column', () {
       final upper = [
         n('C', 5, DurationType.quarter, voice: 1),
