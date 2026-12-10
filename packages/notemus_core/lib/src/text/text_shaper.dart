@@ -10,9 +10,10 @@
 // * shaping: `cmap`, then GSUB ligatures and GPOS/`kern` pair kerning
 //   ([OpenTypeLayout]);
 // * letter spacing after every character, the last one included;
-// * line metrics: each face's ascent and descent at the font size, scaled to
-//   `fontSize * height` when a height multiplier is given (the default
-//   proportional leading distribution), the line taking the largest of each.
+// * line metrics: each face's ascent, descent and line gap at the font size;
+//   with a height multiplier, half the gap joins the ascent and half the
+//   descent and the two are scaled to `fontSize * height` (the default
+//   proportional leading distribution); the line takes the largest of each.
 //
 // What it does not do: bidirectional text, line breaking, complex scripts
 // (contextual lookups, mark positioning) and hinting. None of those occur in
@@ -308,10 +309,12 @@ class TextShaper {
       var d = m.descent * scale;
       var g = m.lineGap * scale;
       final h = style.height;
-      if (h != null && a + d > 0) {
-        final k = style.fontSize * h / (a + d);
-        a *= k;
-        d *= k;
+      if (h != null && a + d + g > 0) {
+        // Like SkParagraph: half the line gap joins each side, then the
+        // whole is scaled to the requested height.
+        final k = style.fontSize * h / (a + d + g);
+        a = (a + g / 2) * k;
+        d = (d + g / 2) * k;
         g = 0;
       }
       ascent = math.max(ascent, a);

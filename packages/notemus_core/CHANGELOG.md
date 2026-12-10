@@ -13,7 +13,8 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   GPOS pair kerning (or the legacy `kern` table), per-character fallback
   along a family chain, letter and word spacing, and the line metrics
   Flutter's engine reports (ascent, descent and line gap from `hhea`, or
-  `OS/2` with `USE_TYPO_METRICS`; a `height` multiplier scales them; the line
+  `OS/2` with `USE_TYPO_METRICS`; with a `height` multiplier half the gap
+  joins each side and the sum is scaled to `fontSize * height`; the line
   height is rounded to a whole pixel). `ShapedText` gives `width`, `height`,
   `alphabeticBaseline`, the glyphs and the x of every character.
 - `AdvanceScaling.freeType` reproduces how FreeType scales advances (Flutter
