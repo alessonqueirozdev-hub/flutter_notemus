@@ -57,6 +57,8 @@ class FloatingMark {
     required this.side,
     required this.box,
     this.alignable = true,
+    this.ink,
+    this.extender = false,
   });
 
   final MarkKind kind;
@@ -68,6 +70,22 @@ class FloatingMark {
   /// Whether the mark may share a common line with its neighbours (dynamics
   /// and hairpins only). A mark the caller pinned can opt out.
   final bool alignable;
+
+  /// The boxes the mark's ink really covers at offset zero, when they are
+  /// much less than [box]: a hairpin is two thin lines, not the wedge they
+  /// enclose. Null means [box] is the ink.
+  ///
+  /// The clearance (where the mark goes when there is room) is still measured
+  /// on [box], and once placed the mark claims its whole [box] for the marks
+  /// after it. Only when there is no clear place is the overlap counted on
+  /// these boxes, so a hairpin can thread between the stems of two hands that
+  /// leave no room for its whole wedge.
+  final List<Rect2D>? ink;
+
+  /// A hyphen or melisma (extender) line of a lyric: it moves with the
+  /// syllables, and the line clears it wherever there is room for that; when
+  /// there is not, only the syllables decide where the line goes.
+  final bool extender;
 
   /// The vertical offset the mark is drawn with. Positive is down.
   double dy = 0.0;
@@ -84,6 +102,16 @@ class FloatingMark {
     box.right + dx,
     box.bottom + dy,
   );
+
+  /// [ink] (or [box]) moved by [dx] and [dy]: what the mark really draws.
+  Iterable<Rect2D> get placedInk {
+    final boxes = ink;
+    if (boxes == null) return [placed];
+    return [
+      for (final b in boxes)
+        Rect2D.fromLTRB(b.left + dx, b.top + dy, b.right + dx, b.bottom + dy),
+    ];
+  }
 }
 
 /// Highest and lowest ink per column of one staff in one system.
@@ -290,15 +318,21 @@ class MarkPlacer {
   void place(
     List<FloatingMark> marks,
     InkProfile profile, {
+    InkProfile? strokes,
     InkProfile? below,
+    InkProfile? belowStrokes,
     double belowOffset = 0.0,
     InkProfile? above,
+    InkProfile? aboveStrokes,
     double aboveOffset = 0.0,
   }) {
     if (marks.isEmpty) return;
+    _strokes = strokes;
     _below = below;
+    _belowStrokes = belowStrokes;
     _belowOffset = belowOffset;
     _above = above;
+    _aboveStrokes = aboveStrokes;
     _aboveOffset = aboveOffset;
 
     final belowMarks = marks.where((m) => m.side == MarkSide.below).toList();
@@ -366,6 +400,9 @@ class MarkPlacer {
     _ => metrics.textPadding,
   };
 
+  InkProfile? _strokes;
+  InkProfile? _belowStrokes;
+  InkProfile? _aboveStrokes;
   InkProfile? _below;
   double _belowOffset = 0.0;
   InkProfile? _above;
@@ -492,24 +529,45 @@ class MarkPlacer {
     double budget = double.infinity,
   }) {
     final pad = _padding(m);
-    final top = m.box.top + dy, bottom = m.box.bottom + dy;
     final step = profile.resolution;
+    final neighbour = side == MarkSide.below ? _below : _above;
+    final shift = side == MarkSide.below ? _belowOffset : _aboveOffset;
     var cost = 0.0;
-    for (
-      var x = m.box.left - metrics.horizontalPadding;
-      x < m.box.right + metrics.horizontalPadding;
-      x += step
-    ) {
-      cost += _bandCost(profile, x, top, bottom, pad, 0.0);
-      final neighbour = side == MarkSide.below ? _below : _above;
-      if (neighbour != null) {
-        final shift = side == MarkSide.below ? _belowOffset : _aboveOffset;
-        cost += _bandCost(neighbour, x, top, bottom, pad, shift);
+    // A mark measured by its lines (a hairpin) may enclose a stem or a
+    // notehead, but a long stroke (a slur, a tie, a beam) crossing its wedge
+    // counts as if the box were ink: the wedge reads as a shape, and a stroke
+    // through it reads as a collision.
+    if (m.ink != null) {
+      final top = m.box.top + dy, bottom = m.box.bottom + dy;
+      final own = _strokes;
+      final next = side == MarkSide.below ? _belowStrokes : _aboveStrokes;
+      if (own != null || next != null) {
+        for (var x = m.box.left; x < m.box.right; x += step) {
+          if (own != null) cost += _bandCost(own, x, top, bottom, 0.0, 0.0);
+          if (next != null) {
+            cost += _bandCost(next, x, top, bottom, 0.0, shift);
+          }
+          if (cost > budget) return cost;
+        }
       }
-      // Already worse than the best place found: no need to finish.
-      if (cost > budget) return cost;
+    }
+    for (final b in m.ink ?? [m.box]) {
+      final top = b.top + dy, bottom = b.bottom + dy;
+      for (
+        var x = b.left - metrics.horizontalPadding;
+        x < b.right + metrics.horizontalPadding;
+        x += step
+      ) {
+        cost += _bandCost(profile, x, top, bottom, pad, 0.0);
+        if (neighbour != null) {
+          cost += _bandCost(neighbour, x, top, bottom, pad, shift);
+        }
+        // Already worse than the best place found: no need to finish.
+        if (cost > budget) return cost;
+      }
     }
     // Never into either staff.
+    final top = m.box.top + dy, bottom = m.box.bottom + dy;
     if (side == MarkSide.below) {
       if (top < metrics.staffBottom) cost += 1000;
       if (_below != null && bottom > metrics.staffTop + _belowOffset) {
@@ -674,16 +732,33 @@ class MarkPlacer {
     var lo = double.negativeInfinity;
     var hi = double.infinity;
     for (final m in marks) {
+      if (m.extender) continue;
       final range = _range(m, profile, MarkSide.below);
       lo = math.max(lo, range.lo);
       hi = math.min(hi, range.hi);
     }
-    final dy = _choose(
-      (lo: lo, hi: hi),
-      marks: marks,
-      profile: profile,
-      side: MarkSide.below,
-    );
+    // The hyphens and melisma lines too, when the line still fits: an
+    // extender under a low beam takes the whole line below the beam.
+    var withLines = lo;
+    var hiWithLines = hi;
+    for (final m in marks) {
+      if (!m.extender) continue;
+      final range = _range(m, profile, MarkSide.below);
+      withLines = math.max(withLines, range.lo);
+      hiWithLines = math.min(hiWithLines, range.hi);
+    }
+    final syllables = [
+      for (final m in marks)
+        if (!m.extender) m,
+    ];
+    final dy = withLines.isFinite && math.max(0.0, withLines) <= hiWithLines
+        ? math.max(0.0, withLines)
+        : _choose(
+            (lo: lo, hi: hi),
+            marks: syllables.isEmpty ? marks : syllables,
+            profile: profile,
+            side: MarkSide.below,
+          );
     for (final m in marks) {
       m.dy = dy;
     }

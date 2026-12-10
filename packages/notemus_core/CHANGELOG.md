@@ -6,6 +6,17 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — mark placement
+
+- `FloatingMark.ink`: the boxes a mark's ink really covers (a hairpin's two
+  lines). With no clear place, the overlap is counted on them; once placed
+  the mark still claims its whole box. `MarkPlacer.place` takes `strokes` /
+  `belowStrokes` / `aboveStrokes`, the slurs, ties and beams of each staff: a
+  stroke through a hairpin's wedge counts as if the wedge were ink.
+- `FloatingMark.extender`: a lyric hyphen or melisma line. The lyric line
+  clears it wherever the line still fits; otherwise the syllables alone place
+  the line.
+
 ### Fixed — MusicXML import builds the bars and voices the file encodes
 
 Measured with the new `tool/mxl_integrity.dart` (and
