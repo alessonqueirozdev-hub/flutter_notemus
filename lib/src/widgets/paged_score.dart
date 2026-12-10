@@ -18,7 +18,8 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import 'package:notemus_core/notemus_core.dart' show PageFormat;
+import 'package:notemus_core/notemus_core.dart'
+    show PageFormat, VerticalSpacing;
 
 import '../../core/core.dart';
 import '../interaction/score_taps.dart';
@@ -127,6 +128,10 @@ class PagedScoreView extends StatefulWidget {
   /// Baseline distance between the staves of a system; see [GrandStaff].
   final double? staffGap;
 
+  /// How the staves and systems are spaced vertically; see [GrandStaff].
+  /// With [pageFormat], its `verticalSpacing` is used instead.
+  final VerticalSpacing? verticalSpacing;
+
   /// Page size in points; A4 portrait by default. The page is scaled to fit
   /// the space the widget is given.
   final Size pageSize;
@@ -167,6 +172,7 @@ class PagedScoreView extends StatefulWidget {
     this.theme = const MusicScoreTheme(),
     this.staffSpace = 7.0,
     this.staffGap,
+    this.verticalSpacing,
     this.pageSize = const Size(595, 842),
     this.pageMargin = 40.0,
     this.onNoteTap,
@@ -279,6 +285,7 @@ class _PagedScoreViewState extends State<PagedScoreView> {
       widget.pageMargin,
       widget.staffSpace,
       widget.staffGap,
+      widget.verticalSpacing,
       widget.theme,
       widget.pageFormat,
       widget.spacingPreferences,
@@ -322,6 +329,7 @@ class _PagedScoreViewState extends State<PagedScoreView> {
       availableWidth: widget.pageSize.width - 2 * widget.pageMargin,
       staffGap: widget.staffGap,
       spacingPreferences: widget.spacingPreferences,
+      verticalSpacing: widget.verticalSpacing,
     );
     _painter = painter;
     _painterKey = key;

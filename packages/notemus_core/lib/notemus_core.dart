@@ -111,6 +111,7 @@ export 'src/layout/system_breaker.dart'
 // (doc/engraving/horizontal-spacing.md).
 export 'src/layout/spacing/spacing.dart'
     show SpacingPreferences, SpacingLaw, SpacingModel, IntelligentSpacingEngine;
+export 'src/layout/vertical_spacing.dart' show VerticalSpacing, VerticalContour;
 export 'src/layout/text_measurer.dart'
     show TextMeasurer, ApproximateTextMeasurer;
 export 'src/smufl/glyph_metrics.dart'

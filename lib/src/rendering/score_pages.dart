@@ -97,6 +97,7 @@ class ScorePages {
     hideEmptyStaves: format.hideEmptyStaves,
     showMeasureNumbers: format.measureNumbering != MeasureNumbering.none,
     spacingPreferences: spacingPreferences,
+    verticalSpacing: format.verticalSpacing,
   );
 
   /// Where every system goes.
@@ -105,11 +106,23 @@ class ScorePages {
       for (var i = 0; i < painter.systemCount; i++)
         () {
           final extent = painter.systemExtent(i);
+          // With adaptive spacing the systems are stacked by their facing
+          // outlines (marks included), not by their boxes.
+          final contours = painter.systemContours(i);
           return SystemExtent(
             above: extent.above / staffSpace,
             staffSpan: extent.staffSpan / staffSpace,
             below: extent.below / staffSpace,
             pageBreakBefore: painter.systemStartsPage(i),
+            topContour: contours == null
+                ? null
+                : [for (final v in contours.above) v / staffSpace],
+            bottomContour: contours == null
+                ? null
+                : [for (final v in contours.below) v / staffSpace],
+            contourResolution: contours == null
+                ? 0.25
+                : contours.resolution / staffSpace,
           );
         }(),
     ],

@@ -12,6 +12,8 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:notemus_core/notemus_core.dart' show VerticalSpacing;
+
 import '../../core/core.dart';
 import '../interaction/score_taps.dart';
 import '../playback/playback_plan.dart';
@@ -101,9 +103,16 @@ class GrandStaff extends StatefulWidget {
   /// Staff space in logical pixels.
   final double staffSpace;
 
-  /// Baseline-to-baseline vertical distance between adjacent staves. Defaults
-  /// to 11 staff spaces (a comfortable grand-staff gap).
+  /// Baseline-to-baseline vertical distance between adjacent staves, fixed.
+  /// When given (and [verticalSpacing] is not), every staff is this far from
+  /// the next, whatever the ink, as before adaptive spacing existed.
   final double? staffGap;
+
+  /// How the staves and systems are spaced vertically. Null: adaptive
+  /// ([VerticalSpacing]'s defaults: at least 11 staff spaces from middle
+  /// line to middle line, more where the ink needs it), unless [staffGap] is
+  /// given.
+  final VerticalSpacing? verticalSpacing;
 
   /// Called when a note is tapped, with the very [Note] from the caller's
   /// staff (a tap on a chord reports its nearest note) and the bar and staff
@@ -133,6 +142,7 @@ class GrandStaff extends StatefulWidget {
     this.theme = const MusicScoreTheme(),
     this.staffSpace = 12.0,
     this.staffGap,
+    this.verticalSpacing,
     this.onNoteTap,
     this.onMeasureTap,
     this.playbackPosition,
@@ -169,8 +179,6 @@ class _GrandStaffState extends State<GrandStaff> {
     _horizontalController.dispose();
     super.dispose();
   }
-
-  double get _gap => widget.staffGap ?? widget.staffSpace * 11.0;
 
   /// Stacks the playback cursor layer over [child] when there is a position
   /// to follow.
@@ -258,7 +266,8 @@ class _GrandStaffState extends State<GrandStaff> {
               metadata: _metadata,
               theme: widget.theme,
               availableWidth: width,
-              staffGap: _gap,
+              staffGap: widget.staffGap,
+              verticalSpacing: widget.verticalSpacing,
               spacingPreferences: widget.spacingPreferences,
             );
             final height = painter.totalHeight;
