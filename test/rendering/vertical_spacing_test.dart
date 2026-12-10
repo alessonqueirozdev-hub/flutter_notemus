@@ -2,8 +2,6 @@
 // between two staves, and between two systems, follows the ink they carry,
 // marks included, compared column by column.
 
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_notemus/flutter_notemus.dart' hide Duration;
 import 'package:flutter_notemus/flutter_notemus.dart' as fn show Duration;

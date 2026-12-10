@@ -56,7 +56,12 @@ def _engine_summary(e: dict | None) -> dict:
     measures = reading.get("measures") or 0
     out["measures"] = measures
     out["systems"] = e.get("systems")
+    if e.get("musicHeightSp") is not None:
+        out["musicHeightSp"] = e["musicHeightSp"]
     if "layoutMs" in e:
+        # Pages at the bench's page format (flutter_notemus only; Verovio's
+        # "pages" are the SVG pages of one tall page).
+        out["pagesA4"] = e.get("pages")
         out["layoutMs"] = round(e["layoutMs"], 2)
         out["parseMs"] = round(e.get("parseMs", 0), 2)
         out["layoutMsPerMeasure"] = round(e["layoutMs"] / measures, 3) if measures else None
@@ -88,6 +93,16 @@ def _engine_summary(e: dict | None) -> dict:
                 "systemsWithAny": len(per_system),
                 "byPair": dict(Counter(c["pair"] for c in cols).most_common()),
                 "byLayer": dict(layers.most_common()),
+                # Pairs whose two elements belong to different staves: the
+                # ink of one staff (or its marks) running into the next
+                # one's, i.e. what the vertical spacing decides.
+                "crossStaff": sum(
+                    1
+                    for c in cols
+                    if (c.get("a") or {}).get("staff") is not None
+                    and (c.get("b") or {}).get("staff") is not None
+                    and c["a"]["staff"] != c["b"]["staff"]
+                ),
                 "worstSystem": per_system.most_common(1)[0] if per_system else None,
                 "sample": sorted(cols, key=lambda c: -c["area"])[:8],
             }
@@ -260,6 +275,7 @@ def summarise(records: list[dict], run: dict) -> dict:
                 "systemsWithAny": with_any,
                 "systemsWithAnyPct": round(100.0 * with_any / systems, 1) if systems else None,
                 "filesWithNone": sum(1 for c in cols if c["total"] == 0),
+                "crossStaff": sum(c.get("crossStaff") or 0 for c in cols),
                 "byPair": dict(pairs.most_common()),
                 "byLayer": dict(layers.most_common()),
             }
@@ -304,6 +320,25 @@ def summarise(records: list[dict], run: dict) -> dict:
         "widthMedian": _q([r["notemus"].get("widthSp") for r in both if r["notemus"].get("widthSp")], 0.5),
         "overflowFiles": sum(
             1 for r in both if (r["notemus"].get("widthSp") or 0) > run["pageWidthSp"] * 1.02
+        ),
+    }
+    heights = [
+        r
+        for r in both
+        if r["notemus"].get("musicHeightSp") is not None and r["verovio"].get("musicHeightSp") is not None
+    ]
+    s["vertical"] = {
+        "files": len(heights),
+        "notemusPages": sum(r["notemus"].get("pagesA4") or 0 for r in both),
+        "notemusHeightSp": round(sum(r["notemus"]["musicHeightSp"] for r in heights), 1),
+        "verovioHeightSp": round(sum(r["verovio"]["musicHeightSp"] for r in heights), 1),
+        "heightRatioMedian": _q(
+            [
+                r["notemus"]["musicHeightSp"] / r["verovio"]["musicHeightSp"]
+                for r in heights
+                if r["verovio"]["musicHeightSp"] > 0
+            ],
+            0.5,
         ),
     }
     return s
@@ -431,6 +466,8 @@ def markdown(report: dict) -> str:
                 f"{_fmt(vc_all[m]['systemsWithAnyPct'], 1)}% |",
                 f"| Files with no collision ({m}) | {nc_all[m]['filesWithNone']}/{nc_all[m]['files']} | "
                 f"{vc_all[m]['filesWithNone']}/{vc_all[m]['files']} |",
+                f"| Collisions between elements of two different staves ({m}) | "
+                f"{nc_all[m].get('crossStaff', 'n/a')} | {vc_all[m].get('crossStaff', 'n/a')} |",
             )
         ],
         f"| Spacing: duration/space rank correlation (median file) | {_fmt(nsp['rhoMedian'])} | {_fmt(vsp['rhoMedian'])} |",
@@ -439,6 +476,10 @@ def markdown(report: dict) -> str:
         f"| Systems, same page width (total) | {s['systems']['notemus']} | {s['systems']['verovio']} |",
         f"| Files whose music is wider than the page (> 102%) | {s['systems']['overflowFiles']} "
         f"(median width {_fmt(s['systems'].get('widthMedian'), 1)} sp) | n/a |",
+        f"| Pages at the same page format (A4-equivalent, {run.get('pageHeightSp', '?')} sp tall; "
+        f"vertical spacing {run.get('verticalSpacing', 'fixed')}) | {s.get('vertical', {}).get('notemusPages', '?')} | n/a |",
+        f"| Music height, first top line to last bottom line (total sp, {s.get('vertical', {}).get('files', 0)} files) | "
+        f"{_fmt(s.get('vertical', {}).get('notemusHeightSp'), 1)} | {_fmt(s.get('vertical', {}).get('verovioHeightSp'), 1)} |",
         f"| Layout time per measure, median (p90) | {_fmt(nspd['msPerMeasureMedian'])} ms ({_fmt(nspd['msPerMeasureP90'])}) | "
         "see next row |",
         f"| Parse + layout time per measure, median (p90) | {_fmt(nspd.get('parseLayoutMsPerMeasureMedian'))} ms "

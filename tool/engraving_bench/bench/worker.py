@@ -27,6 +27,10 @@ PIXELS_PER_SPACE = 10.0
 # i.e. 20000 definition units = 111.1 staff spaces of 180 units. flutter_notemus
 # gets the same 111.1 staff spaces as its available width.
 PAGE_WIDTH_SP = 111.1
+# The height of the same A4 page with 5 mm margins (287 mm at 1.8 mm per
+# staff space), for the page count: flutter_notemus plans its systems onto
+# pages this tall with `PagePlanner` and the default `PageFormat` gaps.
+PAGE_HEIGHT_SP = 159.4
 VEROVIO_OPTIONS = {
     "font": "Bravura",
     "breaks": "auto",
@@ -274,6 +278,7 @@ def run_verovio(entry: dict, methods: tuple[str, ...], text_font: str) -> dict:
         systems = next_system
     out["systems"] = systems
     out["pages"] = pages
+    out["musicHeightSp"] = music_height(svgs)
     out["spacing"] = metrics.spacing(rows)
     collisions = {}
     if raster_cols is not None:
@@ -290,6 +295,29 @@ def run_verovio(entry: dict, methods: tuple[str, ...], text_font: str) -> dict:
         out["collisions"] = collisions
     out["status"] = "ok"
     return out
+
+
+def music_height(svgs: list[str]) -> float | None:
+    """Top line of the first staff to the bottom line of the last, in staff
+    spaces, summed over pages (one page with the bench's options)."""
+    total = 0.0
+    for svg in svgs:
+        root = etree.fromstring(svg.encode("utf-8"), parser=etree.XMLParser(huge_tree=True))
+        ssu = raster._staff_space_units(root)
+        if not ssu:
+            return None
+        ys = []
+        for g in root.iter(f"{SVG}g"):
+            if "staff" not in (g.get("class") or "").split():
+                continue
+            for p in g.findall(f"{SVG}path"):
+                m = re.findall(r"-?\d+(?:\.\d+)?", p.get("d", ""))
+                if len(m) >= 2:
+                    ys.append(float(m[1]))
+        if not ys:
+            return None
+        total += (max(ys) - min(ys)) / ssu
+    return round(total, 2)
 
 
 def read_mask(path: str) -> np.ndarray:

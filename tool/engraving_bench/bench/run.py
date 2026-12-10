@@ -24,6 +24,10 @@ from . import corpus, report, worker
 HERE = Path(__file__).resolve().parent.parent
 REPO = HERE.parent.parent
 RUNNER = "tool/engraving_bench/notemus_runner_test.dart"
+# Vertical spacing the notemus side is laid out with: "adaptive" (the
+# library's default) or "fixed" (`VerticalSpacing.fixed()`, the fixed gaps
+# used before), set by --vertical.
+VERTICAL = "adaptive"
 TEXT_FONT_CANDIDATES = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
     "/usr/share/fonts/dejavu/DejaVuSerif.ttf",
@@ -149,6 +153,8 @@ def notemus_shard(shard_no, files, work: Path, timeout: float, methods: tuple[st
                     "pixelsPerSpace": worker.PIXELS_PER_SPACE,
                     "textFont": font,
                     "maxBandPx": 4096,
+                    "verticalSpacing": VERTICAL,
+                    "pageHeightSp": worker.PAGE_HEIGHT_SP,
                 }
             )
         )
@@ -284,7 +290,15 @@ def main() -> None:
     parser.add_argument("--out", help="report directory (default <work>/report)")
     parser.add_argument("--text-font")
     parser.add_argument("--keep", action="store_true", help="keep the notemus item files and ink masks")
+    parser.add_argument(
+        "--vertical",
+        choices=("adaptive", "fixed"),
+        default="adaptive",
+        help="flutter_notemus' vertical spacing: adaptive (the default) or the fixed gaps used before",
+    )
     args = parser.parse_args()
+    global VERTICAL
+    VERTICAL = args.vertical
 
     work = Path(args.work).resolve()
     out_dir = Path(args.out).resolve() if args.out else work / "report"
@@ -336,6 +350,8 @@ def main() -> None:
         "cropsSeconds": round(crops_seconds, 1),
         "pixelsPerSpace": worker.PIXELS_PER_SPACE,
         "pageWidthSp": worker.PAGE_WIDTH_SP,
+        "pageHeightSp": worker.PAGE_HEIGHT_SP,
+        "verticalSpacing": VERTICAL,
         "verovioOptions": worker.VEROVIO_OPTIONS,
         "textFont": Path(font).name,
         "date": time.strftime("%Y-%m-%d"),
