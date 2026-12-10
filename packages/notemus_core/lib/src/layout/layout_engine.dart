@@ -1693,10 +1693,19 @@ class LayoutEngine {
     final open = <int?, List<Note>>{};
     final openVoice = <int?, int?>{};
     final openMeasure = <int?, int>{};
+    // The chord each beam key stands for (see `BeamGrouper.chordBeamKey`).
+    final chordOf = Map<Note, Chord>.identity();
     for (final positioned in positionedElements) {
       final element = positioned.element;
-      if (element is! Note) continue;
-      final note = element;
+      final Note note;
+      if (element is Note) {
+        note = element;
+      } else if (element is Chord && element.notes.isNotEmpty) {
+        note = BeamGrouper.chordBeamKey(element);
+        chordOf[note] = element;
+      } else {
+        continue;
+      }
       final key = positioned.voiceNumber;
       switch (beamOf(note)) {
         case BeamType.start:
@@ -1713,29 +1722,37 @@ class LayoutEngine {
               final voice = openVoice[key];
               final polyphonic =
                   (voicesByMeasure[openMeasure[key]]?.length ?? 0) > 1;
+              final forced = polyphonic && voice != null
+                  ? (voice.isOdd
+                        ? beam_types.StemDirection.up
+                        : beam_types.StemDirection.down)
+                  : null;
               try {
-                final advancedGroup = _beamAnalyzer.analyzeAdvancedBeamGroup(
-                  currentGroup,
-                  timeSignature,
-                  noteXPositions: _noteXPositions,
-                  noteStaffPositions: _noteStaffPositions,
-                  noteYPositions: _noteYPositions,
-                  stemDirection: polyphonic && voice != null
-                      ? (voice.isOdd
-                            ? beam_types.StemDirection.up
-                            : beam_types.StemDirection.down)
-                      : null,
-                  obstacles: polyphonic && voice != null
-                      ? [
-                          for (final o
-                              in obstaclesByMeasure[openMeasure[key]] ??
-                                  const <
-                                    ({int voice, BeamObstacle obstacle})
-                                  >[])
-                            if (o.voice != voice) o.obstacle,
-                        ]
-                      : const [],
-                );
+                final obstacles = polyphonic && voice != null
+                    ? [
+                        for (final o
+                            in obstaclesByMeasure[openMeasure[key]] ??
+                                const <({int voice, BeamObstacle obstacle})>[])
+                          if (o.voice != voice) o.obstacle,
+                      ]
+                    : const <BeamObstacle>[];
+                final advancedGroup = currentGroup.any(chordOf.containsKey)
+                    ? _analyzeChordBeamGroup(
+                        currentGroup,
+                        chordOf,
+                        timeSignature,
+                        forced,
+                        obstacles,
+                      )
+                    : _beamAnalyzer.analyzeAdvancedBeamGroup(
+                        currentGroup,
+                        timeSignature,
+                        noteXPositions: _noteXPositions,
+                        noteStaffPositions: _noteStaffPositions,
+                        noteYPositions: _noteYPositions,
+                        stemDirection: forced,
+                        obstacles: obstacles,
+                      );
                 _advancedBeamGroups.add(advancedGroup);
               } catch (_) {
                 // Ignore beam analysis errors for individual groups
@@ -1756,6 +1773,96 @@ class LayoutEngine {
         metadata?.glyphAdvanceWidth('noteheadBlack') ??
         1.18;
     return width * staffSpace / 2;
+  }
+
+  /// Beam geometry for a group that holds at least one chord.
+  ///
+  /// A chord is one member of the group, standing in through its beam key
+  /// ([BeamGrouper.chordBeamKey]); the analyzer sees, for that member, the
+  /// notehead NEAREST the beam, which is the one the clearance rule is about,
+  /// at the X of the notehead its stem stands on. The stem itself starts from
+  /// the FARTHEST notehead, recorded in [AdvancedBeamGroup.stemStartY].
+  ///
+  /// Without a voice forcing it, the stem direction is decided by every
+  /// notehead of the group, chords included: the one farthest from the middle
+  /// line wins, as for a group of single notes.
+  AdvancedBeamGroup _analyzeChordBeamGroup(
+    List<Note> members,
+    Map<Note, Chord> chordOf,
+    TimeSignature timeSignature,
+    beam_types.StemDirection? forced,
+    List<BeamObstacle> obstacles,
+  ) {
+    List<Note> headsOf(Note member) => chordOf[member]?.notes ?? [member];
+
+    var direction = forced;
+    if (direction == null) {
+      var farthest = 0;
+      for (final member in members) {
+        for (final head in headsOf(member)) {
+          final p = _noteStaffPositions[head];
+          if (p == null) throw ArgumentError('Missing staff position');
+          if (p.abs() > farthest.abs()) farthest = p;
+        }
+      }
+      direction = farthest >= 0
+          ? beam_types.StemDirection.down
+          : beam_types.StemDirection.up;
+    }
+    final up = direction == beam_types.StemDirection.up;
+
+    final xs = Map<Note, double>.identity();
+    final positions = Map<Note, int>.identity();
+    final ys = Map<Note, double>.identity();
+    final farY = Map<Note, double>.identity();
+    for (final member in members) {
+      Note? near;
+      Note? far;
+      for (final head in headsOf(member)) {
+        final p = _noteStaffPositions[head];
+        if (p == null) throw ArgumentError('Missing staff position');
+        if (near == null ||
+            (up
+                ? p > _noteStaffPositions[near]!
+                : p < _noteStaffPositions[near]!)) {
+          near = head;
+        }
+        if (far == null ||
+            (up
+                ? p < _noteStaffPositions[far]!
+                : p > _noteStaffPositions[far]!)) {
+          far = head;
+        }
+      }
+      final stemX = _noteXPositions[far!];
+      final nearY = _noteYPositions[near!];
+      final stemY = _noteYPositions[far];
+      if (stemX == null || nearY == null || stemY == null) {
+        throw ArgumentError('Missing note position');
+      }
+      xs[member] = stemX;
+      positions[member] = _noteStaffPositions[near]!;
+      ys[member] = nearY;
+      farY[member] = stemY;
+    }
+
+    final group = _beamAnalyzer.analyzeAdvancedBeamGroup(
+      members,
+      timeSignature,
+      noteXPositions: xs,
+      noteStaffPositions: positions,
+      noteYPositions: ys,
+      stemDirection: direction,
+      obstacles: obstacles,
+    );
+    for (final member in members) {
+      if (!chordOf.containsKey(member)) continue;
+      final own = _noteXPositions[member];
+      if (own == null) continue;
+      group.stemNoteXOffset[member] = xs[member]! - own;
+      group.stemStartY[member] = farY[member]!;
+    }
+    return group;
   }
 
   /// Justifica horizontalmente os measures for preencher a width disponível
@@ -3629,8 +3736,12 @@ class LayoutEngine {
   /// objects plus a 102 400-entry identity map held live for the whole layout,
   /// measured at **714 ms with them and 611 ms without** — 1.17x, for zero
   /// pixels of difference.
-  bool? _isBeamedForSpacing(MusicalElement? element) =>
-      element is Note ? beamOf(element) != null : null;
+  bool? _isBeamedForSpacing(MusicalElement? element) => switch (element) {
+    Note() => beamOf(element) != null,
+    Chord(notes: final notes) when notes.isNotEmpty =>
+      beamOf(BeamGrouper.chordBeamKey(element)) != null,
+    _ => null,
+  };
 
   /// Total musical duration of [measure] in whole notes, voice aware: two
   /// voices sounding together occupy the same time, so the bar lasts as long as

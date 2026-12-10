@@ -28,6 +28,20 @@ class AdvancedBeamGroup {
   /// Y position of the beam at the last note (top/base of stem).
   double rightY = 0;
 
+  /// Horizontal offset, per member note, from the note's registered X to the
+  /// notehead its stem is drawn from.
+  ///
+  /// Empty for a group of single notes. A chord takes part in a group through
+  /// one of its notes (`BeamGrouper.chordBeamKey`), and its stem stands on the
+  /// notehead FARTHEST from the beam, which may sit in another column when
+  /// the chord holds a second. Kept as an offset rather than an X so that
+  /// moving the chord (the grand-staff aligner does) moves its stem with it.
+  final Map<Note, double> stemNoteXOffset = Map<Note, double>.identity();
+
+  /// Y, per member note, of the notehead the stem starts from, when it is not
+  /// the member's own: the far notehead of a chord. Empty for single notes.
+  final Map<Note, double> stemStartY = Map<Note, double>.identity();
+
   /// Beam slope.
   double get slope {
     if (rightX == leftX) return 0;

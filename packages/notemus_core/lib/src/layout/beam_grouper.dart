@@ -84,6 +84,13 @@ class BeamGrouper {
     );
   }
 
+  /// The note that stands for [chord] in a [BeamGroup] and in the layout's
+  /// beam maps (`LayoutEngine.beams`, `LayoutEngine.beamOf`): its first note.
+  ///
+  /// Beam membership is keyed by [Note] identity, and a chord is one beat of
+  /// the group, so one of its notes carries the decision for the whole chord.
+  static Note chordBeamKey(Chord chord) => chord.notes.first;
+
   /// Groups beams while respecting the full rhythmic timeline of the measure,
   /// including rests and non-beamable notes as real boundaries.
   static List<BeamGroup> groupElementsForBeaming(
@@ -104,12 +111,20 @@ class BeamGrouper {
             isBeamable: _isBeamable(element),
           ),
         );
-      } else if (element is Chord) {
+      } else if (element is Chord && element.notes.isNotEmpty) {
         // A chord is a beat of the timeline like any note. Leaving it out, as
         // this loop used to, shifted every later note's beat position and let
         // the notes either side of an eighth-note chord be beamed together
-        // straight over it. Until chords are beamed themselves it is a
-        // boundary, like a rest.
+        // straight over it, while the chord drew a flag. It takes part in the
+        // group through [chordBeamKey].
+        items.add(
+          _BeamingItem.note(
+            note: chordBeamKey(element),
+            duration: element.duration.realValue,
+            isBeamable: element.duration.type.value <= 0.125,
+          ),
+        );
+      } else if (element is Chord) {
         items.add(_BeamingItem.rest(duration: element.duration.realValue));
       } else if (element is Rest) {
         items.add(_BeamingItem.rest(duration: element.duration.realValue));

@@ -32,16 +32,21 @@ noteheads.
 
 - The grouping (which notes share a beam) is `LayoutEngine.beamOf`. The
   author's `Note.beam` is only a hint (ADR-005).
-- A chord is a beat of the bar's timeline (`BeamGrouper`): no beam runs over
-  it. Chords are not beamed yet; they keep their flags.
+- A chord is one beat of the group like a single note. It takes part through
+  its first note (`BeamGrouper.chordBeamKey`), which carries the chord's
+  entry in the beam maps. For the geometry, the chord's notehead **nearest**
+  the beam is the one the clearance rule measures, and its stem starts from
+  the notehead **farthest** from the beam (`AdvancedBeamGroup.stemStartY`),
+  in the column that notehead is drawn in (`stemNoteXOffset`). The chord then
+  draws no stem or flag of its own.
 - Stem direction:
   - In a bar where two or more voices sound on the same staff, the voice
     decides: odd voices stem up, even voices stem down, as for unbeamed notes
     (`NoteRenderer`, `ChordGeometry.resolveStemDirection`). Gould treats each
     part of two-part writing as having a fixed direction, so that the parts
     stay apart.
-  - Otherwise the note farthest from the middle line decides; a note on the
-    middle line stems down.
+  - Otherwise the notehead farthest from the middle line decides, chords
+    included; a note on the middle line stems down.
 
 ## 2. Slant
 

@@ -124,8 +124,15 @@ class BeamRenderer {
     for (int i = 0; i < group.notes.length; i++) {
       final note = group.notes[i];
 
-      final noteX = noteXPositions?[note] ?? group.leftX;
-      final noteY = noteYPositions?[note] ?? _estimateNoteY(note, group);
+      // A chord member stands on its far notehead (see
+      // `AdvancedBeamGroup.stemNoteXOffset` / `stemStartY`).
+      final noteX =
+          (noteXPositions?[note] ?? group.leftX) +
+          (group.stemNoteXOffset[note] ?? 0.0);
+      final noteY =
+          group.stemStartY[note] ??
+          noteYPositions?[note] ??
+          _estimateNoteY(note, group);
 
       final noteheadGlyph = note.duration.type.glyphName;
 
@@ -188,8 +195,12 @@ class BeamRenderer {
   ) {
     final startNote = group.notes[segment.startNoteIndex];
     final endNote = group.notes[segment.endNoteIndex];
-    final startNoteX = noteXPositions?[startNote] ?? group.leftX;
-    final endNoteX = noteXPositions?[endNote] ?? group.rightX;
+    final startNoteX =
+        (noteXPositions?[startNote] ?? group.leftX) +
+        (group.stemNoteXOffset[startNote] ?? 0.0);
+    final endNoteX =
+        (noteXPositions?[endNote] ?? group.rightX) +
+        (group.stemNoteXOffset[endNote] ?? 0.0);
 
     final startGlyph = startNote.duration.type.glyphName;
     final endGlyph = endNote.duration.type.glyphName;
@@ -239,7 +250,9 @@ class BeamRenderer {
     final noteIndex = segment.startNoteIndex;
     final note = group.notes[noteIndex];
 
-    final noteX = noteXPositions?[note] ?? group.leftX;
+    final noteX =
+        (noteXPositions?[note] ?? group.leftX) +
+        (group.stemNoteXOffset[note] ?? 0.0);
 
     final glyph = note.duration.type.glyphName;
     final anchor = group.stemDirection == StemDirection.up

@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — beamed chords
+
+- Chords are beamed: an eighth-note chord is a beat of its beam group, with
+  its stem from the far notehead to the beam and the beam clear of its near
+  notehead, instead of a flag of its own. See the `notemus_core` changelog.
+
 ### Fixed — hairpins thread between beams, lyric extenders clear the ink
 
 - Where the gap between two staves leaves a hairpin no clear place, it is
