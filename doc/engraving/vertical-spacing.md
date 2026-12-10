@@ -76,11 +76,19 @@ deterministic:
    of that and the least distance of the pair (principle 4, plus the height
    of the two staves). Systems are stacked the same way with
    `systemDistance` and `systemPadding`.
-3. **Real paint.** The staves are drawn where the gaps put them and the
-   marks are placed again, this time with their neighbours, as before. The
-   room was made for the positions they took on the measuring pass, so they
-   land there again. The ties and slurs are not shaped again: the measuring
-   pass filled the painter's curve cache and the paint draws them from it.
+3. **Real paint.** A system with nothing spanning two of its staves (no
+   cross-staff beam or slur) is drawn from the measuring pass: each staff was
+   recorded there (`ui.Picture`, in the staff's own coordinates) and `paint`
+   draws the recordings where the gaps put the staves, then the barlines and
+   brackets. The marks stay where the measuring pass placed them, in the room
+   made for them; nothing is drawn or placed twice, and a repaint (scrolling,
+   a page turn) costs a replay. A vector export (`DisplayListCanvas`: SVG,
+   PDF, the bench) draws the same system live, with the same inputs (marks
+   placed into the open gap, curves from the cache), so it draws the same
+   thing; a test checks the two agree pixel for pixel.
+   A system with a cross-staff beam or slur is drawn live: its marks are
+   placed again with their neighbours and with the cross-staff ink, which
+   exists only once the gap is known.
 
 A two-pass layout that measured with the old gap and then re-placed would
 let the first, squeezed, placement decide how wide the gap gets; placing into
@@ -147,6 +155,21 @@ the middle of the free band between their ink, when there is one.
 
 `hideEmptyStaves` removes staves from a system before the measuring pass, so
 the gaps are measured between the staves that are actually shown.
+
+### Cost, and when to keep the fixed spacing
+
+The measuring pass costs about what a paint costs, and it runs in the
+painter's constructor (`GrandStaffLayoutTimings.verticalSpacingMs`): the
+layout alone takes about three times as long as with fixed spacing. The first
+paint then replays the recordings instead of drawing everything, so layout
+plus first paint, what a screen waits for, is no slower, and every repaint is
+much faster. Measured in the pull request that introduced this.
+
+`VerticalSpacing.fixed()` is the right choice when the layout is used
+without painting most of it: counting the pages or systems of a very large
+score, hit-testing or playback positions without drawing, a layout redone on
+every keystroke of a multi-staff editor. (The single-staff `EditableScore`
+does not use `GrandStaffPainter` and is not affected.)
 
 ## API
 
