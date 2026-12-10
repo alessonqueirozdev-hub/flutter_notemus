@@ -5,6 +5,8 @@
 // system (how far its ink reaches above its top staff line and below its
 // bottom one) and draws the result.
 
+import 'dart:math' as math;
+
 import 'page_format.dart';
 
 /// How tall one system is, in staff spaces.
@@ -17,7 +19,11 @@ class SystemExtent {
     required this.staffSpan,
     required this.below,
     this.pageBreakBefore = false,
-  }) : assert(above >= 0 && staffSpan >= 0 && below >= 0);
+    this.topContour,
+    this.bottomContour,
+    this.contourResolution = 0.25,
+  }) : assert(above >= 0 && staffSpan >= 0 && below >= 0),
+       assert(contourResolution > 0);
 
   /// Ink above the top staff line.
   final double above;
@@ -31,6 +37,23 @@ class SystemExtent {
   /// Whether this system must start a new page (MusicXML
   /// `<print new-page="yes">`, MEI `<pb/>`).
   final bool pageBreakBefore;
+
+  /// How far the ink reaches above the top staff line, per column of
+  /// [contourResolution] staff spaces from the left edge of the music (0
+  /// where nothing reaches above the line). Null when only the box is known.
+  ///
+  /// With the [bottomContour] of the system before it, the planner spaces two
+  /// systems by their facing outlines instead of their boxes: a high note at
+  /// one end of a system and a low one at the other end of the next do not
+  /// add up.
+  final List<double>? topContour;
+
+  /// How far the ink reaches below the bottom staff line, per column (see
+  /// [topContour]).
+  final List<double>? bottomContour;
+
+  /// Width of one contour column, in staff spaces.
+  final double contourResolution;
 
   /// Total height.
   double get height => above + staffSpan + below;
@@ -104,6 +127,32 @@ class PagePlan {
 /// [PageFormat.maxSystemGapFactor] times the least gap. The last page is
 /// justified only when it is already [PageFormat.justifyLastPageFill] full.
 abstract final class PagePlanner {
+  /// Bottom staff line of [upper] to top staff line of [lower], in staff
+  /// spaces, when the two are stacked with [gap] of clear room between
+  /// their ink: between their boxes, or, when both outlines are known,
+  /// between the outlines (compared column by column, half a staff space to
+  /// either side), which is never more.
+  static double separation(SystemExtent upper, SystemExtent lower, double gap) {
+    final box = upper.below + gap + lower.above;
+    final below = upper.bottomContour, above = lower.topContour;
+    if (below == null || above == null) return box;
+    final window = (0.5 / lower.contourResolution).ceil();
+    var worst = 0.0;
+    for (var c = 0; c < below.length; c++) {
+      var reach = 0.0;
+      final to = math.min(above.length - 1, c + window);
+      for (var k = math.max(0, c - window); k <= to; k++) {
+        if (above[k] > reach) reach = above[k];
+      }
+      final need = below[c] + reach;
+      if (need > worst) worst = need;
+    }
+    for (final reach in above) {
+      if (reach > worst) worst = reach;
+    }
+    return math.min(box, worst + gap);
+  }
+
   /// Plans [systems] onto pages of [format].
   ///
   /// [firstPageReserve] is room kept free at the top of the first page (the
@@ -123,12 +172,21 @@ abstract final class PagePlanner {
     while (first < systems.length) {
       final reserve = pages.isEmpty ? firstPageReserve : 0.0;
       var used = reserve + systems[first].height;
+      // Bottom staff line of the last system placed so far.
+      var lastLine = reserve + systems[first].above + systems[first].staffSpan;
+      final steps = <double>[];
       var count = 1;
       while (first + count < systems.length) {
+        final previous = systems[first + count - 1];
         final next = systems[first + count];
         if (next.pageBreakBefore) break;
-        if (used + gap + next.height > height) break;
-        used += gap + next.height;
+        final step = separation(previous, next, gap);
+        final nextLine = lastLine + step + next.staffSpan;
+        final nextUsed = math.max(used, nextLine + next.below);
+        if (nextUsed > height) break;
+        used = nextUsed;
+        lastLine = nextLine;
+        steps.add(step);
         count++;
       }
       final isLast = first + count >= systems.length;
@@ -144,12 +202,12 @@ abstract final class PagePlanner {
         if (extra > cap) extra = cap;
       }
       final tops = <double>[];
-      var y = reserve;
+      var y = reserve + systems[first].above;
       for (var i = 0; i < count; i++) {
         final system = systems[first + i];
-        if (i > 0) y += gap + extra;
-        tops.add(y + system.above);
-        y += system.height;
+        if (i > 0) y += steps[i - 1] + extra;
+        tops.add(y);
+        y += system.staffSpan;
       }
       pages.add(
         PlannedPage(

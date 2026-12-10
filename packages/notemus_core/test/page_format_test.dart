@@ -137,4 +137,84 @@ void main() {
       expect([for (final p in plan.pages) p.systemCount], [1, 1, 1]);
     });
   });
+  group('PagePlanner with outlines', () {
+    const format = PageFormat(systemGapSpaces: 8, maxSystemGapFactor: 3);
+    // A system whose ink reaches 6 spaces above its top line at its first
+    // columns only, and 6 below its bottom line at its last columns only.
+    SystemExtent outlined() => SystemExtent(
+      above: 6,
+      staffSpan: 15,
+      below: 6,
+      topContour: [for (var c = 0; c < 40; c++) c < 4 ? 6.0 : 0.0],
+      bottomContour: [for (var c = 0; c < 40; c++) c >= 36 ? 6.0 : 0.0],
+    );
+
+    test('boxes add up, outlines that do not face each other do not', () {
+      final a = outlined(), b = outlined();
+      const boxed = SystemExtent(above: 6, staffSpan: 15, below: 6);
+      expect(PagePlanner.separation(boxed, boxed, 8), 6 + 8 + 6);
+      // The low ink at the end of one system faces nothing at the start of
+      // the next: only the farther reach of the two counts.
+      expect(PagePlanner.separation(a, b, 8), 6 + 8);
+    });
+
+    test('outlines that face each other add up as boxes do', () {
+      final a = SystemExtent(
+        above: 0,
+        staffSpan: 15,
+        below: 5,
+        bottomContour: [for (var c = 0; c < 40; c++) c == 20 ? 5.0 : 1.0],
+      );
+      final b = SystemExtent(
+        above: 4,
+        staffSpan: 15,
+        below: 0,
+        topContour: [for (var c = 0; c < 40; c++) c == 21 ? 4.0 : 0.0],
+      );
+      // Column 20 against column 21: within half a staff space.
+      expect(PagePlanner.separation(a, b, 8), 5 + 4 + 8);
+    });
+
+    test('the plan stacks systems by their outlines', () {
+      final boxed = PagePlanner.plan(
+        [
+          for (var i = 0; i < 3; i++)
+            const SystemExtent(above: 6, staffSpan: 15, below: 6),
+        ],
+        format,
+        pageHeight: 500,
+      );
+      final outlinedPlan = PagePlanner.plan(
+        [for (var i = 0; i < 3; i++) outlined()],
+        format,
+        pageHeight: 500,
+      );
+      final boxTops = boxed.pages.single.staffTops;
+      final outlineTops = outlinedPlan.pages.single.staffTops;
+      expect(boxTops[1] - boxTops[0], 15 + 6 + 8 + 6);
+      expect(outlineTops[1] - outlineTops[0], 15 + 6 + 8);
+      expect(outlineTops[0], 6);
+    });
+
+    test('outlines fit more systems on a page, never fewer', () {
+      final boxed = PagePlanner.plan(
+        [
+          for (var i = 0; i < 12; i++)
+            const SystemExtent(above: 6, staffSpan: 15, below: 6),
+        ],
+        format,
+        pageHeight: 150,
+      );
+      final outlinedPlan = PagePlanner.plan(
+        [for (var i = 0; i < 12; i++) outlined()],
+        format,
+        pageHeight: 150,
+      );
+      expect(outlinedPlan.pageCount, lessThanOrEqualTo(boxed.pageCount));
+      expect(
+        outlinedPlan.pages.first.systemCount,
+        greaterThan(boxed.pages.first.systemCount),
+      );
+    });
+  });
 }
