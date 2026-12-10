@@ -1346,6 +1346,15 @@ class GrandStaffPainter extends CustomPainter {
   /// elastic part ([MeasureSpan.measured]).
   static const double _probeScale = 0.5;
 
+  /// The second measuring scale under the shortest-relative law: close to the
+  /// range the breaker works in (0.7..1), because at 0.5 the ink floors
+  /// already carry most of the width and the elastic part measured there
+  /// underestimates how much a system really gives between 0.7 and 1.
+  static const double _relativeProbeScale = 0.8;
+
+  double get _secondProbeScale =>
+      spacingPreferences.isLegacy ? _probeScale : _relativeProbeScale;
+
   /// The tightest scale a system is squeezed to before a measure is moved to
   /// the next system. Looser than the breaker's own minimum: it only absorbs
   /// the difference between the breaker's model and the drawn system.
@@ -1692,7 +1701,7 @@ class GrandStaffPainter extends CustomPainter {
   List<MeasureSpan> _measureSpans() {
     final n = _measureCount;
     final natural = _alignedMeasureExtents(1.0, n);
-    final squeezed = _alignedMeasureExtents(_probeScale, n);
+    final squeezed = _alignedMeasureExtents(_secondProbeScale, n);
     final systemStart = _systemStartExtras(natural.layouts, n);
     final reference = _systemReference(0, n - 1) ?? 0.0;
     return [
@@ -1700,7 +1709,7 @@ class GrandStaffPainter extends CustomPainter {
         MeasureSpan.measured(
           natural: natural.widths[i],
           compressed: math.min(squeezed.widths[i], natural.widths[i]),
-          compressedScale: _probeScale,
+          compressedScale: _secondProbeScale,
           systemStart: systemStart[i],
           systemEnd: natural.closing[i],
           breakBefore: i > 0 && _asksForBreak(i),
