@@ -719,11 +719,21 @@ class LayoutEngine {
   /// What the cursor stamps on a [PositionedElement]: the passage decision,
   /// never a beam's (which a previous run would have left behind).
   StemDirection? _cursorStemOf(MusicalElement element) =>
-      element is Note || element is Chord ? _passageStemOf(element) : null;
+      element is Note || element is Chord
+      ? (_inPolyphonicMeasure ? _passageStemOf(element) : StemDirection.auto)
+      : null;
+
+  /// Whether the bar being laid out is a [MultiVoiceMeasure]: only those
+  /// hold decisions in [stemDirections], so a plain bar skips the lookup.
+  bool _inPolyphonicMeasure = false;
 
   /// The passage decision alone (no beam), for the layout's own use.
-  StemDirection _passageStemOf(MusicalElement element) =>
-      stemDirections[element] ?? StemDirection.auto;
+  StemDirection _passageStemOf(MusicalElement element) {
+    final decided = stemDirections;
+    return decided.isEmpty
+        ? StemDirection.auto
+        : (decided[element] ?? StemDirection.auto);
+  }
 
   /// The direction each beamed single note was drawn with, refreshed by every
   /// layout run (see [stemDirectionOf]). Chords are left out: their notehead
@@ -752,6 +762,7 @@ class LayoutEngine {
   ) {
     const eps = 1e-9;
     final voices = measure.sortedVoices;
+    if (voices.length < 2) return; // one voice: a single line throughout
     // (element, start, end) of every rhythmic event of each voice, tuplet
     // children included, in whole notes from the barline.
     final events = <List<({MusicalElement element, double start, double end})>>[
@@ -1571,11 +1582,11 @@ class LayoutEngine {
     warnings.clear();
     _advancedBeamGroups.clear();
     _beamStemDirections.clear();
+    _beamGroupPlaces.clear();
     _beamEnds = null;
     _chordGeometryCache.clear();
-    _flowSpacingCache.clear();
-    _flowExtentCache.clear();
     _voicePrepCache.clear();
+    _multiVoicePlans.clear();
     _widthClef = null;
     _widthOctaveShift = 0;
     _octaveTimeline = _buildOctaveTimeline();
@@ -1896,6 +1907,7 @@ class LayoutEngine {
 
   void _placeRestsAgainstVoices(List<PositionedElement> elements) {
     restStaffPositions.clear();
+    if (!_hasPolyphonicMeasures) return;
     // The lazy resolver fills [_polyphonicRestVoices] as it runs.
     stemDirections;
     final byMeasure = <int, List<int>>{};
@@ -2037,6 +2049,15 @@ class LayoutEngine {
   /// The beam belongs to the notes on either side of the rest, so it is the
   /// rest that yields (measured on beamed chord groups: a centred rest sat
   /// across the beam in 34 places of the corpus).
+  /// The system and voice each beam group of this run was laid out in.
+  final Map<AdvancedBeamGroup, ({int system, int? voice})> _beamGroupPlaces =
+      Map<AdvancedBeamGroup, ({int system, int? voice})>.identity();
+
+  /// Whether any bar of the staff is a [MultiVoiceMeasure].
+  late final bool _hasPolyphonicMeasures = staff.measures.any(
+    (m) => m is MultiVoiceMeasure,
+  );
+
   void _placeRestsUnderOwnBeams(List<PositionedElement> elements) {
     if (_advancedBeamGroups.isEmpty || metadata == null) return;
     final restsBySystem = <int, List<int>>{};
@@ -2051,27 +2072,6 @@ class LayoutEngine {
         (a, b) => elements[a].position.dx.compareTo(elements[b].position.dx),
       );
     }
-    // Where each group's first note was laid out: its system and its voice.
-    final firsts = Set<Note>.identity()
-      ..addAll([
-        for (final g in _advancedBeamGroups)
-          if (g.notes.isNotEmpty) g.notes.first,
-      ]);
-    final placeOf = Map<Note, ({int system, int? voice})>.identity();
-    for (final pe in elements) {
-      final e = pe.element;
-      final Note key;
-      if (e is Note) {
-        key = e;
-      } else if (e is Chord && e.notes.isNotEmpty) {
-        key = BeamGrouper.chordBeamKey(e);
-      } else {
-        continue;
-      }
-      if (firsts.contains(key)) {
-        placeOf[key] = (system: pe.system, voice: pe.voiceNumber);
-      }
-    }
     final beamStack =
         _beamAnalyzer.positioningEngine.beamThickness +
         _beamAnalyzer.positioningEngine.beamSpacing;
@@ -2079,7 +2079,7 @@ class LayoutEngine {
     final clearance = staffSpace * 0.25;
     for (final group in _advancedBeamGroups) {
       if (group.notes.isEmpty) continue;
-      final place = placeOf[group.notes.first];
+      final place = _beamGroupPlaces[group];
       if (place == null) continue;
       var levels = 1;
       for (final segment in group.beamSegments) {
@@ -2337,6 +2337,10 @@ class LayoutEngine {
                         obstacles: obstacles,
                       );
                 _advancedBeamGroups.add(advancedGroup);
+                _beamGroupPlaces[advancedGroup] = (
+                  system: positioned.system,
+                  voice: voice,
+                );
               } catch (_) {
                 // Ignore beam analysis errors for individual groups
               }
@@ -2538,6 +2542,21 @@ class LayoutEngine {
     int start,
     int end,
   ) {
+    // Only a voice whose whole bar is one rest is centred: look for one in
+    // the model before measuring anything.
+    final barRests = <Rest>[];
+    for (final voice in measure.voices) {
+      Rest? only;
+      var count = 0;
+      for (final e in voice.elements) {
+        if (e is Note || e is Rest || e is Chord || e is Tuplet) {
+          count++;
+          if (e is Rest) only = e;
+        }
+      }
+      if (count == 1 && only != null) barRests.add(only);
+    }
+    if (barRests.isEmpty) return;
     final ts = timeSignatureOf(measure);
     double? barlineX;
     var contentStart = double.infinity;
@@ -2550,12 +2569,7 @@ class LayoutEngine {
       }
     }
     if (barlineX == null || !contentStart.isFinite) return;
-    for (final voice in measure.voices) {
-      final musical = voice.elements
-          .where((e) => e is Note || e is Rest || e is Chord || e is Tuplet)
-          .toList();
-      if (musical.length != 1 || musical.first is! Rest) continue;
-      final rest = musical.first as Rest;
+    for (final rest in barRests) {
       final isFullBar =
           rest.duration.type == DurationType.whole ||
           (ts != null &&
@@ -2784,6 +2798,41 @@ class LayoutEngine {
     final keys = prep.keys;
 
     final buffers = [for (final _ in voices) <PositionedElement>[]];
+
+    // The measuring pass already worked out every column; the real pass of
+    // the same run, at the same compression, places the same elements at the
+    // same offsets from the start of the music, so it replays them.
+    final plan = _multiVoicePlans[measure];
+    if (plan != null && plan.scale == _spacingScale) {
+      for (final op in plan.ops) {
+        cursor.setX(startX + op.dx);
+        cursor.addElement(
+          op.element,
+          buffers[op.voice],
+          voiceNumber: voices[op.voice].number,
+          onset: op.onset,
+        );
+        _registerTupletGeometry(op.element, cursor, op.onset);
+      }
+      for (final buffer in buffers) {
+        positionedElements.addAll(buffer);
+      }
+      cursor.setX(startX + plan.end);
+      return;
+    }
+    final ops = <_PlacedOp>[];
+    void emit(int v, MusicalElement element, double x, double onset) {
+      cursor.setX(x);
+      cursor.addElement(
+        element,
+        buffers[v],
+        voiceNumber: voices[v].number,
+        onset: onset,
+      );
+      _registerTupletGeometry(element, cursor, onset);
+      ops.add((voice: v, element: element, dx: x - startX, onset: onset));
+    }
+
     final next = List<int>.filled(voices.length, 0);
     final prev = List<MusicalElement?>.filled(voices.length, null);
     final prevX = List<double>.filled(voices.length, 0.0);
@@ -2797,6 +2846,9 @@ class LayoutEngine {
       return p == null ? floor : prevX[v] + _flowRightExtent(p);
     }
 
+    final seqs = [for (final _ in voices) <_VoiceItem>[]];
+    final flowOf = [for (final _ in voices) <MusicalElement>[]];
+    final pending = <MusicalElement>[];
     for (final key in keys) {
       final onset = onsetBase + key / kOnsetGrid;
       _widthClef = cursor.activeClef;
@@ -2810,9 +2862,8 @@ class LayoutEngine {
       // 1. What each voice brings to this column: its floating and system
       // items, then its flow items at this onset (grace notes before the note
       // they ornament).
-      final seqs = <List<_VoiceItem>>[];
       for (var v = 0; v < voices.length; v++) {
-        final seq = <_VoiceItem>[];
+        final seq = seqs[v]..clear();
         final items = flows[v];
         // Only a voice with an event at this onset takes part; its floating
         // and system items wait for that event. (Items after a voice's last
@@ -2821,10 +2872,7 @@ class LayoutEngine {
         while (peek < items.length && items[peek].kind != _kindFlow) {
           peek++;
         }
-        if (peek >= items.length || items[peek].key != key) {
-          seqs.add(seq);
-          continue;
-        }
+        if (peek >= items.length || items[peek].key != key) continue;
         while (next[v] < items.length) {
           final item = items[next[v]];
           if (item.kind == _kindFlow && item.key != key) break;
@@ -2833,18 +2881,23 @@ class LayoutEngine {
           next[v]++;
           if (item.kind == _kindFlow && item.timed) break;
         }
-        seqs.add(seq);
       }
 
       // 2. A clef, key or meter change takes its own column, ahead of every
       // voice's event at this onset and clear of every voice's ink before it
       // (rule 5: a beam or a note of another voice no longer runs into it).
-      final systemItems = <({int voice, MusicalElement element})>[
-        for (var v = 0; v < voices.length; v++)
-          for (final item in seqs[v])
-            if (item.kind == _kindSystem) (voice: v, element: item.element),
-      ];
-      if (systemItems.isNotEmpty) {
+      var anySystem = false;
+      for (final seq in seqs) {
+        for (final item in seq) {
+          if (item.kind == _kindSystem) anySystem = true;
+        }
+      }
+      if (anySystem) {
+        final systemItems = <({int voice, MusicalElement element})>[
+          for (var v = 0; v < voices.length; v++)
+            for (final item in seqs[v])
+              if (item.kind == _kindSystem) (voice: v, element: item.element),
+        ];
         var anyInk = false;
         var x = floor;
         for (var v = 0; v < voices.length; v++) {
@@ -2859,13 +2912,7 @@ class LayoutEngine {
           if (!placedSystem.add('$key:${_systemElementId(s.element)}')) {
             continue;
           }
-          cursor.setX(x);
-          cursor.addElement(
-            s.element,
-            buffers[s.voice],
-            voiceNumber: voices[s.voice].number,
-            onset: onset,
-          );
+          emit(s.voice, s.element, x, onset);
           x += _getElementWidthSimple(s.element) * midMeasureCueScale;
         }
         x += staffSpace * 0.6;
@@ -2879,13 +2926,12 @@ class LayoutEngine {
       }
 
       // 3. The column's X: the most demanding voice.
-      final flowOf = <List<MusicalElement>>[
-        for (final seq in seqs)
-          [
-            for (final item in seq)
-              if (item.kind == _kindFlow) item.element,
-          ],
-      ];
+      for (var v = 0; v < voices.length; v++) {
+        final flow = flowOf[v]..clear();
+        for (final item in seqs[v]) {
+          if (item.kind == _kindFlow) flow.add(item.element);
+        }
+      }
       double? columnX;
       var visible = false;
       for (var v = 0; v < voices.length; v++) {
@@ -2940,7 +2986,7 @@ class LayoutEngine {
               _flowSpacing(flow[i + 1], flow[i]);
         }
         var f = 0;
-        final pending = <MusicalElement>[];
+        pending.clear();
         for (final item in seq) {
           if (item.kind == _kindSystem) continue;
           if (item.kind == _kindFloating) {
@@ -2948,33 +2994,16 @@ class LayoutEngine {
             continue;
           }
           final x = xs[f++];
-          cursor.setX(x);
           for (final floating in pending) {
-            cursor.addElement(
-              floating,
-              buffers[v],
-              voiceNumber: voices[v].number,
-              onset: onset,
-            );
+            emit(v, floating, x, onset);
           }
           pending.clear();
-          cursor.addElement(
-            item.element,
-            buffers[v],
-            voiceNumber: voices[v].number,
-            onset: onset,
-          );
-          _registerTupletGeometry(item.element, cursor, onset);
+          emit(v, item.element, x, onset);
         }
         // Floating items after the last flow item of this column (only
         // possible at the voice's end) stay with it.
         for (final floating in pending) {
-          cursor.addElement(
-            floating,
-            buffers[v],
-            voiceNumber: voices[v].number,
-            onset: onset,
-          );
+          emit(v, floating, xs[flow.length - 1], onset);
         }
         prev[v] = flow.last;
         prevX[v] = xs[flow.length - 1];
@@ -2993,12 +3022,11 @@ class LayoutEngine {
       final items = flows[v];
       while (next[v] < items.length) {
         final item = items[next[v]++];
-        cursor.setX(prev[v] == null ? end : prevX[v]);
-        cursor.addElement(
+        emit(
+          v,
           item.element,
-          buffers[v],
-          voiceNumber: voices[v].number,
-          onset: onsetBase + item.key / kOnsetGrid,
+          prev[v] == null ? end : prevX[v],
+          onsetBase + item.key / kOnsetGrid,
         );
       }
     }
@@ -3009,7 +3037,24 @@ class LayoutEngine {
       positionedElements.addAll(buffer);
     }
     cursor.setX(end);
+    _multiVoicePlans[measure] = (
+      scale: _spacingScale,
+      ops: ops,
+      end: end - startX,
+    );
   }
+
+  /// The columns of each polyphonic bar, worked out by the measuring pass of
+  /// this layout run and replayed by its real pass.
+  final Map<
+    MultiVoiceMeasure,
+    ({double scale, List<_PlacedOp> ops, double end})
+  >
+  _multiVoicePlans =
+      Map<
+        MultiVoiceMeasure,
+        ({double scale, List<_PlacedOp> ops, double end})
+      >.identity();
 
   /// The model-only half of [_layoutMultiVoiceMeasure], shared by the
   /// measuring pass and the real pass of one layout run.
@@ -3105,44 +3150,16 @@ class LayoutEngine {
   /// The extents of [element] for this layout run. The measuring pass and the
   /// real pass ask for the same element under the same clef and bracket, so
   /// one answer serves both.
-  ({double left, double right}) _flowExtents(MusicalElement element) =>
-      _flowExtentCache[element] ??= (
-        left: _leftExtent(element),
-        right: _rightExtent(element),
-      );
-
-  final Map<MusicalElement, ({double left, double right})> _flowExtentCache =
-      Map<MusicalElement, ({double left, double right})>.identity();
-
-  /// [_calculateRhythmicSpacing] results of this layout run, per event of a
-  /// polyphonic bar (with the event before it and the compression in force).
-  final Map<
-    MusicalElement,
-    ({MusicalElement previous, double scale, double value})
-  >
-  _flowSpacingCache =
-      Map<
-        MusicalElement,
-        ({MusicalElement previous, double scale, double value})
-      >.identity();
+  ({double left, double right}) _flowExtents(MusicalElement element) {
+    final left = _leftExtent(element);
+    return (left: left, right: _getElementWidthSimple(element) - left);
+  }
 
   /// The spacing law between two events of one voice. An invisible [Space]
   /// still takes the time it lasts, so the event after it is spaced as after
   /// a rest of that length.
   double _flowSpacing(MusicalElement current, MusicalElement previous) {
-    final cached = _flowSpacingCache[current];
-    if (cached != null &&
-        identical(cached.previous, previous) &&
-        cached.scale == _spacingScale) {
-      return cached.value;
-    }
-    final value = _flowSpacingUncached(current, previous);
-    _flowSpacingCache[current] = (
-      previous: previous,
-      scale: _spacingScale,
-      value: value,
-    );
-    return value;
+    return _flowSpacingUncached(current, previous);
   }
 
   double _flowSpacingUncached(MusicalElement current, MusicalElement previous) {
@@ -3183,6 +3200,11 @@ class LayoutEngine {
     double onset,
   ) {
     const none = (voice: -1, shift: 0.0);
+    var sounding = 0;
+    for (final flow in flowOf) {
+      if (flow.isNotEmpty) sounding++;
+    }
+    if (sounding < 2) return none;
     final clef = cursor.activeClef;
     if (clef == null) return none;
     final shift = _octaveTimeline.isEmpty
@@ -3296,6 +3318,7 @@ class LayoutEngine {
     List<PositionedElement> positionedElements,
     bool isFirstInSystem,
   ) {
+    _inPolyphonicMeasure = measure is MultiVoiceMeasure;
     // Handle MultiVoiceMeasure: layout each voice independently.
     if (measure is MultiVoiceMeasure) {
       _layoutMultiVoiceMeasure(
@@ -5174,4 +5197,13 @@ typedef _VoicePrep = ({
   List<Voice> voices,
   List<List<_VoiceItem>> flows,
   List<int> keys,
+});
+
+/// One element placed by `LayoutEngine._layoutMultiVoiceMeasure`: its voice
+/// (index), where it went from the start of the music, and its onset.
+typedef _PlacedOp = ({
+  int voice,
+  MusicalElement element,
+  double dx,
+  double onset,
 });
