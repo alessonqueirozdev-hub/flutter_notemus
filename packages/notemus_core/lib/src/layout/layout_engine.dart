@@ -2446,6 +2446,7 @@ class LayoutEngine {
     List<PositionedElement> positionedElements,
     bool isFirstInSystem,
   ) {
+    _noteChordRuns(measure);
     // Handle MultiVoiceMeasure: layout each voice independently.
     if (measure is MultiVoiceMeasure) {
       _layoutMultiVoiceMeasure(
@@ -3556,49 +3557,50 @@ class LayoutEngine {
     return spacing < minimum ? minimum : spacing;
   }
 
-  /// The visible chord symbol written before each event of the staff, at
-  /// its onset.
-  late final Map<MusicalElement, ChordSymbol> _chordOver = () {
-    final out = Map<MusicalElement, ChordSymbol>.identity();
-    _chordRuns.forEach((e, run) {
-      for (final c in run) {
-        if (c.offset == null) out[e] = c;
-      }
-    });
-    return out;
-  }();
+  /// The visible chord symbol written before each event, at its onset.
+  final Map<MusicalElement, ChordSymbol> _chordOver =
+      Map<MusicalElement, ChordSymbol>.identity();
 
-  /// Every visible chord symbol written before each event of the staff: the
-  /// one at its onset and those standing later in it (a chord change in the
-  /// middle of a long note).
-  late final Map<MusicalElement, List<ChordSymbol>> _chordRuns = () {
-    final out = Map<MusicalElement, List<ChordSymbol>>.identity();
+  /// Every visible chord symbol written before each event: the one at its
+  /// onset and those standing later in it (a chord change in the middle of
+  /// a long note). Filled bar by bar as the bars are laid out
+  /// ([_noteChordRuns]), so a dry run over one bar costs one bar.
+  final Map<MusicalElement, List<ChordSymbol>> _chordRuns =
+      Map<MusicalElement, List<ChordSymbol>>.identity();
+
+  final Set<Measure> _chordRunsScanned = Set<Measure>.identity();
+
+  void _noteChordRuns(Measure m) {
+    if (!_chordRunsScanned.add(m)) return;
     void scan(List<MusicalElement> elements) {
-      var pending = <ChordSymbol>[];
+      List<ChordSymbol>? pending;
       for (final e in elements) {
         if (e is ChordSymbol) {
-          if (e.visible && e.placement != TextPlacement.below) pending.add(e);
-        } else if (e is Note ||
-            e is Chord ||
-            e is Rest ||
-            e is Tuplet ||
-            e is Space) {
-          if (pending.isNotEmpty) out[e] = pending;
-          pending = <ChordSymbol>[];
+          if (e.visible && e.placement != TextPlacement.below) {
+            (pending ??= <ChordSymbol>[]).add(e);
+          }
+        } else if (pending != null &&
+            (e is Note ||
+                e is Chord ||
+                e is Rest ||
+                e is Tuplet ||
+                e is Space)) {
+          _chordRuns[e] = pending;
+          for (final c in pending) {
+            if (c.offset == null) _chordOver[e] = c;
+          }
+          pending = null;
         }
       }
     }
 
-    for (final m in staff.measures) {
-      scan(m.elements);
-      if (m is MultiVoiceMeasure) {
-        for (final v in m.voices) {
-          scan(v.elements);
-        }
+    scan(m.elements);
+    if (m is MultiVoiceMeasure) {
+      for (final v in m.voices) {
+        scan(v.elements);
       }
     }
-    return out;
-  }();
+  }
 
   /// Room the chord symbols over [element] need after its x: their widths
   /// one after the other, with the gap between them and after the last.
