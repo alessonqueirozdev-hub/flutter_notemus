@@ -32,6 +32,18 @@ void main() {
         null,
       ),
       'Csus2': ('C', ChordKind.suspendedSecond, [], null),
+      'Db13sus4': (
+        'Db',
+        ChordKind.suspendedFourth,
+        [ChordDegree.add(7, -1), ChordDegree.add(9), ChordDegree.add(13)],
+        null,
+      ),
+      'G9sus4': (
+        'G',
+        ChordKind.suspendedFourth,
+        [ChordDegree.add(7, -1), ChordDegree.add(9)],
+        null,
+      ),
       'C7(b9,#11)': (
         'C',
         ChordKind.dominant,
@@ -72,6 +84,36 @@ void main() {
       expect(odd.root, const ChordStep('C'));
       expect(odd.kind, ChordKind.other);
       expect(odd.text, 'Cfoo');
+    });
+  });
+
+  group('typesetting', () {
+    String plain(String t, [ChordSymbolStyle s = const ChordSymbolStyle()]) =>
+        ChordSymbolTypesetter.plainText(
+          ChordSymbolTypesetter.runs(ChordSymbol.parse(t), s),
+        );
+    test('standard, jazz and classic spellings', () {
+      expect(plain('Bbmaj7'), 'B♭maj7');
+      expect(plain('F#m7b5/E'), 'F♯m7♭5/E');
+      expect(plain('G7(b9,#11)'), 'G7(♭9,♯11)');
+      expect(plain('Db13sus4'), 'D♭13sus4');
+      expect(plain('C6/9'), 'C6/9');
+      expect(plain('N.C.'), 'N.C.');
+      const jazz = ChordSymbolStyle.jazz();
+      expect(plain('Cm7', jazz), 'C–7');
+      expect(plain('Cmaj7', jazz), 'CΔ7');
+      expect(plain('Cm7b5', jazz), 'Cø7');
+      expect(plain('Cdim7', jazz), 'C°7');
+      const classic = ChordSymbolStyle.classic();
+      expect(plain('Cm7', classic), 'Cmin7');
+      expect(plain('Caug', classic), 'Caug');
+    });
+    test('the extension is a superscript, the root is not', () {
+      final runs = ChordSymbolTypesetter.runs(ChordSymbol.parse('Ebm9'));
+      expect(runs.first.text, 'E');
+      expect(runs.first.superscript, isFalse);
+      expect(runs[1].glyph, 'csymAccidentalFlat');
+      expect(runs.last.superscript, isTrue);
     });
   });
 

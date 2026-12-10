@@ -10,6 +10,7 @@ import 'guitarpro/guitar_pro_parser.dart';
 import 'import_guard.dart';
 import 'kern_parser.dart';
 import 'lilypond_parser.dart';
+import 'simple_json_parser.dart';
 import 'lilypond_reader.dart' show looksLikeLilyPondSource;
 import 'musescore_format.dart';
 import 'musicxml_tablature.dart';
@@ -2113,6 +2114,8 @@ class _JsonImportParser {
       case 'text':
       case 'musictext':
         return _parseMusicText(map);
+      case 'chordsymbol':
+        return SimpleJsonParser.chordSymbolFromJson(map);
       case 'breath':
         return Breath(
           type:

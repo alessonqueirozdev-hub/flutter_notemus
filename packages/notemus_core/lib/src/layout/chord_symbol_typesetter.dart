@@ -144,7 +144,7 @@ class ChordSymbolStyle {
   /// Extensions and alterations smaller and raised.
   final bool superscriptExtensions;
 
-  /// Two or more alterations in brackets: `C7(♭9♯11)`.
+  /// Two or more alterations in brackets: `C7(♭9,♯11)`.
   final bool parenthesizeAlterations;
 
   /// Accidentals and quality signs from the music font's `csym*` glyphs
@@ -239,7 +239,7 @@ abstract final class ChordSymbolTypesetter {
     if (bracket) e('(');
     for (var i = 0; i < alters.length; i++) {
       final d = alters[i];
-      if (i > 0 && !bracket) e(' ');
+      if (i > 0) e(bracket ? ',' : ' ');
       _accidental(ext, d.alter, style, superscript: sup);
       e('${d.value}');
     }
@@ -375,8 +375,6 @@ abstract final class ChordSymbolTypesetter {
         ? _glyphOrText(out, 'csymAugmented', style)
         : out.add(const ChordRun.text('aug'));
 
-    // "7sus4": the added minor seventh is printed as the extension.
-    final seventh = degrees.indexOf(const ChordDegree.add(7, -1));
     switch (kind) {
       case ChordKind.major:
       case ChordKind.other:
@@ -452,10 +450,10 @@ abstract final class ChordSymbolTypesetter {
         e('13');
       case ChordKind.suspendedSecond:
       case ChordKind.suspendedFourth:
-        if (seventh >= 0) {
-          degrees.removeAt(seventh);
-          e('7');
-        }
+        // "7sus4", "13sus4": the added seventh (and ninth, thirteenth) are
+        // printed as the extension.
+        final ext = ChordSymbol.susExtension(degrees);
+        if (ext != null) e('$ext');
         e(kind == ChordKind.suspendedSecond ? 'sus2' : 'sus4');
       case ChordKind.power:
         e('5');

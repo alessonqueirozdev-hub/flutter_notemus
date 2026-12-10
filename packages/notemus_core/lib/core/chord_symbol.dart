@@ -422,15 +422,10 @@ class ChordSymbol extends MusicText {
     String? kindText,
   ) {
     var head = kindText ?? asciiKinds[kind] ?? '';
-    final sus = kindText == null && _isSus(kind);
-    final rest = <ChordDegree>[];
-    for (final d in degrees) {
-      // A seventh added to a suspended chord reads "7sus4".
-      if (sus && d == const ChordDegree.add(7, -1) && !head.startsWith('7')) {
-        head = '7$head';
-        continue;
-      }
-      rest.add(d);
+    final rest = [...degrees];
+    if (kindText == null && _isSus(kind)) {
+      final ext = susExtension(rest);
+      if (ext != null) head = '$ext$head';
     }
     // "6/9" is a sixth chord with an added ninth.
     if (kindText == null &&
@@ -458,6 +453,23 @@ class ChordSymbol extends MusicText {
 
   static bool _isSus(ChordKind k) =>
       k == ChordKind.suspendedFourth || k == ChordKind.suspendedSecond;
+
+  /// The extension a suspended chord is named by ("7sus4", "9sus4",
+  /// "13sus4"): its added minor seventh with the ninth and thirteenth added
+  /// over it. Removes those degrees from [degrees]; null when there is no
+  /// added seventh.
+  static int? susExtension(List<ChordDegree> degrees) {
+    if (!degrees.remove(const ChordDegree.add(7, -1))) return null;
+    if (degrees.contains(const ChordDegree.add(13)) &&
+        degrees.contains(const ChordDegree.add(9))) {
+      degrees
+        ..remove(const ChordDegree.add(13))
+        ..remove(const ChordDegree.add(9));
+      return 13;
+    }
+    if (degrees.remove(const ChordDegree.add(9))) return 9;
+    return 7;
+  }
 
   /// Reads a chord symbol written as text: `C`, `Cm7`, `F#m7b5`, `Bbmaj7`,
   /// `CΔ7`, `C°7`, `Cø7`, `C7(b9,#11)`, `C7sus4`, `C/E`, `C6/9`, `Cadd9`,
@@ -588,14 +600,22 @@ class ChordSymbol extends MusicText {
       var rest = s.substring(spelling.length);
       var k = kind;
       final degrees = <ChordDegree>[];
-      // A seventh before a sus: "7sus4".
-      if (k == ChordKind.dominant && rest.startsWith('sus')) {
+      // An extension before a sus: "7sus4", "9sus4", "13sus4".
+      const susFrom = {
+        ChordKind.dominant: <ChordDegree>[],
+        ChordKind.dominantNinth: [ChordDegree.add(9)],
+        ChordKind.dominant11th: [ChordDegree.add(9)],
+        ChordKind.dominant13th: [ChordDegree.add(9), ChordDegree.add(13)],
+      };
+      if (susFrom.containsKey(k) && rest.startsWith('sus')) {
         final sus = rest.startsWith('sus2')
             ? ChordKind.suspendedSecond
             : ChordKind.suspendedFourth;
         rest = rest.substring(rest.startsWith(RegExp('sus[24]')) ? 4 : 3);
+        degrees
+          ..add(const ChordDegree.add(7, -1))
+          ..addAll(susFrom[k]!);
         k = sus;
-        degrees.add(const ChordDegree.add(7, -1));
       }
       // Sixth-nine.
       if (k == ChordKind.majorSixth || k == ChordKind.minorSixth) {

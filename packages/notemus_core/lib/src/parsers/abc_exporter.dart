@@ -54,8 +54,10 @@ class AbcExporter {
     'Beam types that do not form a group of two or more flagged notes',
     'Lyric syllables whose hyphenation disagrees with their neighbours, and '
         'Syllable.italic',
-    'MusicText types other than expression and rehearsal (written as an '
-        'annotation), font settings, and rehearsal marks containing "]"',
+    'MusicText types other than expression, rehearsal and chord (written as '
+        'an annotation), font settings, and rehearsal marks containing "]"',
+    'ChordSymbol.offset (written at the start of the note), visible, '
+        'kindText spellings ABC reads differently, and chordShape',
     'TempoMark.showMetronome, a dotted beat unit, MetronomeMark',
     'Dynamic.customText and DynamicType.custom; hairpin and octave-line ends',
     'Breath types other than the comma',
@@ -961,6 +963,15 @@ class _SequenceWriter {
             pending.write('!$name!');
           }
         }
+      case ChordSymbol():
+        _chordSymbol(e);
+      case MusicText() when e.type == TextType.chord:
+        // Chord text without structure: ABC reads it back as a symbol.
+        if (e.text.isNotEmpty && !_annotationPrefix(e.text)) {
+          pending.write('"${abcEscapeText(e.text)}"');
+        } else if (e.text.isNotEmpty) {
+          pending.write('"^${abcEscapeText(e.text)}"');
+        }
       case MusicText():
         if (e.type == TextType.rehearsal && !e.text.contains(']')) {
           pending.write('[P:${abcEscapeText(e.text)}]');
@@ -1011,6 +1022,37 @@ class _SequenceWriter {
         w.warn('${e.runtimeType} is not written.');
     }
   }
+
+  /// A chord symbol, written in the standard text spelling ABC chord names
+  /// use ([ChordSymbol.text]: "Cmaj7", "F#m7b5/E", "N.C.").
+  ///
+  /// ABC places a chord symbol on the note that follows it and has no way
+  /// to stand one in the middle of a note, so a symbol whose [ChordSymbol.offset]
+  /// falls inside the note is written at the note's onset.
+  void _chordSymbol(ChordSymbol e) {
+    if (!e.visible) {
+      w.warn('a hidden chord symbol is written as a visible one.');
+    }
+    if (e.offset != null) {
+      w.warn(
+        'a chord symbol inside a note is written at the start of the note.',
+      );
+    }
+    final text = e.text;
+    if (text.isEmpty) return;
+    if (_annotationPrefix(text)) {
+      // Literal text that ABC would read as a placed annotation.
+      w.warn('chord text "$text" is written as an annotation.');
+      pending.write('"^${abcEscapeText(text)}"');
+      return;
+    }
+    pending.write('"${abcEscapeText(text)}"');
+  }
+
+  /// Whether a quoted string starting with [text] would read as an
+  /// annotation rather than a chord symbol.
+  static bool _annotationPrefix(String text) =>
+      text.isNotEmpty && '^_<>@'.contains(text[0]);
 
   void _closeHairpin() {
     if (v.hairpinOpen) {
