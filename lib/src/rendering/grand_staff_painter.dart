@@ -1373,7 +1373,7 @@ class GrandStaffPainter extends CustomPainter {
   /// estimate stops being linear), and should not end the piece with a lone
   /// measure.
   static const double _relativeIdealScale = 1.0;
-  static const double _relativeMinimumScale = 0.8;
+  static const double _relativeMinimumScale = 0.7;
   static const double _relativeStretchTolerance = 1.6;
   static const double _shortLastPenalty = 1e6;
 
