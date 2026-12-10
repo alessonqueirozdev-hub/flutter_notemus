@@ -1159,7 +1159,7 @@ class _LyWriter {
               walk(e.elements, scale * _ratio(e));
               continue;
             }
-            if (take(e)) result.add((time, e));
+            if (take(e)) result.add((_laneTime(e, m) ?? time, e));
             if (_rhythmic(e) && !_isGrace(e)) {
               time = time + lyDurationValue(_durationOf(e)!) * scale;
             }
@@ -1173,8 +1173,30 @@ class _LyWriter {
     return result;
   }
 
+  /// Where a chord symbol with an [ChordSymbol.offset] stands: that far
+  /// into bar [m]. Null for anything else, which stands where it is
+  /// written.
+  LyFraction? _laneTime(MusicalElement e, int m) {
+    if (e is! ChordSymbol) return null;
+    final offset = e.offset;
+    if (offset == null || offset < 0 || offset.isNaN) return null;
+    final f = _fraction(offset);
+    if (f == null) return null;
+    return starts[m] + f;
+  }
+
+  /// [value] as an exact fraction, for the note values and tuplets music
+  /// uses; null for anything finer.
+  static LyFraction? _fraction(double value) {
+    const den = (1 << 10) * 3 * 3 * 5 * 7;
+    final n = (value * den).round();
+    if ((n / den - value).abs() > 1e-9) return null;
+    return LyFraction(n, den);
+  }
+
   bool _isHarmony(MusicalElement e) =>
-      e is HarmonicLabel && (e.symbol ?? '').trim().isNotEmpty;
+      e is ChordSymbol ||
+      (e is HarmonicLabel && (e.symbol ?? '').trim().isNotEmpty);
 
   bool _hasHarmony(int s) => _lane(s, _isHarmony).isNotEmpty;
 
@@ -1228,22 +1250,53 @@ class _LyWriter {
     if (items.isEmpty) return;
     out.writeln('staff${lyLetters(s)}chords = \\chordmode {');
     _writeLane(out, items, (e, duration) {
+      if (e is ChordSymbol) return _chordSymbol(e, duration);
+      // An analysis label (a Roman numeral, mostly) shares the lane; the
+      // marker tells the importer it is not a chord symbol.
       final symbol = (e as HarmonicLabel).symbol!.trim();
+      const marker = '${lyMagicPrefix}harm$lyMagicSuffix ';
       final chord = lyChordFromSymbol(symbol);
       if (chord == null) {
-        return '\\once \\override ChordName.text = ${lyString(symbol)} '
+        return '$marker\\once \\override ChordName.text = ${lyString(symbol)} '
             'c$duration';
       }
       final back = lySymbolFromChord(chord.root, chord.modifiers, chord.bass);
       final body =
           '${chord.root}$duration${chord.modifiers.isEmpty ? '' : ':${chord.modifiers}'}${chord.bass == null ? '' : '/${chord.bass}'}';
       if (back != symbol) {
-        return '\\once \\override ChordName.text = ${lyString(symbol)} $body';
+        return '$marker\\once \\override ChordName.text = ${lyString(symbol)} $body';
       }
-      return body;
+      return '$marker$body';
     });
     out.writeln('}');
     out.writeln();
+  }
+
+  /// A chord symbol in chord mode: `fis2:m7.5-/e`, built from its root,
+  /// kind, degrees and bass; `r` for "no chord", which ChordNames prints as
+  /// N.C. What chord mode cannot spell (a literal, a quality given as text,
+  /// a Neapolitan or augmented sixth) prints its text in place of a chord
+  /// on its root (C for a literal), and the importer reads that text back.
+  String _chordSymbol(ChordSymbol e, String duration) {
+    if (e.isNoChord) return 'r$duration';
+    final root = e.root;
+    final rootName = root == null
+        ? null
+        : lyPitchName(root.step, root.alter.toDouble());
+    final bass = e.bass;
+    final bassName = bass == null
+        ? null
+        : lyPitchName(bass.step, bass.alter.toDouble());
+    final modifiers = rootName == null || (bass != null && bassName == null)
+        ? null
+        : lyChordModeModifiers(e);
+    if (modifiers == null) {
+      return '\\once \\override ChordName.text = ${lyString(e.text)} '
+          '${rootName ?? 'c'}$duration';
+    }
+    return '$rootName$duration'
+        '${modifiers.isEmpty ? '' : ':$modifiers'}'
+        '${bassName == null ? '' : '/$bassName'}';
   }
 
   void _figures(StringBuffer out, int s) {
@@ -1665,6 +1718,7 @@ class _VoiceWriter {
   bool _attachable(MusicalElement e) =>
       e is Dynamic ||
       (e is MusicText &&
+          e is! ChordSymbol &&
           e.type != TextType.rehearsal &&
           e.text.trim().isNotEmpty);
 
@@ -1775,6 +1829,8 @@ class _VoiceWriter {
         _volta(e, trailing);
       case Dynamic():
         _dynamic(e, trailing);
+      case ChordSymbol():
+        break; // written in the ChordNames lane
       case MusicText():
         _text(e, trailing);
       case TempoMark():
@@ -2339,4 +2395,316 @@ class _VoiceWriter {
     _emit(out.toString());
     _afterEvent();
   }
+}
+
+// ------------------------------------------------------------ chord symbols
+//
+// `\chordmode` describes a chord by the steps it stacks over the root, as
+// the LilyPond Notation Reference ("Chord mode", "Extended and altered
+// chords") documents it: `c:m7.5-^3/e` is a C chord, minor, up to the
+// seventh, with a lowered fifth, without its third, over E. A chord symbol
+// describes the same chord as a quality and a list of changes. Both
+// directions go through the set of steps, so the importer and the exporter
+// agree on every spelling. Written here (not in lilypond_syntax.dart) only
+// because the exporter checks each spelling it writes by reading it back.
+
+/// The steps of a chord over its root: degree (3, 5, 7, 9...) to its
+/// alteration from the major or perfect interval (`b7` is 7 → -1).
+typedef _Steps = Map<int, int>;
+
+/// The steps each chord kind stands for. Thirteenth chords leave out the
+/// eleventh, as both LilyPond and lead-sheet practice do.
+const Map<ChordKind, Map<int, int>> _kindSteps = {
+  ChordKind.major: {3: 0, 5: 0},
+  ChordKind.minor: {3: -1, 5: 0},
+  ChordKind.augmented: {3: 0, 5: 1},
+  ChordKind.diminished: {3: -1, 5: -1},
+  ChordKind.dominant: {3: 0, 5: 0, 7: -1},
+  ChordKind.majorSeventh: {3: 0, 5: 0, 7: 0},
+  ChordKind.minorSeventh: {3: -1, 5: 0, 7: -1},
+  ChordKind.diminishedSeventh: {3: -1, 5: -1, 7: -2},
+  ChordKind.augmentedSeventh: {3: 0, 5: 1, 7: -1},
+  ChordKind.halfDiminished: {3: -1, 5: -1, 7: -1},
+  ChordKind.majorMinor: {3: -1, 5: 0, 7: 0},
+  ChordKind.majorSixth: {3: 0, 5: 0, 6: 0},
+  ChordKind.minorSixth: {3: -1, 5: 0, 6: 0},
+  ChordKind.dominantNinth: {3: 0, 5: 0, 7: -1, 9: 0},
+  ChordKind.majorNinth: {3: 0, 5: 0, 7: 0, 9: 0},
+  ChordKind.minorNinth: {3: -1, 5: 0, 7: -1, 9: 0},
+  ChordKind.dominant11th: {3: 0, 5: 0, 7: -1, 9: 0, 11: 0},
+  ChordKind.major11th: {3: 0, 5: 0, 7: 0, 9: 0, 11: 0},
+  ChordKind.minor11th: {3: -1, 5: 0, 7: -1, 9: 0, 11: 0},
+  ChordKind.dominant13th: {3: 0, 5: 0, 7: -1, 9: 0, 13: 0},
+  ChordKind.major13th: {3: 0, 5: 0, 7: 0, 9: 0, 13: 0},
+  ChordKind.minor13th: {3: -1, 5: 0, 7: -1, 9: 0, 13: 0},
+  ChordKind.suspendedSecond: {2: 0, 5: 0},
+  ChordKind.suspendedFourth: {4: 0, 5: 0},
+  ChordKind.power: {5: 0},
+};
+
+/// The steps [modifiers] (what follows the `:` of a `\chordmode` chord)
+/// stand for. The first item names the chord (`m`, `dim`, `aug`, `maj`,
+/// `sus`, with an optional extension: `m7`, `maj9`, `sus4`, `7sus4`, `1`
+/// for the root alone); the items after it, joined by `.`, add or alter
+/// steps (`9-`, `11+`); the items after `^` remove steps. Unreadable items
+/// are ignored, as a lenient reader should.
+_Steps _lyChordSteps(String modifiers) {
+  final steps = <int, int>{3: 0, 5: 0};
+  if (modifiers.isEmpty) return steps;
+  final caret = modifiers.indexOf('^');
+  final head = caret < 0 ? modifiers : modifiers.substring(0, caret);
+  final removals = caret < 0 ? '' : modifiers.substring(caret + 1);
+  // The seventh a bare 7 means: minor, except after `maj` and `dim`.
+  var seventh = -1;
+  int base(int degree) => degree == 7 ? seventh : 0;
+  int accidentals(String s) {
+    var n = 0;
+    for (final c in s.split('')) {
+      n += c == '+' ? 1 : -1;
+    }
+    return n;
+  }
+
+  void sus(String word) {
+    steps.remove(3);
+    steps[word == 'sus2' ? 2 : 4] = 0;
+  }
+
+  final items = head.split('.').where((s) => s.isNotEmpty).toList();
+  final item = RegExp(r'^(m|min|dim|aug|maj|sus)?(\d+)?([+\-]*)(sus[24]?)?$');
+  for (var i = 0; i < items.length; i++) {
+    final m = item.firstMatch(items[i]);
+    if (m == null) continue;
+    final word = m.group(1);
+    var number = m.group(2) == null ? null : int.tryParse(m.group(2)!);
+    final acc = accidentals(m.group(3)!);
+    if (number != null && (number < 1 || number > 13)) continue;
+    if (i == 0) {
+      switch (word) {
+        case 'm' || 'min':
+          steps[3] = -1;
+        case 'dim':
+          steps[3] = -1;
+          steps[5] = -1;
+          seventh = -2;
+        case 'aug':
+          steps[5] = 1;
+        case 'maj':
+          seventh = 0;
+          number ??= 7;
+        case 'sus':
+          sus(number == 2 ? 'sus2' : 'sus4');
+          number = null;
+      }
+      if (number != null) {
+        // The extension: the chord stacked up to [number].
+        if (number == 1) {
+          steps.clear();
+        } else if (number == 6) {
+          steps[6] = 0;
+        } else if (number >= 7 && number.isOdd) {
+          steps[7] = seventh;
+          for (var d = 9; d <= number; d += 2) {
+            if (d == 11 && number == 13) continue;
+            steps[d] = 0;
+          }
+        } else if (number != 5) {
+          steps[number] = 0;
+        }
+        if (acc != 0 && number != 1) steps[number] = base(number) + acc;
+      }
+    } else if (number != null) {
+      if (word == 'sus') {
+        sus(number == 2 ? 'sus2' : 'sus4');
+      } else {
+        steps[number] = base(number) + acc;
+      }
+    } else if (word == 'sus') {
+      sus('sus4');
+    }
+    final suffix = m.group(4);
+    if (suffix != null) sus(suffix);
+  }
+  for (final r in removals.split('.')) {
+    final n = int.tryParse(r);
+    if (n != null) steps.remove(n);
+  }
+  return steps;
+}
+
+/// The kind and degree changes that spell [steps] the way
+/// [ChordSymbol.parse] spells the same chord: the kind that needs the
+/// fewest changes, a third and a seventh never changed (they make another
+/// kind), an altered ninth, eleventh or thirteenth an alteration and any
+/// other extra step an addition.
+(ChordKind, List<ChordDegree>) _lyChordKindOf(_Steps steps) {
+  ChordKind? best;
+  List<ChordDegree>? bestDegrees;
+  var bestCost = 1 << 20;
+  var bestAltered = 1 << 20;
+  for (final MapEntry(key: kind, value: t) in _kindSteps.entries) {
+    if (t[3] != steps[3]) continue;
+    if (t.containsKey(7) && t[7] != steps[7]) continue;
+    // A seventh on a chord with a third is the seventh kind's to say.
+    if (steps.containsKey(7) && t.containsKey(3) && !t.containsKey(7)) {
+      continue;
+    }
+    if (t.containsKey(4) && steps[4] != 0) continue;
+    if (t.containsKey(2) && steps[2] != 0) continue;
+    final degrees = <ChordDegree>[];
+    var altered = 0;
+    final all = {...t.keys, ...steps.keys}.toList()..sort();
+    for (final d in all) {
+      final want = steps[d];
+      final has = t[d];
+      if (want == null) {
+        degrees.add(ChordDegree.subtract(d));
+      } else if (has == null) {
+        degrees.add(
+          want != 0 && d >= 9 ? ChordDegree(d, want) : ChordDegree.add(d, want),
+        );
+      } else if (has != want) {
+        degrees.add(ChordDegree(d, want));
+        altered++;
+      }
+    }
+    final cost = degrees.length;
+    if (cost < bestCost || (cost == bestCost && altered < bestAltered)) {
+      best = kind;
+      bestDegrees = degrees;
+      bestCost = cost;
+      bestAltered = altered;
+    }
+  }
+  if (best == null) {
+    // No third-preserving kind: say every step.
+    return (
+      ChordKind.major,
+      [
+        for (final d in ({...steps.keys, 3, 5}.toList()..sort()))
+          if (!steps.containsKey(d))
+            ChordDegree.subtract(d)
+          else if (d == 3 || d == 5)
+            ChordDegree(d, steps[d]!)
+          else
+            ChordDegree.add(d, steps[d]!),
+      ],
+    );
+  }
+  return (best, bestDegrees!);
+}
+
+/// The steps of [symbol]: its kind's, with its degree changes made.
+/// Null for a kind that is not a stack of steps (Neapolitan, augmented
+/// sixths, pedal, Tristan, other).
+_Steps? _symbolSteps(ChordSymbol symbol) {
+  final t = _kindSteps[symbol.kind];
+  if (t == null) return null;
+  final steps = Map<int, int>.of(t);
+  for (final d in symbol.degrees) {
+    if (d.type == ChordDegreeType.subtract) {
+      steps.remove(d.value);
+    } else {
+      steps[d.value] = d.alter;
+    }
+  }
+  return steps;
+}
+
+/// Reads a `\chordmode` chord: [root], the [modifiers] after its `:` and
+/// the [bass] after its `/`.
+ChordSymbol lyChordSymbolFromChordMode(
+  ChordStep root,
+  String modifiers,
+  ChordStep? bass,
+) {
+  final (kind, degrees) = _lyChordKindOf(_lyChordSteps(modifiers));
+  return ChordSymbol(root: root, kind: kind, degrees: degrees, bass: bass);
+}
+
+/// The `\chordmode` modifiers (what follows the `:`) of [symbol], or null
+/// when chord mode cannot say it and the exporter prints its text instead
+/// (a literal, a quality given as text, a kind that is not a stack of
+/// steps). The empty string is a major triad.
+String? lyChordModeModifiers(ChordSymbol symbol) {
+  if (symbol.root == null || symbol.kindText != null) return null;
+  final steps = _symbolSteps(symbol);
+  if (steps == null) return null;
+  final third = steps[3];
+  final fifth = steps[5];
+  final seventh = steps[7];
+  // The item that names the chord.
+  String word;
+  var base7 = -1;
+  if (third == -1 && fifth == -1 && (seventh == null || seventh == -2)) {
+    word = 'dim';
+    base7 = -2;
+  } else if (third == 0 && fifth == 1 && (seventh == null || seventh == -1)) {
+    word = 'aug';
+  } else if (third == -1) {
+    word = 'm';
+  } else if (third == 0 && seventh == 0) {
+    word = 'maj';
+    base7 = 0;
+  } else {
+    word = '';
+  }
+  // Its extension: the seventh and the plain ninth, eleventh, thirteenth
+  // stacked on it.
+  var ext = '';
+  if (seventh != null) {
+    var top = 7;
+    if (steps[9] == 0) {
+      top = steps[13] == 0 ? 13 : (steps[11] == 0 ? 11 : 9);
+    }
+    final acc = seventh - base7;
+    ext = acc == 0 ? '$top' : '7${acc > 0 ? '+' * acc : '-' * -acc}';
+  } else if (steps[6] == 0 && third != null) {
+    ext = '6';
+  }
+  var head = '$word$ext';
+  if (third == null) {
+    // Suspended or bare: `sus4`, `7sus4`, `1.5` (a power chord).
+    if (steps[4] == 0) {
+      head = seventh != null ? '${ext}sus4' : 'sus4';
+    } else if (steps[2] == 0) {
+      head = seventh != null ? '${ext}sus2' : 'sus2';
+    } else {
+      head = '1';
+    }
+  }
+  if (head.isEmpty) head = '5';
+  final covered = _lyChordSteps(head);
+  final base = <int, int>{7: base7};
+  final adds = <String>[];
+  final removals = <String>[];
+  for (final d in ({...covered.keys, ...steps.keys}.toList()..sort())) {
+    final want = steps[d];
+    if (want == null) {
+      removals.add('$d');
+    } else if (covered[d] != want) {
+      final acc = want - (base[d] ?? 0);
+      adds.add('$d${acc > 0 ? '+' * acc : '-' * -acc}');
+    }
+  }
+  var modifiers = [head, ...adds].join('.');
+  if (removals.isNotEmpty) modifiers += '^${removals.join('.')}';
+  if (modifiers == '5') modifiers = '';
+  // Only what reads back as the same chord.
+  final back = _lyChordKindOf(_lyChordSteps(modifiers));
+  if (back.$1 != symbol.kind || !_sameDegrees(back.$2, symbol.degrees)) {
+    return null;
+  }
+  return modifiers;
+}
+
+bool _sameDegrees(List<ChordDegree> a, List<ChordDegree> b) {
+  if (a.length != b.length) return false;
+  String key(ChordDegree d) => '${d.value}/${d.alter}/${d.type.index}';
+  final ka = a.map(key).toList()..sort();
+  final kb = b.map(key).toList()..sort();
+  for (var i = 0; i < ka.length; i++) {
+    if (ka[i] != kb[i]) return false;
+  }
+  return true;
 }
