@@ -62,6 +62,10 @@ class DeferredMark {
   /// Ink box at offset zero (set while resolving).
   core.Rect2D? box;
 
+  /// The boxes the mark's ink really covers at offset zero (set while
+  /// resolving a hairpin, whose two lines enclose an empty wedge).
+  List<core.Rect2D>? ink;
+
   /// Offsets chosen by the placer.
   double dy = 0.0;
   double dx = 0.0;
@@ -166,11 +170,15 @@ class DeferredMarks {
     Canvas canvas, {
     required core.InkProfile profile,
     required core.MarkPlacementMetrics metrics,
+    core.InkProfile? strokes,
     core.InkProfile? below,
+    core.InkProfile? belowStrokes,
     double belowOffset = 0.0,
     core.InkProfile? above,
+    core.InkProfile? aboveStrokes,
     double aboveOffset = 0.0,
     List<({double left, double right})> barlines = const [],
+    List<core.Rect2D> lyricLines = const [],
   }) {
     if (marks.isEmpty) return;
     core.Rect2D? measure(DeferredMark m) {
@@ -180,6 +188,9 @@ class DeferredMarks {
         resolution: staffSpace / 4,
       );
       m.painter(probe, 0.0);
+      if (m.kind == core.MarkKind.hairpin) {
+        m.ink = List<core.Rect2D>.of(probe.boxes);
+      }
       return probe.bounds;
     }
 
@@ -240,21 +251,48 @@ class DeferredMarks {
         side: m.side,
         box: box,
         alignable: m.alignable,
+        ink: m.ink,
       );
       floating.add(f);
       owners[f] = m;
     }
+    // The hyphens and melisma (extender) lines are drawn after the syllables,
+    // on whatever line the syllables were given, so they are placed with them:
+    // as part of the lyric line, which therefore has to clear the beams and
+    // stems under a melisma too, and whose ink the marks placed after it see.
+    // They have no painter here; `StaffRenderer` draws them at [lyricDy].
+    if (lyricLines.isNotEmpty) {
+      final lyricSide = [
+        for (final f in floating)
+          if (f.kind == core.MarkKind.lyric) f.side,
+      ].firstOrNull;
+      if (lyricSide != null) {
+        for (final line in lyricLines) {
+          floating.add(
+            core.FloatingMark(
+              kind: core.MarkKind.lyric,
+              side: lyricSide,
+              box: line,
+              extender: true,
+            ),
+          );
+        }
+      }
+    }
     core.MarkPlacer(metrics).place(
       floating,
       profile,
+      strokes: strokes,
       below: below,
+      belowStrokes: belowStrokes,
       belowOffset: belowOffset,
       above: above,
+      aboveStrokes: aboveStrokes,
       aboveOffset: aboveOffset,
     );
     for (final f in floating) {
-      owners[f]!
-        ..dy = f.dy
+      owners[f]
+        ?..dy = f.dy
         ..dx = f.dx;
       if (f.kind == core.MarkKind.lyric) lyricDy = f.dy;
     }

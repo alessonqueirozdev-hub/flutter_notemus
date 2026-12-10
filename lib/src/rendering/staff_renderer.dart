@@ -38,7 +38,7 @@ import 'deferred_marks.dart';
 import 'ink_tracking_canvas.dart';
 import 'package:notemus_core/notemus_core.dart'
     as core
-    show InkProfile, MarkPlacementMetrics;
+    show InkProfile, MarkKind, MarkPlacementMetrics, Rect2D;
 
 class StaffRenderer {
   // CONSTANTES DE AJUSTE MANUAL
@@ -363,6 +363,7 @@ class StaffRenderer {
     StaffCurveCache? curveCache,
   }) {
     final style = theme.markPlacement;
+    _strokeInk = null;
     // The ink profile is per system: a caller handing several systems at once
     // (each at its own height) gets the nominal placement.
     final oneSystem =
@@ -392,6 +393,8 @@ class StaffRenderer {
     // placed and painted.
     final staffSpace = coordinates.staffSpace;
     final profile = core.InkProfile(resolution: staffSpace / 4);
+    final strokes = core.InkProfile(resolution: staffSpace / 4);
+    _strokeInk = strokes;
     final tracker = InkTrackingCanvas(
       inner: canvas,
       metadata: metadata,
@@ -425,7 +428,7 @@ class StaffRenderer {
     } finally {
       DeferredMarks.current = outer;
     }
-    return PendingStaffMarks._(this, elements, marks, profile);
+    return PendingStaffMarks._(this, elements, marks, profile, strokes);
   }
 
   core.MarkPlacementMetrics _placementMetrics(MarkPlacementStyle style) {
@@ -449,15 +452,34 @@ class StaffRenderer {
     List<PositionedElement> elements,
     DeferredMarks marks,
     core.InkProfile profile, {
+    core.InkProfile? strokes,
     core.InkProfile? below,
+    core.InkProfile? belowStrokes,
     double belowOffset = 0.0,
     core.InkProfile? above,
+    core.InkProfile? aboveStrokes,
     double aboveOffset = 0.0,
   }) {
+    _strokeInk = null;
     final staffSpace = coordinates.staffSpace;
+    // Where the hyphens and melisma lines will go with the lyric line at its
+    // nominal height: placed as part of the line.
+    var lyricLines = const <core.Rect2D>[];
+    if (currentClef != null &&
+        marks.marks.any((m) => m.kind == core.MarkKind.lyric)) {
+      final probe = InkTrackingCanvas(
+        inner: null,
+        metadata: metadata,
+        resolution: staffSpace / 4,
+      );
+      _renderLyricHyphens(probe, elements);
+      _renderMelismaLines(probe, elements);
+      lyricLines = probe.boxes;
+    }
     marks.resolveAndPaint(
       canvas,
       profile: profile,
+      lyricLines: lyricLines,
       metrics: _placementMetrics(marks.style),
       barlines: [
         for (final pe in elements)
@@ -475,9 +497,12 @@ class StaffRenderer {
                       : staffSpace * 1.1),
             ),
       ],
+      strokes: strokes,
       below: below,
+      belowStrokes: belowStrokes,
       belowOffset: belowOffset,
       above: above,
+      aboveStrokes: aboveStrokes,
       aboveOffset: aboveOffset,
     );
 
@@ -655,6 +680,7 @@ class StaffRenderer {
           noteYPositions: noteYPositions,
         );
         rec?.endElement();
+        _recordBeamStroke(advancedGroup);
       }
     }
 
@@ -770,10 +796,47 @@ class StaffRenderer {
   /// marks: a slur whose arch would reach into the next staff is made
   /// flatter when the notes under it allow, but never climbs over that
   /// staff's notes.
+  /// Where this staff's slurs, ties and beams went, apart from the rest of its
+  /// ink: a hairpin may enclose a stem but should not be crossed by a long
+  /// stroke, so the placer weighs these against a hairpin's whole wedge. Set
+  /// while [collectStaff] collects marks.
+  core.InkProfile? _strokeInk;
+
+  /// Adds the band [group]'s beams cover (not their stems) to [_strokeInk].
+  void _recordBeamStroke(AdvancedBeamGroup group) {
+    final strokes = _strokeInk;
+    if (strokes == null) return;
+    var levels = 1;
+    for (final segment in group.beamSegments) {
+      if (segment.level > levels) levels = segment.level;
+    }
+    final depth =
+        beamRenderer.beamThickness +
+        (levels - 1) * (beamRenderer.beamThickness + beamRenderer.beamGap);
+    final up = group.stemDirection.name == 'up';
+    final step = coordinates.staffSpace / 4;
+    for (var x = group.leftX; x < group.rightX; x += step) {
+      final right = math.min(x + step, group.rightX);
+      final y0 = group.interpolateBeamY(x), y1 = group.interpolateBeamY(right);
+      final outer = up ? math.min(y0, y1) : math.max(y0, y1);
+      final inner = up ? math.max(y0, y1) + depth : math.min(y0, y1) - depth;
+      strokes.addLTRB(x, math.min(outer, inner), right, math.max(outer, inner));
+    }
+  }
+
   void renderDeferredCurves(
     Canvas canvas, {
     List<(StaffRenderer, double)> neighbours = const [],
   }) {
+    final curveInk = _strokeInk;
+    if (curveInk != null) {
+      canvas = InkTrackingCanvas(
+        inner: canvas,
+        metadata: metadata,
+        profile: curveInk,
+        resolution: coordinates.staffSpace / 4,
+      );
+    }
     final shapedCurves = _shapedCurves;
     if (shapedCurves != null) {
       _shapedCurves = null;
@@ -2025,7 +2088,13 @@ class StaffCurveCache {
 /// The floating marks of one staff of one system, collected by
 /// [StaffRenderer.collectStaff] and not yet placed.
 class PendingStaffMarks {
-  PendingStaffMarks._(this._renderer, this._elements, this._marks, this.ink);
+  PendingStaffMarks._(
+    this._renderer,
+    this._elements,
+    this._marks,
+    this.ink,
+    this.strokes,
+  );
 
   final StaffRenderer _renderer;
   final List<PositionedElement> _elements;
@@ -2035,6 +2104,10 @@ class PendingStaffMarks {
   /// Where the staff's ink is, in its own coordinates. Grows with the marks
   /// once [finish] has placed them.
   final core.InkProfile ink;
+
+  /// The part of [ink] that is long strokes a hairpin must not be crossed
+  /// by: slurs, ties and beams.
+  final core.InkProfile strokes;
 
   /// Places and paints the marks on [canvas] (in the staff's coordinates, as
   /// it was for [StaffRenderer.collectStaff]).
@@ -2056,9 +2129,12 @@ class PendingStaffMarks {
       _elements,
       _marks,
       ink,
+      strokes: strokes,
       below: below?.ink,
+      belowStrokes: below?.strokes,
       belowOffset: belowOffset,
       above: above?.ink,
+      aboveStrokes: above?.strokes,
       aboveOffset: -aboveOffset,
     );
   }

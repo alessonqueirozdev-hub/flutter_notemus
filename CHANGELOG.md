@@ -12,6 +12,18 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   its stem from the far notehead to the beam and the beam clear of its near
   notehead, instead of a flag of its own. See the `notemus_core` changelog.
 
+### Fixed — hairpins thread between beams, lyric extenders clear the ink
+
+- Where the gap between two staves leaves a hairpin no clear place, it is
+  placed by the ink of its two lines instead of its whole wedge, so it
+  threads between the stems and noteheads of both hands rather than lying on
+  them; a slur, tie or beam through the wedge still counts as a collision. See
+  `doc/engraving/placement.md` (points 6 and 7) and the `notemus_core`
+  changelog.
+- Melisma (extender) lines and lyric hyphens are placed with their syllables:
+  where the lyric line fits, it is lowered until they clear the beams and
+  stems of the voice and of the staff below too.
+
 ### Fixed — MusicXML import builds the bars and voices the file encodes
 
 - The importer (in `notemus_core`) places every note where the file's time
