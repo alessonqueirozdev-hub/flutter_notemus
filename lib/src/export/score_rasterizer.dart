@@ -569,11 +569,12 @@ class ScoreRasterizer {
     final systemCount = painter.systemCount;
     final blockHeight = painter.systemBlockHeight;
     final topInset = painter.contentTopInset;
-    // `totalHeight == systems * block + 2 * staffSpace + topInset +
-    // bottomInset`; the painter keeps the bottom inset private, so recover the
-    // whole tail (margin + overflow) as one number.
-    final bottomInset =
-        painter.totalHeight - systemCount * blockHeight - topInset;
+    // `totalHeight == end of the last block + 2 * staffSpace + bottomInset`;
+    // the painter keeps the bottom inset private, so recover the whole tail
+    // (margin + overflow) as one number.
+    final bottomInset = painter.verticalSpacing.adaptive
+        ? painter.totalHeight - painter.systemBlockTop(systemCount)
+        : painter.totalHeight - systemCount * blockHeight - topInset;
 
     return GroupRasterLayout(
       painter: painter,
@@ -662,12 +663,27 @@ class ScoreRasterizer {
 
         final extraTop = isFirstPage ? layout.topInset : 0.0;
         final extraBottom = isLastPage ? layout.bottomInset : 0.0;
-        final logicalHeight = blockHeight * count + extraTop + extraBottom;
+        // Systems differ in height with adaptive vertical spacing: the band
+        // runs from the start of block `first` to the end of its last one.
+        final painter = layout.painter;
+        final uniform = !painter.verticalSpacing.adaptive;
+        final logicalHeight =
+            (uniform
+                ? blockHeight * count
+                : painter.systemBlockTop(first + count) -
+                      painter.systemBlockTop(first)) +
+            extraTop +
+            extraBottom;
 
         // The painter shifts its whole drawing down by `topInset`, so system
-        // `first` starts at `topInset + first * blockHeight`; the first page
-        // additionally shows the headroom above it.
-        final topLogicalY = layout.topInset + blockHeight * first - extraTop;
+        // `first` starts at `systemBlockTop(first)` (`topInset + first *
+        // blockHeight` with fixed spacing); the first page additionally shows
+        // the headroom above it.
+        final topLogicalY =
+            (uniform
+                ? layout.topInset + blockHeight * first
+                : painter.systemBlockTop(first)) -
+            extraTop;
 
         final image = await _rasterizeGroupBand(
           layout: layout,
