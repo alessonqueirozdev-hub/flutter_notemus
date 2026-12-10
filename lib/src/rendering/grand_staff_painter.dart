@@ -27,6 +27,7 @@ import '../theme/music_score_theme.dart';
 import 'renderers/bracket_renderer.dart';
 import 'renderers/group_renderer.dart';
 import 'renderers/slur_renderer.dart';
+import '../layout/slur_calculator.dart' show CubicBezierCurve;
 import 'staff_coordinate_system.dart';
 import 'staff_position_calculator.dart';
 import 'smufl_positioning_engine.dart';
@@ -2076,6 +2077,14 @@ class GrandStaffPainter extends CustomPainter {
     }
   }
 
+  /// Ties and slurs already shaped, per (system, row): later paints draw them
+  /// again without recording ink or shaping (shaping depends on the layout
+  /// and the font only).
+  final Map<(int, int), StaffCurveCache> _curveCache = {};
+
+  /// The same for the slurs between staves, per system, in pairing order.
+  final Map<int, List<List<(CubicBezierCurve, bool)>>> _crossCurveCache = {};
+
   /// Slurs of [system] that start on one staff and end on another staff of
   /// the same braced part (a piano's two hands).
   ///
@@ -2255,6 +2264,7 @@ class GrandStaffPainter extends CustomPainter {
         // Bar numbers belong to the SYSTEM, so only the top staff prints them.
         renderMeasureNumbers: i == 0 && showMeasureNumbers,
         crossStaffSlurBoundaries: crossBoundaries[i],
+        curveCache: _curveCache.putIfAbsent((system, i), StaffCurveCache.new),
         // Ties and slurs wait until every staff's notes are drawn, so each
         // can see the staves next to it.
         deferCurves: true,
@@ -2296,10 +2306,18 @@ class GrandStaffPainter extends CustomPainter {
     }
 
     // Cross-staff slurs, drawn once the ink of both staves is known.
-    for (final slur in crossSlurs) {
+    final crossCache = _crossCurveCache[system];
+    final crossLog = crossCache == null
+        ? <List<(CubicBezierCurve, bool)>>[]
+        : null;
+    for (var k = 0; k < crossSlurs.length; k++) {
+      final slur = crossSlurs[k];
       final from = renderers[slur.startRow];
       final to = renderers[slur.endRow];
-      if (from == null || to == null) continue;
+      if (from == null || to == null) {
+        crossLog?.add(const []);
+        continue;
+      }
       canvas.save();
       canvas.translate(0, _rowOffset(system, slur.startRow));
       rec?.beginElement('slur', data: {'crossStaff': 'true'});
@@ -2308,17 +2326,33 @@ class GrandStaffPainter extends CustomPainter {
         metadata: metadata,
         resolution: staffSpace / 4,
       );
-      from.slurRenderer.renderCrossStaffSlur(
-        canvas: slurInk,
-        start: slur.start,
-        end: slur.end,
-        endStaff: to.slurRenderer,
-        endOffset:
-            _rowOffset(system, slur.endRow) - _rowOffset(system, slur.startRow),
-        startClef: from.currentClef ?? Clef(clefType: ClefType.treble),
-        endClef: to.currentClef ?? Clef(clefType: ClefType.treble),
-        color: theme.slurColor ?? theme.noteheadColor,
-      );
+      if (crossCache != null) {
+        if (k < crossCache.length) {
+          from.slurRenderer.drawRecordedCurves(
+            slurInk,
+            crossCache[k],
+            slurColor: theme.slurColor ?? theme.noteheadColor,
+            tieColor: theme.tieColor ?? theme.noteheadColor,
+          );
+        }
+      } else {
+        final log = <(CubicBezierCurve, bool)>[];
+        from.slurRenderer.drawLog = log;
+        from.slurRenderer.renderCrossStaffSlur(
+          canvas: slurInk,
+          start: slur.start,
+          end: slur.end,
+          endStaff: to.slurRenderer,
+          endOffset:
+              _rowOffset(system, slur.endRow) -
+              _rowOffset(system, slur.startRow),
+          startClef: from.currentClef ?? Clef(clefType: ClefType.treble),
+          endClef: to.currentClef ?? Clef(clefType: ClefType.treble),
+          color: theme.slurColor ?? theme.noteheadColor,
+        );
+        from.slurRenderer.drawLog = null;
+        crossLog!.add(log);
+      }
       rec?.endElement();
       canvas.restore();
       // The slur crosses the gap: every staff's profile gets its ink.
@@ -2331,6 +2365,7 @@ class GrandStaffPainter extends CustomPainter {
         }
       }
     }
+    if (crossLog != null) _crossCurveCache[system] = crossLog;
 
     // Cross-staff beam groups, drawn after the staves so the beam sits
     // between. Their notes, stems and beams live in the gap where the marks

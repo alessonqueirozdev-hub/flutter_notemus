@@ -10,6 +10,7 @@
 // GPL/LGPL engravers is used.
 
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import '../geometry/geometry.dart';
 import 'slur_calculator.dart' show CubicBezierCurve;
@@ -62,8 +63,12 @@ class InkBox {
 class InkObstacleMap {
   final List<InkBox> _boxes = [];
 
-  /// [_boxes] sorted by left edge, rebuilt after an [add].
-  List<InkBox>? _byLeft;
+  /// The boxes sorted by left edge, and the ones added since, not sorted
+  /// yet. Placing a slur adds a few dozen boxes to a map of thousands, so
+  /// the new ones wait in [_recent] and are merged in when they pile up,
+  /// instead of the whole map being sorted again for every slur.
+  final List<InkBox> _byLeft = [];
+  final List<InkBox> _recent = [];
   double _widest = 0;
 
   /// Number of boxes.
@@ -83,7 +88,8 @@ class InkObstacleMap {
       return;
     }
     _boxes.add(box);
-    _byLeft = null;
+    _recent.add(box);
+    if (_recent.length > 512) _mergeRecent();
     _widest = math.max(_widest, box.right - box.left);
   }
 
@@ -116,12 +122,31 @@ class InkObstacleMap {
     }
   }
 
-  /// Boxes that overlap the horizontal range [x0, x1].
+  /// Sorts [_recent] and merges it into [_byLeft].
+  void _mergeRecent() {
+    _recent.sort((a, b) => a.left.compareTo(b.left));
+    final merged = <InkBox>[];
+    var i = 0;
+    var j = 0;
+    while (i < _byLeft.length || j < _recent.length) {
+      if (j >= _recent.length ||
+          (i < _byLeft.length && _byLeft[i].left <= _recent[j].left)) {
+        merged.add(_byLeft[i++]);
+      } else {
+        merged.add(_recent[j++]);
+      }
+    }
+    _byLeft
+      ..clear()
+      ..addAll(merged);
+    _recent.clear();
+  }
+
+  /// Boxes that overlap the horizontal range [x0, x1], by left edge.
   List<InkBox> overlapping(double x0, double x1) {
     final lo = math.min(x0, x1);
     final hi = math.max(x0, x1);
-    final sorted = _byLeft ??= List.of(_boxes)
-      ..sort((a, b) => a.left.compareTo(b.left));
+    final sorted = _byLeft;
     // First box whose left edge could still reach [lo].
     var first = 0;
     var last = sorted.length;
@@ -139,6 +164,12 @@ class InkObstacleMap {
       final box = sorted[i];
       if (box.left > hi) break;
       if (box.right >= lo) out.add(box);
+    }
+    if (_recent.isNotEmpty) {
+      for (final box in _recent) {
+        if (box.right >= lo && box.left <= hi) out.add(box);
+      }
+      out.sort((a, b) => a.left.compareTo(b.left));
     }
     return out;
   }
@@ -463,21 +494,43 @@ class SlurShaper {
     final margin = _sp * 0.05;
     final nearEnd = _sp * 1.0;
 
-    // Candidate boxes for each sample column.
+    // Candidate boxes for each sample column. The hard boxes are sorted by
+    // left edge once, so each column is a binary search and a short walk
+    // instead of a scan of every box.
+    final hard = [
+      for (final box in boxes)
+        if (box.kind == InkBoxKind.ink || box.kind == InkBoxKind.curve) box,
+    ]..sort((a, b) => a.left.compareTo(b.left));
+    var widest = 0.0;
+    for (final box in hard) {
+      widest = math.max(widest, box.right - box.left);
+    }
     final columns = <List<InkBox>>[];
     for (var i = 0; i < ts.length; i++) {
       final x = xs[i];
-      final left = i > 0 ? (xs[i - 1] + x) / 2 : x;
-      final right = i + 1 < xs.length ? (xs[i + 1] + x) / 2 : x;
+      final left = (i > 0 ? (xs[i - 1] + x) / 2 : x) - margin;
+      final right = (i + 1 < xs.length ? (xs[i + 1] + x) / 2 : x) + margin;
       final awayFromEnds = x - state.x0 >= nearEnd && state.x3 - x >= nearEnd;
-      columns.add([
-        for (final box in boxes)
-          if (box.right >= left - margin &&
-              box.left <= right + margin &&
-              (box.kind == InkBoxKind.ink ||
-                  (box.kind == InkBoxKind.curve && awayFromEnds)))
-            box,
-      ]);
+      var lo = 0;
+      var hi = hard.length;
+      final from = left - widest;
+      while (lo < hi) {
+        final mid = (lo + hi) >> 1;
+        if (hard[mid].left < from) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      final column = <InkBox>[];
+      for (var k = lo; k < hard.length; k++) {
+        final box = hard[k];
+        if (box.left > right) break;
+        if (box.right < left) continue;
+        if (box.kind == InkBoxKind.curve && !awayFromEnds) continue;
+        column.add(box);
+      }
+      columns.add(column);
     }
 
     // Clearance required at each sample: full clearance in the middle, the
@@ -503,6 +556,27 @@ class SlurShaper {
     // neighbours when the curve is steep there, so the test uses the lowest
     // of the three.
     final outs = List<double>.filled(ts.length, 0);
+    // Each column as its boxes' near edges, sorted, with the running maximum
+    // of their far edges: the boxes a sample must clear are those whose near
+    // edge is within its reach, and what it must reach is the largest far
+    // edge among them, found by one binary search.
+    final nears = <Float64List>[];
+    final farMax = <Float64List>[];
+    for (final column in columns) {
+      final ranges = [for (final box in column) _outRange(box, above)]
+        ..sort((a, b) => a.$1.compareTo(b.$1));
+      final n = Float64List(ranges.length);
+      final f = Float64List(ranges.length);
+      var running = double.negativeInfinity;
+      for (var k = 0; k < ranges.length; k++) {
+        n[k] = ranges[k].$1;
+        running = math.max(running, ranges[k].$2);
+        f[k] = running;
+      }
+      nears.add(n);
+      farMax.add(f);
+    }
+
     (int, double) worst() {
       var index = -1;
       var deficit = tol;
@@ -515,10 +589,21 @@ class SlurShaper {
         if (i + 1 < ts.length) o = math.min(o, (outs[i + 1] + outs[i]) / 2);
         final pad = pads[i];
         var need = o;
-        for (final box in columns[i]) {
-          final (near, far) = _outRange(box, above);
-          if (near > o + pad) continue;
-          need = math.max(need, far + pad);
+        final n = nears[i];
+        if (n.isNotEmpty) {
+          // Count of boxes with near <= o + pad.
+          final reach = o + pad;
+          var lo = 0;
+          var hi = n.length;
+          while (lo < hi) {
+            final mid = (lo + hi) >> 1;
+            if (n[mid] <= reach) {
+              lo = mid + 1;
+            } else {
+              hi = mid;
+            }
+          }
+          if (lo > 0) need = math.max(need, farMax[i][lo - 1] + pad);
         }
         if (need - o > deficit) {
           deficit = need - o;
@@ -619,12 +704,36 @@ class SlurShaper {
     ];
     if (soft.isEmpty) return;
     final pad = rules.clearance * _sp;
+    // The soft boxes over each sample, found once (sorted by left edge).
+    soft.sort((a, b) => a.left.compareTo(b.left));
+    var widest = 0.0;
+    for (final box in soft) {
+      widest = math.max(widest, box.right - box.left);
+    }
+    final columns = <List<InkBox>>[];
+    for (final x in xs) {
+      var lo = 0;
+      var hi = soft.length;
+      while (lo < hi) {
+        final mid = (lo + hi) >> 1;
+        if (soft[mid].left < x - widest) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      columns.add([
+        for (var k = lo; k < soft.length && soft[k].left <= x; k++)
+          if (soft[k].right >= x) soft[k],
+      ]);
+    }
     bool hitsSoft() {
       for (var i = 0; i < ts.length; i++) {
+        final column = columns[i];
+        if (column.isEmpty) continue;
         final o = state.outAt(ts[i]);
         final half = thicknessAt(ts[i]) / 2;
-        for (final box in soft) {
-          if (box.right < xs[i] || box.left > xs[i]) continue;
+        for (final box in column) {
           final (near, far) = _outRange(box, above);
           // Only marks beyond the curve's centre line: flattening moves the
           // curve away from those, not from marks between it and the notes.

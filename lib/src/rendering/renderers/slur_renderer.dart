@@ -1511,12 +1511,36 @@ class SlurRenderer {
     return false;
   }
 
+  /// When set, every curve this renderer draws is also added here, so a
+  /// caller can paint the same curves again without shaping them again
+  /// (see [drawRecordedCurves]).
+  List<(CubicBezierCurve, bool)>? drawLog;
+
+  /// Draws curves recorded through [drawLog] (`(curve, isSlur)`), exactly as
+  /// they were drawn the first time.
+  void drawRecordedCurves(
+    Canvas canvas,
+    List<(CubicBezierCurve, bool)> curves, {
+    required Color slurColor,
+    required Color tieColor,
+  }) {
+    for (final (curve, isSlur) in curves) {
+      _drawVariableThicknessCurve(
+        canvas,
+        curve,
+        isSlur ? slurColor : tieColor,
+        isSlur: isSlur,
+      );
+    }
+  }
+
   void _drawVariableThicknessCurve(
     Canvas canvas,
     CubicBezierCurve curve,
     Color color, {
     required bool isSlur,
   }) {
+    drawLog?.add((curve, isSlur));
     final endpointThickness = isSlur
         ? metadata.getEngravingDefaultValue('slurEndpointThickness') ?? 0.1
         : metadata.getEngravingDefaultValue('tieEndpointThickness') ?? 0.1;
