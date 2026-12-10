@@ -60,10 +60,12 @@ class ChordRenderer extends BaseGlyphRenderer {
     required Chord chord,
     required List<int> positions,
     int? voiceNumber,
+    StemDirection? stemDirection,
   }) => ChordLayout.resolveStemDirection(
     chord: chord,
     positions: positions,
     voiceNumber: voiceNumber,
+    stemDirection: stemDirection,
   );
 
   /// See [ChordLayout.defaultColumnGapSpaces].
@@ -130,6 +132,7 @@ class ChordRenderer extends BaseGlyphRenderer {
     int extraOctaveShift = 0,
     int? voiceNumber,
     Map<Note, AccidentalDisplay>? accidentalDecisions,
+    StemDirection? stemDirection,
   }) => ChordLayout.resolveGeometry(
     chord: chord,
     clef: clef,
@@ -138,6 +141,7 @@ class ChordRenderer extends BaseGlyphRenderer {
     extraOctaveShift: extraOctaveShift,
     voiceNumber: voiceNumber,
     accidentalDecisions: accidentalDecisions,
+    stemDirection: stemDirection,
   );
 
   /// [suppressStem] and [suppressFlag] exist so a chord can PARTICIPATE IN A
@@ -169,6 +173,10 @@ class ChordRenderer extends BaseGlyphRenderer {
   /// drawn at (see `NoteRenderer.onRendered`).
   void Function(Chord chord, Offset position)? onRendered;
 
+  /// The layout's stem decision for an element (`LayoutEngine.stemDirectionOf`),
+  /// set by `StaffRenderer`; it wins over the voice number when it answers.
+  StemDirection? Function(MusicalElement element)? stemDirectionOf;
+
   void render(
     Canvas canvas,
     Chord chord,
@@ -195,6 +203,7 @@ class ChordRenderer extends BaseGlyphRenderer {
       extraOctaveShift: extraOctaveShift,
       voiceNumber: voiceNumber,
       accidentalDecisions: accidentalDecisions,
+      stemDirection: stemDirectionOf?.call(chord),
     );
 
     final sortedNotes = geometry.notesTopToBottom;
@@ -545,6 +554,7 @@ class ChordRenderer extends BaseGlyphRenderer {
       extraOctaveShift: extraOctaveShift,
       voiceNumber: voiceNumber,
       accidentalDecisions: accidentalDecisions,
+      stemDirection: stemDirectionOf?.call(chord),
     );
     final positions = geometry.staffPositions;
     if (positions.isEmpty) return null;

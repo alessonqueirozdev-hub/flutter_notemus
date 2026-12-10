@@ -28,6 +28,7 @@ import 'symbol_and_text_renderer.dart';
 import '../text_font.dart';
 import '../lyric_layout.dart';
 import '../deferred_marks.dart';
+import '../stem_decision.dart';
 import 'package:notemus_core/notemus_core.dart' as core show MarkKind, MarkSide;
 import '../../export/display_list_canvas.dart';
 
@@ -113,6 +114,11 @@ class NoteRenderer extends BaseGlyphRenderer {
   /// drawn at. `StaffRenderer` uses it to find the notes a [Tuplet] draws,
   /// which are not elements of the staff's own list, for slurs and ties.
   void Function(Note note, Offset position)? onRendered;
+
+  /// The layout's stem decision for an element (`LayoutEngine.stemDirectionOf`),
+  /// set by `StaffRenderer` for the staff it draws. When it answers, it wins
+  /// over the voice number; see [stemVoiceFor].
+  StemDirection? Function(MusicalElement element)? stemDirectionOf;
 
   void render(
     Canvas canvas,
@@ -441,14 +447,16 @@ class NoteRenderer extends BaseGlyphRenderer {
     int staffPosition,
     int? voiceNumber,
   ) {
-    // Voice passed explicitly by the layout engine.
-    if (voiceNumber != null) {
-      return voiceNumber.isOdd; // odd = stem up, even = stem down
-    }
-
-    // Voice declared directly on the note.
-    if (note.voice != null) {
-      return note.voice!.isOdd;
+    // The layout's decision first (a voice forces its stems only where
+    // another voice is present), then the voice passed by the caller, then
+    // the voice declared on the note.
+    final voice = stemVoiceFor(
+      stemDirectionOf?.call(note),
+      voiceNumber,
+      note.voice,
+    );
+    if (voice != null) {
+      return voice.isOdd; // odd = stem up, even = stem down
     }
 
     // Positional rule (single voice, Gould): notes above the middle line get a

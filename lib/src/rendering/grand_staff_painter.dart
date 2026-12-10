@@ -35,6 +35,7 @@ import 'staff_renderer.dart';
 import 'ink_tracking_canvas.dart';
 import 'tab/tab_staff_renderer.dart';
 import '../export/display_list_canvas.dart';
+import 'stem_decision.dart';
 
 /// Where the time of a [GrandStaffPainter]'s layout went, stage by stage,
 /// in milliseconds of wall-clock time.
@@ -930,7 +931,7 @@ class GrandStaffPainter extends CustomPainter {
           _clefAtX(lists[target], pe.position.dx),
           extraOctaveShift: _octaveShiftOf(e),
         );
-        final voice = pe.voiceNumber ?? e.voice;
+        final voice = stemVoiceFor(pe.stemDirection, pe.voiceNumber, e.voice);
         final stemUp = voice != null
             ? voice.isOdd
             : StaffPositionCalculator.stemUpFor(position);

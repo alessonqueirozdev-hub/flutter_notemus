@@ -108,6 +108,13 @@ class PositionedElement {
   /// in screen space.
   final double staffBaselineY;
 
+  /// The stem direction the layout decided for this note or chord
+  /// ([LayoutEngine.stemDirectionOf]): up or down in a passage where another
+  /// voice of the staff is present, [StemDirection.auto] (by staff position)
+  /// in a single-line passage, `null` when no decision was made (an element
+  /// built by hand, a rest), in which case the voice-parity rule applies.
+  final StemDirection? stemDirection;
+
   PositionedElement(
     this.element,
     this.position, {
@@ -116,6 +123,7 @@ class PositionedElement {
     this.onset = 0.0,
     this.measureIndex = -1,
     this.staffBaselineY = 0.0,
+    this.stemDirection,
   });
 
   /// A copy of this element placed at [newPosition], keeping every other field.
@@ -132,6 +140,7 @@ class PositionedElement {
     onset: onset,
     measureIndex: measureIndex,
     staffBaselineY: staffBaselineY,
+    stemDirection: stemDirection,
   );
 
   /// Stable signature used to cheaply compare large positioned element lists.
@@ -153,6 +162,7 @@ class PositionedElement {
         item.voiceNumber,
         item.onset,
         item.measureIndex,
+        item.stemDirection,
       );
     }
     return Object.hash(hash, elements.length);
@@ -646,6 +656,26 @@ class LayoutEngine {
   /// landed in a VALID group, and everything else keeps the author's own hint,
   /// exactly as the in-place version left it.
   Map<Note, BeamType> get beams => _core.beams;
+
+  /// The stem direction the layout decided for every note and chord, keyed by
+  /// identity: forced up/down only where another voice of the staff is
+  /// present, [StemDirection.auto] (by staff position) elsewhere. See the
+  /// core `LayoutEngine.stemDirections`.
+  Map<MusicalElement, StemDirection> get stemDirections => _core.stemDirections;
+
+  /// The stem direction [stemDirections] holds for [element], or `null`.
+  StemDirection? stemDirectionOf(MusicalElement element) =>
+      _core.stemDirectionOf(element);
+
+  /// The staff position (0 = middle line) the layout decided for each rest of
+  /// a polyphonic bar, keyed by identity: clear of the other voice and of the
+  /// rest's own beam. See the core `LayoutEngine.restStaffPositions`.
+  Map<Rest, int> get restStaffPositions => _core.restStaffPositions;
+
+  /// The staff position [rest] is drawn at: [restStaffPositions] when the
+  /// layout decided one, the standard position for [voiceNumber] otherwise.
+  int restStaffPositionOf(Rest rest, {int? voiceNumber}) =>
+      _core.restStaffPositionOf(rest, voiceNumber: voiceNumber);
 
   /// Beam membership of every note that lives INSIDE a [Tuplet], resolved from
   /// the model (identity-keyed). Notes outside a tuplet are absent — those live

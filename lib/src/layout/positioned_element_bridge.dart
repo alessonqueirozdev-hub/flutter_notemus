@@ -62,6 +62,7 @@ class LayoutTwins {
         onset: c.onset,
         measureIndex: c.measureIndex,
         staffBaselineY: c.staffBaselineY,
+        stemDirection: c.stemDirection,
       );
 
   static core.PositionedElement _buildCore(PositionedElement e) =>
@@ -73,6 +74,7 @@ class LayoutTwins {
         onset: e.onset,
         measureIndex: e.measureIndex,
         staffBaselineY: e.staffBaselineY,
+        stemDirection: e.stemDirection,
       );
 
   /// Converts [elements] without recording anything: for a caller that never
