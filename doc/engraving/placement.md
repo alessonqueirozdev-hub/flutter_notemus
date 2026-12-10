@@ -56,6 +56,26 @@ offset from the staff lines.
    part of an aligned run, may then slide sideways by up to `maxNudge` (0.6
    sp) if that clears it.
 
+6. A hairpin is measured by its two lines, not by the wedge they enclose
+   (`FloatingMark.ink`). Where there is room, the whole wedge still clears the
+   ink with its padding. Where there is none (a beam of the hand above and a
+   beam of the hand below leaving the gap too low for the wedge), the overlap
+   is counted on the lines, so the hairpin can thread between stems and
+   noteheads. Once placed it claims its whole wedge for the marks placed
+   after it. A long stroke is the exception: a slur, a tie or a beam through
+   the wedge counts as if the wedge were ink, because a hairpin cut by a
+   stroke reads as a collision (a stem or a notehead inside it does not). The
+   staff keeps those strokes in a profile of their own for this
+   (`PendingStaffMarks.strokes`; beams by their band, without their stems),
+   and cross-staff slurs join every staff's.
+7. The hyphens and melisma (extender) lines of a lyric are drawn after the
+   syllables, on whatever line the syllables were given. They are placed with
+   them: where the line still fits between the staves, it is lowered until
+   the extenders clear the ink too, a melisma under a low beam included, on
+   this staff and on the staff below. Where it does not fit, only the
+   syllables decide where the line goes, as before. Their ink then joins the
+   profile, so the marks placed after them clear them.
+
 Unless the staff below (or above) leaves it no room, a mark only ever moves
 away from its staff. Its nominal position (the one flutter_notemus always
 used) is the closest it comes, so a passage with nothing in the way looks as

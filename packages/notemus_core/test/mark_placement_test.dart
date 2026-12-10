@@ -177,5 +177,75 @@ void main() {
       expect(p.placed.top, greaterThanOrEqualTo(40));
       expect(p.placed.bottom, lessThanOrEqualTo(70));
     });
+
+    test('a hairpin with no clear place threads its lines past ink', () {
+      // The gap between this staff (bottom line at 40) and the next (top line
+      // at 70) is too low for the hairpin's 20 px wedge with its padding, and
+      // a dot sits in the middle of it. Its box would have to cover the dot
+      // somewhere; its two lines need not.
+      final profile = InkProfile(resolution: 2.5)..addLTRB(20, 54, 30, 56);
+      final below = InkProfile(resolution: 2.5);
+      FloatingMark hairpin({required bool lines}) => FloatingMark(
+        kind: MarkKind.hairpin,
+        side: MarkSide.below,
+        box: Rect2D.fromLTRB(0, 45, 60, 65),
+        ink: lines
+            ? [Rect2D.fromLTRB(0, 45, 60, 46), Rect2D.fromLTRB(0, 64, 60, 65)]
+            : null,
+      );
+      bool hitsDot(Iterable<Rect2D> boxes) => boxes.any(
+        (b) => b.left < 30 && b.right > 20 && b.top < 56 && b.bottom > 54,
+      );
+
+      final boxed = hairpin(lines: false);
+      MarkPlacer(_metrics).place(
+        [boxed],
+        InkProfile(resolution: 2.5)..addLTRB(20, 54, 30, 56),
+        below: below,
+        belowOffset: 70,
+      );
+      expect(hitsDot(boxed.placedInk), isTrue, reason: 'no room for the box');
+
+      final threaded = hairpin(lines: true);
+      MarkPlacer(
+        _metrics,
+      ).place([threaded], profile, below: below, belowOffset: 70);
+      expect(hitsDot(threaded.placedInk), isFalse);
+      // Placed, it claims its whole wedge for the marks after it.
+      expect(
+        profile.overlapAt(40, threaded.placed.top, threaded.placed.bottom),
+        greaterThan(0),
+      );
+    });
+
+    test('a melisma line takes the lyric line under a low beam', () {
+      // A syllable at x 0..20 and its melisma line running on to x 80, under
+      // a beam that hangs to y 70 between x 40 and 70.
+      final profile = InkProfile(resolution: 2.5)..addLTRB(40, 66, 70, 70);
+      FloatingMark syllable() =>
+          _mark(MarkKind.lyric, MarkSide.below, 0, 50, 20, 58);
+      FloatingMark melisma() => FloatingMark(
+        kind: MarkKind.lyric,
+        side: MarkSide.below,
+        box: Rect2D.fromLTRB(22, 57, 80, 58),
+        extender: true,
+      );
+
+      final word = syllable(), line = melisma();
+      MarkPlacer(_metrics).place([word, line], profile);
+      expect(word.dy, line.dy);
+      expect(line.placed.top, greaterThanOrEqualTo(70 + 5 - 1e-9));
+
+      // With the next staff too close for that, the syllable alone decides,
+      // as it did before extenders were placed.
+      final word2 = syllable(), line2 = melisma();
+      MarkPlacer(_metrics).place(
+        [word2, line2],
+        InkProfile(resolution: 2.5)..addLTRB(40, 66, 70, 70),
+        below: InkProfile(resolution: 2.5),
+        belowOffset: 80,
+      );
+      expect(word2.dy, 0);
+    });
   });
 }

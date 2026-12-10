@@ -2355,13 +2355,15 @@ class GrandStaffPainter extends CustomPainter {
       }
       rec?.endElement();
       canvas.restore();
-      // The slur crosses the gap: every staff's profile gets its ink.
+      // The slur crosses the gap: every staff's profile gets its ink, and its
+      // curve profile too (a hairpin is not to be crossed by a slur).
       for (var i = 0; i < layouts.length; i++) {
-        final ink = pending[i]?.ink;
-        if (ink == null) continue;
+        final marks = pending[i];
+        if (marks == null) continue;
         final dy = _rowOffset(system, i) - _rowOffset(system, slur.startRow);
         for (final b in slurInk.boxes) {
-          ink.addLTRB(b.left, b.top - dy, b.right, b.bottom - dy);
+          marks.ink.addLTRB(b.left, b.top - dy, b.right, b.bottom - dy);
+          marks.strokes.addLTRB(b.left, b.top - dy, b.right, b.bottom - dy);
         }
       }
     }
