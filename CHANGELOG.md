@@ -6,6 +6,28 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — several voices on one staff
+
+- A voice forces its stems (odd voices up, even down) only in a passage where
+  another voice of the staff is present; elsewhere a note takes the ordinary
+  rule by staff position, whatever its voice number. An imported melody in
+  voice 1 no longer draws every unbeamed stem up. `NoteRenderer`,
+  `ChordRenderer`, `OrnamentRenderer`, `SlurRenderer` and the grand-staff
+  painter read the layout's decision (`LayoutEngine.stemDirections`,
+  `PositionedElement.stemDirection`); without one they keep the voice-number
+  rule.
+- Rests of a polyphonic passage move clear of the other voice by whole staff
+  spaces, a whole-bar rest of one voice is centred in its bar, and a rest
+  under a beam of its own voice steps out of the beam
+  (`LayoutEngine.restStaffPositions`; `RestRenderer.render` takes
+  `staffPosition`).
+- The voices of a bar are spaced on the union of their onsets: events at the
+  same instant share one column, a run under a long note of the other voice
+  gets its own room, a mid-measure clef gets its own column, and at a second
+  (or a unison of different values) the lower note moves one notehead to the
+  right. See `doc/engraving/voices.md` and the `notemus_core` changelog.
+@@NUMBERS@@
+
 ### Added — beamed chords
 
 - Chords are beamed: an eighth-note chord is a beat of its beam group, with
