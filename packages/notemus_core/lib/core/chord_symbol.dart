@@ -551,8 +551,10 @@ class ChordSymbol extends MusicText {
         (h, ChordKind.halfDiminished),
       for (final d in ['dim7', '°7', 'o7']) (d, ChordKind.diminishedSeventh),
       for (final d in ['dim', '°', 'o']) (d, ChordKind.diminished),
-      for (final a in ['aug7', '+7', '7+', '7#5']) (a, ChordKind.augmentedSeventh),
-      for (final a in ['aug', '+', '#5']) (a, ChordKind.augmented),
+      // "7#5" is a dominant with a raised fifth, as written: a kind of its
+      // own only when spelled as one.
+      for (final a in ['aug7', '+7', '7+']) (a, ChordKind.augmentedSeventh),
+      for (final a in ['aug', '+']) (a, ChordKind.augmented),
       for (final j in ['maj', 'Maj', 'ma', 'M', 'Δ', 'j'])
         for (final (n, k) in const [
           ('13', ChordKind.major13th),

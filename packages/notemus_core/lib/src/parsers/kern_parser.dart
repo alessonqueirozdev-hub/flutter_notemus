@@ -1041,7 +1041,9 @@ class _KernReader {
         (lyrics[target] ??= []).add((verse, token));
       } else if (ex == '**mxhm') {
         // Chord symbols ("Cm7", "B-7/F"); **harm is Roman-numeral analysis.
-        (harmony[target] ??= []).add(_mxhmChord(kernRecordTextDecode(token)));
+        (harmony[target] ??= []).addAll(
+          _mxhmChords(kernRecordTextDecode(token)),
+        );
       } else if (ex == '**harm') {
         (harmony[target] ??= []).add(
           HarmonicLabel(symbol: kernRecordTextDecode(token)),
@@ -1134,6 +1136,20 @@ class _KernReader {
   /// after the root or bass letter ("B-7", "C/B-"), which `b` may replace;
   /// converters from MusicXML may instead write the root and the `<kind>`
   /// value ("C major-seventh", "B- dominant"). `_` stands for a space.
+  /// Two chord symbols at one moment share a cell, separated by a space
+  /// ("C F#m6"); a cell whose words are not each a chord with a root is one
+  /// symbol ("C major-seventh").
+  static List<ChordSymbol> _mxhmChords(String token) {
+    final words = token.trim().split(RegExp(r'\s+'));
+    if (words.length > 1) {
+      final each = [for (final w in words) _mxhmChord(w)];
+      if (each.every((c) => c.root != null && c.kind != ChordKind.other)) {
+        return each;
+      }
+    }
+    return [_mxhmChord(token)];
+  }
+
   static ChordSymbol _mxhmChord(String token) {
     String flats(Match m) => '${m[1]}${'b' * m[2]!.length}';
     final text = token
