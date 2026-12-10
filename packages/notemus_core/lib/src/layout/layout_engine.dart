@@ -707,8 +707,18 @@ class LayoutEngine {
 
   /// The stem direction [stemDirections] holds for [element], or `null` when
   /// the layout has not decided one (an element of another staff, say).
+  ///
+  /// A note in a beam group answers with the direction its beam was drawn
+  /// with (the group decides, not the note alone), so its articulations and
+  /// ornaments go to the side the beam leaves free.
   StemDirection? stemDirectionOf(MusicalElement element) =>
-      stemDirections[element];
+      _beamStemDirections[element] ?? stemDirections[element];
+
+  /// The direction each beamed single note was drawn with, refreshed by every
+  /// layout run (see [stemDirectionOf]). Chords are left out: their notehead
+  /// columns are reserved with the passage decision.
+  final Map<MusicalElement, StemDirection> _beamStemDirections =
+      Map<MusicalElement, StemDirection>.identity();
 
   /// Rests that belong to a polyphonic passage, with the voice they belong
   /// to. Filled by [_resolveStemDirections]; read by [_placeRests].
@@ -1823,7 +1833,21 @@ class LayoutEngine {
     // ANÃƒÂLISE DE BEAMING AVANÇADO: criar AdvancedBeamGroups
     _analyzeBeamGroups(currentTimeSignature, positionedElements);
 
-    // A rest inside a beamed group of its own voice steps out of the beam.
+    _beamStemDirections.clear();
+    for (final group in _advancedBeamGroups) {
+      final direction = group.stemDirection == beam_types.StemDirection.up
+          ? StemDirection.up
+          : group.stemDirection == beam_types.StemDirection.down
+          ? StemDirection.down
+          : null;
+      if (direction == null || group.stemStartY.isNotEmpty) continue;
+      for (final note in group.notes) {
+        _beamStemDirections[note] = direction;
+      }
+    }
+
+    // A rest inside a beamed group of its own voice steps out of the beam;
+    // one of another voice moves the way its voice points.
     _placeRestsUnderOwnBeams(positionedElements);
 
     _assignAboveStaffLevels(positionedElements);
@@ -2055,11 +2079,11 @@ class LayoutEngine {
             m < 0 ||
             m >= staff.measures.length ||
             staff.measures[m] is! MultiVoiceMeasure;
-        if (pe.voiceNumber != place.voice &&
-            !(plain && pe.voiceNumber == null)) {
-          continue;
-        }
         final rest = pe.element as Rest;
+        final own =
+            pe.voiceNumber == place.voice || (plain && pe.voiceNumber == null);
+        final otherVoice = own ? null : _polyphonicRestVoices[rest];
+        if (!own && otherVoice == null) continue;
         final box = metadata!.glyphBox(
           RestGlyphs.glyphNameFor(rest.duration.type),
         );
@@ -2080,6 +2104,25 @@ class LayoutEngine {
         double bottomY(int p) =>
             baseline - (p / 2 + box.southWest.dy) * staffSpace;
         var steps = 0;
+        if (otherVoice != null) {
+          // Another voice's beam: the rest keeps to its own side of the
+          // staff, past the beam, if the beam is in its way at all.
+          final outerTop = outerA < outerB ? outerA : outerB;
+          final outerBottom = outerA > outerB ? outerA : outerB;
+          final bandTop = up ? outerTop : outerTop - depth;
+          final bandBottom = up ? outerBottom + depth : outerBottom;
+          bool hits(int p) =>
+              topY(p) < bandBottom + clearance &&
+              bottomY(p) > bandTop - clearance;
+          if (!hits(p)) continue;
+          final rises = otherVoice.isOdd;
+          while (hits(p) && steps < 8) {
+            p += rises ? 2 : -2;
+            steps++;
+          }
+          if (!hits(p)) restStaffPositions[rest] = p;
+          continue;
+        }
         if (up) {
           while (topY(p) < inner + clearance && steps < 8) {
             p -= 2;
