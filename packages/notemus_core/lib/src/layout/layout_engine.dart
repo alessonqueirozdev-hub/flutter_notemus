@@ -3856,9 +3856,24 @@ class LayoutEngine {
     final a = _widestSyllable(previous);
     if (a <= 0) return 0.0;
     final b = _widestSyllable(current);
-    if (b <= 0) return 0.0;
+    if (b <= 0) {
+      // A melisma (or a rest) after a syllable: the syllable, centred on
+      // its own head, must not run under the next head.
+      if (current is! Note && current is! Chord && current is! Rest) {
+        return 0.0;
+      }
+      final head = noteheadBlackWidth * staffSpace;
+      return (head + a) / 2 +
+          _melismaClearance * staffSpace +
+          _anchorOffset(current) -
+          _anchorOffset(previous);
+    }
     return (a + b) / 2 + _spacingPreferences.lyricClearance * staffSpace;
   }
+
+  /// White space, in staff spaces, between a syllable and the next notehead
+  /// when that note sings no syllable of its own.
+  static const double _melismaClearance = 0.15;
 
   /// Width of the widest syllable [element] carries (any verse), in pixels.
   double _widestSyllable(MusicalElement? element) {

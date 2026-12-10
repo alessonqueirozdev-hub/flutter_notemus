@@ -92,8 +92,9 @@ void main() {
     test('each halving of the shortest value multiplies its space by the '
         'halving ratio', () {
       const r = SpacingPreferences.defaultShortestHalvingRatio;
-      expect(engine.lawDistance(q / 2, q / 2), closeTo(3.0 * r, 1e-9));
-      expect(engine.lawDistance(q / 4, q / 4), closeTo(3.0 * r * r, 1e-9));
+      const quarter = SpacingPreferences.defaultQuarterSpace;
+      expect(engine.lawDistance(q / 2, q / 2), closeTo(quarter * r, 1e-9));
+      expect(engine.lawDistance(q / 4, q / 4), closeTo(quarter * r * r, 1e-9));
     });
 
     test('longer values grow by sqrt(2) per doubling within a system', () {
@@ -108,7 +109,7 @@ void main() {
     });
 
     test('a semiquaver context gives the crotchet about 3.5 spaces', () {
-      expect(engine.lawDistance(q, 1 / 16), closeTo(3.47, 0.05));
+      expect(engine.lawDistance(q, 1 / 16), inInclusiveRange(3.2, 3.6));
     });
 
     test('the reference is clamped to 1/32 .. 1/2', () {

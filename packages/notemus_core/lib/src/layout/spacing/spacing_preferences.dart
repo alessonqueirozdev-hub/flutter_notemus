@@ -170,13 +170,13 @@ class SpacingPreferences {
   });
 
   /// Default [quarterSpace].
-  static const double defaultQuarterSpace = 3.0;
+  static const double defaultQuarterSpace = 2.9;
 
   /// Default [shortestHalvingRatio].
   static const double defaultShortestHalvingRatio = 0.76;
 
   /// Default [noteClearance].
-  static const double defaultNoteClearance = 0.5;
+  static const double defaultNoteClearance = 0.4;
 
   /// Default [lyricClearance].
   static const double defaultLyricClearance = 0.6;

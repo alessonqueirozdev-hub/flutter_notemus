@@ -1510,11 +1510,22 @@ class GrandStaffPainter extends CustomPainter {
       _fitting.stop();
       if (fitted == null) {
         // Too wide even squeezed: break in front of its last measure and
-        // plan the rest of the score again.
+        // plan the rest of the score again. The LAST system of a longer
+        // piece breaks in front of its last two measures instead, so the
+        // piece does not end with a lone measure.
+        final keepPair =
+            !spacingPreferences.isLegacy &&
+            line.end == n - 1 &&
+            line.end - line.start >= 2;
         _breaking.start();
         lines = [
           ...lines.sublist(0, k),
-          ..._replan(spans, line.start, line.end, width),
+          ..._replan(
+            spans,
+            line.start,
+            keepPair ? line.end - 1 : line.end,
+            width,
+          ),
         ];
         _breaking.stop();
         continue;
