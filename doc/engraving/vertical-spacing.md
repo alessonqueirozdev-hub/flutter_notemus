@@ -171,6 +171,24 @@ score, hit-testing or playback positions without drawing, a layout redone on
 every keystroke of a multi-staff editor. (The single-staff `EditableScore`
 does not use `GrandStaffPainter` and is not affected.)
 
+## Examples
+
+Each picture shows one system of a song from the bench corpus (OpenScore
+Lieder, CC0), with the fixed spacing above the grey rule and the adaptive
+spacing below it.
+
+* Wolf, *Die Zigeunerin*, m. 44-45: the melisma lines of the voice ran
+  through the beams of its own melisma and the piano's `pp` sat on the beams
+  of the left hand. The gap under the voice opens for the beams and the
+  lyric line; the `pp` gets room between the hands.
+  ![](vertical-spacing/melisma-under-beam.png)
+* Holmès, *Les lys bleus*, m. 62-63: the lyrics and the expression text of
+  the piano's upper staff lay on the piano's high chords.
+  ![](vertical-spacing/text-over-tuplet.png)
+* Mahler, *Oft denk' ich*, m. 53: the lyric extenders crossed the slur
+  over the piano's upper staff.
+  ![](vertical-spacing/melisma-over-slur.png)
+
 ## API
 
 * `VerticalSpacing` (notemus_core): the options above. `VerticalSpacing()`
