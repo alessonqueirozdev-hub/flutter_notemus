@@ -2505,6 +2505,7 @@ class LayoutEngine {
     // the inter-note spacing inside the staff.
     final pendingFloating = <MusicalElement>[];
     MusicalElement? previousRhythmic;
+    var lastRhythmicX = 0.0;
 
     for (int i = 0; i < body.length; i++) {
       final element = body[i];
@@ -2570,11 +2571,19 @@ class LayoutEngine {
       }
       pendingFloating.clear();
 
+      lastRhythmicX = cursor.currentX;
       cursor.addElement(element, positionedElements, onset: onset);
       _registerTupletGeometry(element, cursor, onset);
       cursor.advance(_rightExtent(element));
       onset += _getRhythmicValue(element);
       previousRhythmic = element;
+    }
+
+    // The chord symbols over the bar's last event end before the barline.
+    if (previousRhythmic != null) {
+      final need =
+          lastRhythmicX + _chordRunWidth(previousRhythmic) - staffSpace * 0.4;
+      if (cursor.currentX < need) cursor.advance(need - cursor.currentX);
     }
 
     for (final floating in pendingFloating) {
@@ -3530,14 +3539,15 @@ class LayoutEngine {
     // Two neighbouring events that both carry a chord symbol leave room for
     // the first symbol: chord symbols are read left to right on one line and
     // must not run into each other (a lead sheet with a chord per beat).
-    final before = _chordOver[previousElement];
-    final over = _chordOver[currentElement];
-    if (before != null && over != null && previousElement != null) {
-      final floor =
-          _chordSymbolWidth(before) +
-          staffSpace * 0.8 -
-          _rightExtent(previousElement);
-      if (spacing < floor) spacing = floor;
+    if (previousElement != null) {
+      final run = _chordRuns[previousElement];
+      if (run != null &&
+          (_chordOver[currentElement] != null ||
+              run.any((c) => c.offset != null))) {
+        final floor =
+            _chordRunWidth(previousElement) - _rightExtent(previousElement);
+        if (spacing < floor) spacing = floor;
+      }
     }
 
     // Never let compression (or an ultra-short duration) push two noteheads
@@ -3546,21 +3556,35 @@ class LayoutEngine {
     return spacing < minimum ? minimum : spacing;
   }
 
-  /// The visible chord symbol written before each event of the staff.
+  /// The visible chord symbol written before each event of the staff, at
+  /// its onset.
   late final Map<MusicalElement, ChordSymbol> _chordOver = () {
     final out = Map<MusicalElement, ChordSymbol>.identity();
+    _chordRuns.forEach((e, run) {
+      for (final c in run) {
+        if (c.offset == null) out[e] = c;
+      }
+    });
+    return out;
+  }();
+
+  /// Every visible chord symbol written before each event of the staff: the
+  /// one at its onset and those standing later in it (a chord change in the
+  /// middle of a long note).
+  late final Map<MusicalElement, List<ChordSymbol>> _chordRuns = () {
+    final out = Map<MusicalElement, List<ChordSymbol>>.identity();
     void scan(List<MusicalElement> elements) {
-      ChordSymbol? pending;
+      var pending = <ChordSymbol>[];
       for (final e in elements) {
         if (e is ChordSymbol) {
-          if (e.visible && e.offset == null) pending = e;
+          if (e.visible && e.placement != TextPlacement.below) pending.add(e);
         } else if (e is Note ||
             e is Chord ||
             e is Rest ||
             e is Tuplet ||
             e is Space) {
-          if (pending != null) out[e] = pending;
-          pending = null;
+          if (pending.isNotEmpty) out[e] = pending;
+          pending = <ChordSymbol>[];
         }
       }
     }
@@ -3575,6 +3599,18 @@ class LayoutEngine {
     }
     return out;
   }();
+
+  /// Room the chord symbols over [element] need after its x: their widths
+  /// one after the other, with the gap between them and after the last.
+  double _chordRunWidth(MusicalElement element) {
+    final run = _chordRuns[element];
+    if (run == null) return 0.0;
+    var width = 0.0;
+    for (final c in run) {
+      width += _chordSymbolWidth(c) + staffSpace * 0.8;
+    }
+    return width;
+  }
 
   /// Width of [symbol] as the renderer sets it in the default style: the
   /// root and quality at 1.6 staff spaces, the extension at 70 %.

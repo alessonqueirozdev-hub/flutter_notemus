@@ -1663,6 +1663,31 @@ class StaffRenderer {
     final offset = symbol.offset;
     final measure = positioned.measureIndex;
     if (offset == null || measure < 0) return positioned.position.dx;
+    // Never over the symbol before it in the bar: a chord change inside a
+    // note starts after the symbol at the note's onset ends.
+    var floor = double.negativeInfinity;
+    for (var i = index - 1; i >= 0; i--) {
+      final pe = allElements[i];
+      if (pe.measureIndex != measure || pe.system != positioned.system) break;
+      final e = pe.element;
+      if (e is ChordSymbol && e.offset == null && e.visible) {
+        floor =
+            pe.position.dx +
+            chordSymbolRenderer.widthOf(e) +
+            coordinates.staffSpace * 0.8;
+        break;
+      }
+    }
+    final x = _chordSymbolTimeX(positioned, allElements, offset);
+    return x < floor ? floor : x;
+  }
+
+  double _chordSymbolTimeX(
+    PositionedElement positioned,
+    List<PositionedElement> allElements,
+    double offset,
+  ) {
+    final measure = positioned.measureIndex;
     var start = double.infinity;
     final events = <(double, double)>[];
     double? end;
