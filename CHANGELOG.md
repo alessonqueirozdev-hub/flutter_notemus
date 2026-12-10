@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — pure-Dart text layout
+
+- `notemus_core` lays out text and SMuFL glyphs from the font files
+  (`TextShaper`, `SfntTextMeasurer`, `SfntGlyphMeasurer`), the first step of
+  rendering a score to SVG and PDF without Flutter (ADR-006). The Flutter
+  rendering path is unchanged. See the `notemus_core` changelog and
+  `doc/pure-dart-text.md`.
+
 ### Added — beamed chords
 
 - Chords are beamed: an eighth-note chord is a beat of its beam group, with
