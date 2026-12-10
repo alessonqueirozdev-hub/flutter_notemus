@@ -96,21 +96,24 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadNotemusFonts);
 
-  test('every chord symbol is drawn, clear of the notes and the staff', () async {
-    final items = await _record(_leadSheet());
-    final symbols = _symbols(items);
-    expect(symbols, hasLength(6));
-    final ink = items.where((i) => _ink.contains(i.category)).toList();
-    for (final s in symbols.values) {
-      for (final piece in s) {
-        for (final o in ink) {
-          final a = piece.bounds, b = o.bounds;
-          if (a == null || b == null) continue;
-          expect(_overlap(a, b), isFalse, reason: '$piece x $o');
+  test(
+    'every chord symbol is drawn, clear of the notes and the staff',
+    () async {
+      final items = await _record(_leadSheet());
+      final symbols = _symbols(items);
+      expect(symbols, hasLength(6));
+      final ink = items.where((i) => _ink.contains(i.category)).toList();
+      for (final s in symbols.values) {
+        for (final piece in s) {
+          for (final o in ink) {
+            final a = piece.bounds, b = o.bounds;
+            if (a == null || b == null) continue;
+            expect(_overlap(a, b), isFalse, reason: '$piece x $o');
+          }
         }
       }
-    }
-  });
+    },
+  );
 
   test('accidentals and signs are SMuFL csym glyphs', () async {
     final items = await _record(_leadSheet());
@@ -153,7 +156,9 @@ void main() {
     expect(symbols, hasLength(6));
     var diagrams = 0;
     for (final s in symbols.values) {
-      final lines = s.where((i) => i.command is! DlText && i.command is! DlGlyph);
+      final lines = s.where(
+        (i) => i.command is! DlText && i.command is! DlGlyph,
+      );
       if (lines.isNotEmpty) diagrams++;
     }
     expect(diagrams, 4);
