@@ -272,6 +272,44 @@ void main() {
       );
     });
 
+    test('a rest under its own beam steps out of it, towards the notes', () {
+      // Low notes stem up, so their beam runs through the middle of the
+      // staff, where a centred rest sits. The beam spans the rest.
+      final c4 = n('C', 4, DurationType.eighth);
+      final d4 = n('D', 4, DurationType.eighth);
+      final rest = Rest(duration: const Duration(DurationType.eighth));
+      final engine = laidOut([
+        Measure(
+            beamingMode: BeamingMode.manual,
+            manualBeamGroups: const [
+              [0, 1],
+            ],
+          )
+          ..add(Clef(clefType: ClefType.treble))
+          ..add(TimeSignature(numerator: 3, denominator: 8))
+          ..add(c4)
+          ..add(rest)
+          ..add(d4),
+      ]);
+      final group = engine.advancedBeamGroups.firstWhere(
+        (g) => g.notes.contains(c4),
+      );
+      expect(group.stemDirection, StemDirection.up);
+      final p = engine.restStaffPositionOf(rest);
+      expect(p, lessThan(RestGlyphs.staffPositionFor(DurationType.eighth)));
+      expect(p.isEven, isTrue);
+      // The rest's top stays under the beam's lower edge.
+      final elements = engine.layout();
+      final restX = elements
+          .firstWhere((e) => identical(e.element, rest))
+          .position
+          .dx;
+      final baseline = elements.first.staffBaselineY;
+      final beamInnerY = group.interpolateBeamY(restX) + 0.5 * ss;
+      final restTopY = baseline - (p / 2 + 0.696) * ss;
+      expect(restTopY, greaterThanOrEqualTo(beamInnerY));
+    });
+
     test('a whole-bar rest of one voice is centred in the bar', () {
       final rest = Rest(duration: const Duration(DurationType.whole));
       final upper = [

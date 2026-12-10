@@ -1903,9 +1903,18 @@ class LayoutEngine {
         final right = pe.position.dx + half + pad;
         // The other voices' ink in the rest's column, in staff positions.
         int? hi, lo;
-        void head(int position, double x, bool? stemUp, int nearExtreme) {
-          if (x + headWidth < left || x > right) return;
-          var top = position + 1, bottom = position - 1;
+        void head(
+          int position,
+          double x,
+          bool? stemUp,
+          int nearExtreme, {
+          double accidental = 0.0,
+        }) {
+          if (x + headWidth < left || x - accidental > right) return;
+          // An accidental reaches about one and a half spaces either side
+          // of its notehead's centre.
+          final reach = accidental > 0 ? 3 : 1;
+          var top = position + reach, bottom = position - reach;
           if (stemUp == true) top = nearExtreme + _restObstacleStemPositions;
           if (stemUp == false) {
             bottom = nearExtreme - _restObstacleStemPositions;
@@ -1919,7 +1928,13 @@ class LayoutEngine {
             final sp = _noteStaffPositions[e];
             if (sp == null) return;
             final stemUp = _stemUpOf(e, [sp]);
-            head(sp, _noteXPositions[e] ?? x, stemUp, sp);
+            head(
+              sp,
+              _noteXPositions[e] ?? x,
+              stemUp,
+              sp,
+              accidental: _leftExtent(e),
+            );
           } else if (e is Chord) {
             final positions = [
               for (final n in e.notes)
@@ -1929,10 +1944,19 @@ class LayoutEngine {
             final stemUp = _stemUpOf(e, positions);
             final top = positions.reduce((a, b) => a > b ? a : b);
             final bottom = positions.reduce((a, b) => a < b ? a : b);
+            final accidental = _chordGeometryOf(e).leftExtent;
             for (final n in e.notes) {
               final sp = _noteStaffPositions[n];
               if (sp == null) continue;
-              head(sp, _noteXPositions[n] ?? x, stemUp, stemUp ? top : bottom);
+              head(
+                sp,
+                _noteXPositions[n] ?? x,
+                stemUp,
+                stemUp ? top : bottom,
+                accidental: _effectiveAccidentalGlyph(n) == null
+                    ? 0.0
+                    : accidental,
+              );
             }
           } else if (e is Tuplet) {
             for (final child in e.elements) {
@@ -1991,7 +2015,7 @@ class LayoutEngine {
     if (_advancedBeamGroups.isEmpty || metadata == null) return;
     // Where each beamed note was laid out: its system and its voice.
     final placeOf = Map<Note, ({int system, int? voice})>.identity();
-    final rests = <int>[];
+    final restsBySystem = <int, List<int>>{};
     for (var i = 0; i < elements.length; i++) {
       final pe = elements[i];
       final e = pe.element;
@@ -2003,10 +2027,10 @@ class LayoutEngine {
           voice: pe.voiceNumber,
         );
       } else if (e is Rest) {
-        rests.add(i);
+        (restsBySystem[pe.system] ??= <int>[]).add(i);
       }
     }
-    if (rests.isEmpty) return;
+    if (restsBySystem.isEmpty) return;
     final beamStack =
         _beamAnalyzer.positioningEngine.beamThickness +
         _beamAnalyzer.positioningEngine.beamSpacing;
@@ -2022,9 +2046,17 @@ class LayoutEngine {
       }
       final depth = (beamThickness + (levels - 1) * beamStack) * staffSpace;
       final up = group.stemDirection == beam_types.StemDirection.up;
-      for (final r in rests) {
+      for (final r in restsBySystem[place.system] ?? const <int>[]) {
         final pe = elements[r];
-        if (pe.system != place.system || pe.voiceNumber != place.voice) {
+        // The rest's voice: its own in a polyphonic bar; in a plain bar
+        // there is one voice, and a rest carries no voice number there.
+        final m = pe.measureIndex;
+        final plain =
+            m < 0 ||
+            m >= staff.measures.length ||
+            staff.measures[m] is! MultiVoiceMeasure;
+        if (pe.voiceNumber != place.voice &&
+            !(plain && pe.voiceNumber == null)) {
           continue;
         }
         final rest = pe.element as Rest;
