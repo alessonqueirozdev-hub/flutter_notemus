@@ -6,6 +6,64 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Fixed — MusicXML import builds the bars and voices the file encodes
+
+Measured with the new `tool/mxl_integrity.dart` (and
+`tool/mxl_integrity_verovio.py`, which reads Verovio's score-time onsets from
+its MEI) on the 570 files of the engraving bench (before: `master` 93fbedf):
+
+| | before | after |
+|---|---:|---:|
+| bars overfull because of the import | 782 | 4 |
+| voices with no rhythmic content | 2 237 | 7 |
+| tuplet noteheads outside their tuplet | 3 149 (732 bars) | 0 |
+| short first bars not marked implicit | 76 | 1 |
+| bars whose onsets differ from Verovio's | 1 734 (8.78 %) | 51 (0.26 %) |
+| notes with Verovio's onset | 96.57 % | 99.90 % |
+| LilyPond MIDI notes found in the model's MIDI (`tool/lilypond_midi_check.dart`) | 77.30 % | 90.08 % |
+
+- Every note lands on the file's time cursor. A voice whose next note starts
+  after its content ends is padded with invisible `Space` (inside a hidden
+  `Tuplet` when the gap is a tuplet fraction; inside an open tuplet, in
+  written time); this used to happen only after `<forward>`, so a voice
+  entering after a plain `<backup>`, or returning from the other staff of a
+  piano, slid back. A note that starts before its voice has ended (one
+  `<voice>` number for two lines, or none at all) opens a new voice.
+- `<direction><staff>` is read: a piano's dynamics, hairpins and texts are no
+  longer repeated on both staves. Directions, mid-bar attributes and barlines
+  go to the lowest-numbered voice with an event boundary where they were
+  read, so a piano's lower staff (voices 5-8) no longer gets a voice 1 with
+  nothing in it.
+- The chord tones of a tuplet's last note stay inside the tuplet.
+- `Chord.isGraceChord`: a chord of grace notes takes no time in
+  `Measure.musicalValueOf`, `Tuplet.totalDuration`, the layout's onsets and
+  `MidiMapper` (it used to count its written value; the MEI and MuseScore
+  importers build such chords too). Grace notes no longer end a triplet
+  written without a bracket.
+- The cursor counts quarter notes, so a `<divisions>` change in a bar keeps
+  the positions after it.
+- A short first bar is marked implicit when every part agrees (a pickup
+  without `implicit="yes"`).
+- A whole-bar rest lasts its own `<duration>`: in 5/4 or 9/8 the longest
+  value that fits plus invisible space, where it used to be a whole rest; a
+  `<type>whole` no longer overfills a 3/4 bar.
+- `<senza-misura/>` is free time; `<beats>3+2</beats>` and composite meters
+  (`2/4` + `3/8`) are additive meters, where the first was dropped and the
+  second read as its first pair.
+- A `<time-modification>` that contradicts the note's `<duration>` yields to
+  it when the duration implies a whole `normal-notes` (nested tuplets written
+  with a product ratio in another unit, LilyPond test 23d).
+- `scoreFromMusicXML` reports overfull bars too, naming the bar and the part
+  ("Measure 7 (part "P1", staff 2) holds ..."), and a voice whose note values
+  fall short of its `<duration>`s. The music is kept as written.
+- `MusicXMLParser.scoreToMusicXML` writes `Space` as `<forward>`, so the
+  padding comes back.
+- The MEI importer folds the voice 1 it made for a bar's clef and barlines
+  into the lowest layer when the staff's layers are numbered from 5.
+- Regression tests: `test/musicxml_integrity_test.dart`. The MEI-fixture
+  round trips through ABC and MuseScore compare voices by rank, since those
+  formats number a staff's voices by position.
+
 ### Added — placement data for floating marks
 
 - `Dynamic.placement` (above/below, null = the engraver decides) and
@@ -40,6 +98,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   end, the end) outward until a minimum clearance holds, keeping the curve
   convex. Ties are shortened past dots and accidentals and kept off staff
   lines. Used by `flutter_notemus`; see `doc/engraving/slurs-and-ties.md`.
+
 ### Changed — beam placement
 
 - `BeamAnalyzer` places the primary beam with a scored search on a

@@ -69,7 +69,11 @@ void main() {
           score.allStaves.length,
           reason: _name(file),
         );
-        final diff = SigDiff(score, back);
+        // By rank: ABC numbers a staff's voices by position, so a staff whose
+        // only layer is n="3" comes back as voice 1. That used to be hidden
+        // by an empty voice 1 the MEI importer created for the bar's clef and
+        // barlines, which kept the staff multi-voice.
+        final diff = SigDiff(score, back, rankedVoices: true);
         total += diff.total;
         matched += diff.matched;
       }
