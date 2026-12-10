@@ -956,7 +956,152 @@ Staff _compoundMeter() {
 }
 
 /// The full corpus, ordered simple → complex.
+
+// ---------------------------------------------------------------------------
+// Chord symbols (lead sheets, slash chords, diagrams, transposition)
+// ---------------------------------------------------------------------------
+
+ChordSymbol _cs(String text, {double? offset, String? frets}) =>
+    ChordSymbol.parse(
+      text,
+      offset: offset,
+      chordShape: frets == null ? null : ChordShape.parse(frets, name: text),
+    );
+
+/// A four-bar lead sheet: melody, a chord per bar or per half bar, a chord
+/// change in the middle of a whole note, and a "no chord" bar.
+Staff _leadSheet() {
+  return _staff([
+    _measure([
+      Clef(clefType: ClefType.treble),
+      KeySignature(1),
+      TimeSignature(numerator: 4, denominator: 4),
+      _cs('G'),
+      _n('B', 4),
+      _n('D', 5),
+      _cs('Em7'),
+      _n('G', 5, dur: DurationType.half),
+    ]),
+    _measure([
+      _cs('Am7'),
+      _cs('D7', offset: 0.5),
+      _n('A', 4, dur: DurationType.whole),
+    ]),
+    _measure([
+      _cs('Cmaj7'),
+      _n('E', 5, dur: DurationType.eighth),
+      _n('D', 5, dur: DurationType.eighth),
+      _n('C', 5),
+      _cs('B7b9'),
+      _n('B', 4),
+      _n('F', 5, alter: 1.0),
+    ]),
+    _measure([
+      ChordSymbol.noChord(),
+      _n('G', 5, dur: DurationType.half),
+      _r(DurationType.half),
+      Barline(type: BarlineType.final_),
+    ]),
+  ]);
+}
+
+/// Slash chords and altered extensions, in the jazz style when [jazz].
+Staff _slashChords() {
+  return _staff([
+    _measure([
+      Clef(clefType: ClefType.treble),
+      TimeSignature(numerator: 4, denominator: 4),
+      _cs('C/E'),
+      _n('E', 5, dur: DurationType.half),
+      _cs('F#m7b5/C'),
+      _n('C', 5, dur: DurationType.half),
+    ]),
+    _measure([
+      _cs('G7(b9,#13)'),
+      _n('B', 4, dur: DurationType.half),
+      _cs('Bbmaj7#11/D'),
+      _n('D', 5, dur: DurationType.half),
+    ]),
+    _measure([
+      _cs('Db13sus4'),
+      _n('C', 5, dur: DurationType.half),
+      _cs('Ebm(maj7)'),
+      _n('B', 4, alter: -1.0, dur: DurationType.half),
+    ]),
+    _measure([
+      _cs('A°7'),
+      _n('C', 6, dur: DurationType.half),
+      _cs('C6/9'),
+      _n('A', 4, dur: DurationType.half),
+      Barline(type: BarlineType.final_),
+    ]),
+  ]);
+}
+
+/// A guitar songbook line: chord diagrams over the symbols.
+Staff _chordDiagrams() {
+  return _staff([
+    _measure([
+      Clef(clefType: ClefType.treble),
+      TimeSignature(numerator: 4, denominator: 4),
+      _cs('C', frets: 'x32010'),
+      _n('E', 5, dur: DurationType.half),
+      _cs('Am', frets: 'x02210'),
+      _n('C', 5, dur: DurationType.half),
+    ]),
+    _measure([
+      _cs('F', frets: '133211'),
+      _n('A', 4, dur: DurationType.half),
+      _cs('G7', frets: '320001'),
+      _n('B', 4, dur: DurationType.half),
+      Barline(type: BarlineType.final_),
+    ]),
+  ]);
+}
+
+/// The lead sheet transposed up a major second with the editor's command:
+/// the chord roots and basses are respelled with the notes.
+Staff _transposedLeadSheet() {
+  final staff = _leadSheet();
+  final session = EditSession.forStaff(staff);
+  session.selectAll();
+  session.transposeChromatic(2);
+  return session.score.staves.first;
+}
+
 final List<CorpusCase> corpus = [
+  CorpusCase(
+    id: 'h01_lead_sheet',
+    title: 'Lead sheet (chord symbols over a melody)',
+    tier: 'intermediate',
+    exercises: 'chord symbols on one line, mid-note chord change, N.C.',
+    build: _leadSheet,
+    size: const Size(1000, 260),
+  ),
+  CorpusCase(
+    id: 'h02_slash_chords',
+    title: 'Slash chords and altered extensions',
+    tier: 'intermediate',
+    exercises: 'csym accidentals, superscript extensions, bass notes',
+    build: _slashChords,
+    size: const Size(1100, 260),
+  ),
+  CorpusCase(
+    id: 'h03_chord_diagrams',
+    title: 'Chord diagrams over chord symbols',
+    tier: 'intermediate',
+    exercises: 'guitar chord boxes above the symbols, clear of the notes',
+    build: _chordDiagrams,
+    size: const Size(900, 320),
+  ),
+  CorpusCase(
+    id: 'h04_transposed_lead_sheet',
+    title: 'Lead sheet transposed up a major second',
+    tier: 'intermediate',
+    exercises: 'transposition respells chord roots and basses',
+    build: _transposedLeadSheet,
+    size: const Size(1000, 260),
+  ),
   CorpusCase(
     id: 'm04s_rehearsal_marks',
     title: 'Rehearsal marks (boxed, upright, above everything)',

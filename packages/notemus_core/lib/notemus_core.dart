@@ -101,6 +101,7 @@ export 'src/layout/layout_engine.dart'
     show LayoutEngine, PositionedElement, LayoutResult, LayoutCursor;
 // Line breaking: an optimal-fit (Knuth–Plass style) system breaker over
 // measure widths, used by the score painters and the page model.
+export 'src/layout/chord_symbol_typesetter.dart';
 export 'src/layout/mark_placement.dart';
 export 'src/layout/page_format.dart';
 export 'src/layout/page_planner.dart'
