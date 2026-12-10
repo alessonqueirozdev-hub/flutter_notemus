@@ -673,9 +673,12 @@ void main() {
         isNotNull,
         reason: 'the warning must quote a factor: $warning',
       );
+      // 2.03x, then 2.30x under the legacy law; the shortest-relative law
+      // spaces semibreves much more tightly (1.29x), and the bar still does
+      // not fit, which is what the warning is for.
       expect(
         double.parse(factor!.group(1)!),
-        greaterThan(2.0),
+        greaterThan(1.1),
         reason: warning,
       );
     });

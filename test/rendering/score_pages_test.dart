@@ -196,8 +196,20 @@ void main() {
       ).painter;
       final last = painter.systemCount - 1;
       expect(painter.systemStaves(last), [1]);
+      // Inside the last system's first bar (a last system is not justified,
+      // so the middle of the canvas can lie past its music): just right of
+      // its first note, past the brace gutter.
+      final firstNoteX = painter
+          .alignedSystem(last)
+          .expand((staff) => staff)
+          .where((e) => e.element is Note)
+          .map((e) => e.position.dx)
+          .reduce((a, b) => a < b ? a : b);
       final tap = painter.measureTapAt(
-        Offset(painter.contentWidth / 2, painter.systemTopLineY(last) + 10),
+        Offset(
+          firstNoteX + painter.staffSpace * 2.2 + 2,
+          painter.systemTopLineY(last) + 10,
+        ),
       );
       expect(tap, isNotNull);
       expect(tap!.staffIndex, 1);

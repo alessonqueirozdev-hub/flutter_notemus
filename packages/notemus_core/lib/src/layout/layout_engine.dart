@@ -888,16 +888,94 @@ class LayoutEngine {
       final published = _tupletSlotWidths[tuplet];
       if (published != null) return published;
     }
+    return _lawTupletSlots(tuplet, 1.0);
+  }
+
+  /// [TupletGrid.slotWidths] on the shortest-relative law: each leaf at its
+  /// sounding duration (times [durationScale], the ratios of the groups
+  /// around a nested one), the spacing scale applied, the narrowest leaf of
+  /// the MEASURE lifted to a legible notehead plus clearance with every other
+  /// leaf in proportion (M-08 / M-31), and the clearance in front of an
+  /// accidental.
+  List<double> _lawTupletSlots(Tuplet tuplet, double durationScale) {
+    final clearance = _clearanceSpaces;
+    final contextMin = _tupletLawContext[tuplet];
     return TupletGrid.slotWidths(
       tuplet,
       staffSpace,
       leftExtent: _leftExtent,
       noteheadAdvanceSpaces: noteheadBlackWidth,
-      slotLaw: (sounding) =>
-          _spacingEngine.lawDistance(sounding, effectiveSpacingReference) *
-          _spacingScale,
-      airSpaces: _spacingPreferences.noteClearance,
+      slotLaw: _tupletSlotLaw,
+      durationScale: durationScale,
+      airSpaces: clearance,
+      legibleSpaces: noteheadBlackWidth + clearance,
+      contextSmallestLawSpaces: contextMin == null
+          ? null
+          : contextMin * _spacingScale,
     );
+  }
+
+  double _tupletSlotLaw(double sounding) =>
+      _spacingEngine.lawDistance(sounding, effectiveSpacingReference) *
+      _spacingScale;
+
+  /// Per tuplet (nested ones too), the smallest unscaled law slot of any
+  /// tuplet leaf in its measure, in staff spaces.
+  late final Map<Tuplet, double> _tupletLawContext = _resolveTupletLawContext();
+
+  Map<Tuplet, double> _resolveTupletLawContext() {
+    final result = Map<Tuplet, double>.identity();
+    if (!_relativeLaw) return result;
+    double law(double sounding) =>
+        _spacingEngine.lawDistance(sounding, effectiveSpacingReference);
+    void collect(List<MusicalElement> elements, List<Tuplet> into) {
+      for (final element in elements) {
+        if (element is! Tuplet) continue;
+        into.add(element);
+        collect(element.elements, into);
+      }
+    }
+
+    for (final measure in staff.measures) {
+      final top = <Tuplet>[];
+      for (final element in measure.elements) {
+        if (element is Tuplet) top.add(element);
+      }
+      if (measure is MultiVoiceMeasure) {
+        for (final voice in measure.sortedVoices) {
+          for (final element in voice.elements) {
+            if (element is Tuplet) top.add(element);
+          }
+        }
+      }
+      if (top.isEmpty) continue;
+      var smallest = double.infinity;
+      for (final tuplet in top) {
+        final own = TupletGrid.smallestLawLeafSpaces(tuplet, law);
+        if (own < smallest) smallest = own;
+      }
+      if (!smallest.isFinite) continue;
+      for (final tuplet in top) {
+        final all = <Tuplet>[tuplet];
+        collect(tuplet.elements, all);
+        for (final t in all) {
+          result[t] = smallest;
+        }
+      }
+    }
+    return result;
+  }
+
+  /// The white space, in staff spaces, the law keeps between two events'
+  /// ink: [spacing.SpacingPreferences.noteClearance] at natural spacing,
+  /// shrinking with a squeezed system's scale down to
+  /// [spacing.SpacingPreferences.minGap] (Gould: tight spacing may bring
+  /// notes closer than is comfortable, never into contact).
+  double get _clearanceSpaces {
+    final prefs = _spacingPreferences;
+    final scaled =
+        prefs.noteClearance * (_spacingScale < 1.0 ? _spacingScale : 1.0);
+    return scaled > prefs.minGap ? scaled : prefs.minGap;
   }
 
   /// Horizontal compression applied to the rhythmic spacing of the measure
@@ -2780,20 +2858,7 @@ class LayoutEngine {
   void _publishTupletSlots(Tuplet tuplet, double durationScale) {
     final slots = durationScale == 1.0
         ? _tupletSlots(tuplet)
-        : TupletGrid.slotWidths(
-            tuplet,
-            staffSpace,
-            leftExtent: _leftExtent,
-            noteheadAdvanceSpaces: noteheadBlackWidth,
-            slotLaw: (sounding) =>
-                _spacingEngine.lawDistance(
-                  sounding,
-                  effectiveSpacingReference,
-                ) *
-                _spacingScale,
-            durationScale: durationScale,
-            airSpaces: _spacingPreferences.noteClearance,
-          );
+        : _lawTupletSlots(tuplet, durationScale);
     _tupletSlotWidths[tuplet] = slots;
     for (final child in tuplet.elements) {
       if (child is Tuplet) {
@@ -3756,7 +3821,7 @@ class LayoutEngine {
     final left = _leftExtent(current);
     if (previous == null) return left;
     final prefs = _spacingPreferences;
-    final clearance = prefs.noteClearance * staffSpace;
+    final clearance = _clearanceSpaces * staffSpace;
 
     // After a barline, a repeat sign or anything else in the flow without a
     // duration: the barline's own space.
