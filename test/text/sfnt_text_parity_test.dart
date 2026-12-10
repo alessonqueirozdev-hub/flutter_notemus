@@ -52,9 +52,9 @@ const _candidateFamilies = <List<String>>[
   ],
 ];
 
-/// The family the painters name first, under which the faces are registered
-/// on both sides.
-const _textFamily = 'Academico';
+/// The family the grid registers the host faces under, on both sides. The
+/// corpus test sees the fonts the golden harness registered instead.
+const _gridFamily = 'ParitySerif';
 
 /// How the host's engine scales advances: FreeType on Linux.
 final _scaling = Platform.isLinux
@@ -135,6 +135,7 @@ Score _titledScore() => Score(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final fonts = core.TextFontCollection();
+  final corpusFonts = core.TextFontCollection();
   late core.SfntFont bravura;
 
   setUpAll(() async {
@@ -143,17 +144,26 @@ void main() {
       (f) => File(f.first).existsSync(),
       orElse: () => const [],
     );
-    final loader = FontLoader(_textFamily);
+    // The corpus side mirrors, family by family, what the harness gave
+    // FontLoader (the engine takes a family's first matching face).
+    for (final e in notemusTestFontFiles.entries) {
+      for (final path in e.value) {
+        corpusFonts.addBytes(e.key, File(path).readAsBytesSync());
+      }
+    }
+    // ignore: avoid_print
+    print('harness fonts: $notemusTestFontFiles');
+    final loader = FontLoader(_gridFamily);
     for (final path in files) {
       final file = File(path);
       if (!file.existsSync()) continue;
       final bytes = file.readAsBytesSync();
       loader.addFont(Future.value(ByteData.sublistView(bytes)));
-      fonts.addBytes(_textFamily, bytes);
+      fonts.addBytes(_gridFamily, bytes);
     }
     await loader.load();
     // ignore: avoid_print
-    print('text faces: ${files.where((f) => File(f).existsSync()).join(', ')}');
+    print('grid faces: ${files.where((f) => File(f).existsSync()).join(', ')}');
     bravura = core.SfntFont.parse(
       File('assets/smufl/Bravura.otf').readAsBytesSync(),
     );
@@ -180,8 +190,8 @@ void main() {
   }
 
   test('corpus strings: widths and character positions', () async {
-    if (fonts.family(_textFamily) == null) {
-      markTestSkipped('no serif text face on this host');
+    if (!textFontAvailable) {
+      markTestSkipped('no text face on this host');
       return;
     }
     final commands = await recordCorpus();
@@ -195,7 +205,7 @@ void main() {
           '${t.text}|${t.fontFamily}|${t.fontSize}|${t.fontWeight}'
           '|${t.italic}|${t.letterSpacing}';
       if (!seen.add(key)) continue;
-      final faces = fonts.resolve(
+      final faces = corpusFonts.resolve(
         [t.fontFamily, ...t.fontFallback],
         weight: t.fontWeight,
         italic: t.italic,
@@ -278,7 +288,7 @@ void main() {
   });
 
   test('a grid of sizes, heights, weights, slants and spacings', () {
-    if (fonts.family(_textFamily) == null) {
+    if (fonts.family(_gridFamily) == null) {
       markTestSkipped('no serif text face on this host');
       return;
     }
@@ -294,7 +304,11 @@ void main() {
     final width = _Stats('grid width');
     final height = _Stats('grid height');
     final baseline = _Stats('grid baseline');
-    final measurer = core.SfntTextMeasurer(fonts, advanceScaling: _scaling);
+    final measurer = core.SfntTextMeasurer(
+      fonts,
+      families: const [_gridFamily],
+      advanceScaling: _scaling,
+    );
     final viaMeasurer = _Stats('SfntTextMeasurer');
     for (final s in strings) {
       for (final size in [7.0, 10.0, 12.0, 13.7, 16.0, 24.0, 36.0]) {
@@ -306,7 +320,7 @@ void main() {
                   text: TextSpan(
                     text: s,
                     style: TextStyle(
-                      fontFamily: _textFamily,
+                      fontFamily: _gridFamily,
                       fontSize: size,
                       height: h,
                       fontWeight: weight == null
@@ -322,7 +336,7 @@ void main() {
                 final shaped = core.TextShaper.shape(
                   s,
                   fonts.resolve(
-                    const [_textFamily],
+                    const [_gridFamily],
                     weight: weight ?? 400,
                     italic: italic,
                   ),
