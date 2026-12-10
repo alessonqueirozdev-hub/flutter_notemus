@@ -10,16 +10,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 Measured with the new `tool/mxl_integrity.dart` (and
 `tool/mxl_integrity_verovio.py`, which reads Verovio's score-time onsets from
-its MEI) on the 570 files of the engraving bench:
+its MEI) on the 570 files of the engraving bench (before: `master` 93fbedf):
 
 | | before | after |
 |---|---:|---:|
 | bars overfull because of the import | 782 | 4 |
-| voices with no rhythmic content | 8 750 | 7 |
+| voices with no rhythmic content | 2 237 | 7 |
 | tuplet noteheads outside their tuplet | 3 149 (732 bars) | 0 |
 | short first bars not marked implicit | 76 | 1 |
-| bars whose onsets differ from Verovio's | 1 793 (8.56 %) | 51 (0.26 %) |
-| notes with Verovio's onset | 96.61 % | 99.90 % |
+| bars whose onsets differ from Verovio's | 1 734 (8.78 %) | 51 (0.26 %) |
+| notes with Verovio's onset | 96.57 % | 99.90 % |
 | LilyPond MIDI notes found in the model's MIDI (`tool/lilypond_midi_check.dart`) | 77.30 % | 90.08 % |
 
 - Every note lands on the file's time cursor. A voice whose next note starts
