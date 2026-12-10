@@ -516,9 +516,18 @@ void main() {
       expect(eighthSlot / sixteenthSlot, closeTo(1.4142, 0.01));
 
       // The floor still binds where it must: the NARROWEST group in the bar
-      // sits exactly on `minimumSlotSpaces`, which is what makes the scale a
-      // legibility guarantee and not just a stretch.
-      expect(sixteenthSlot, closeTo(TupletGrid.minimumSlotSpaces, 0.01));
+      // sits exactly on the legibility floor, which is what makes the scale
+      // a legibility guarantee and not just a stretch. Under the
+      // shortest-relative law that floor is a notehead plus the note
+      // clearance (`TupletGrid.minimumSlotSpaces` under the legacy law).
+      expect(
+        sixteenthSlot,
+        closeTo(
+          TupletGrid.defaultNoteheadAdvanceSpaces +
+              SpacingPreferences.normal.noteClearance,
+          0.01,
+        ),
+      );
     });
 
     test('a lone tuplet is unchanged — the context is its own group', () {
