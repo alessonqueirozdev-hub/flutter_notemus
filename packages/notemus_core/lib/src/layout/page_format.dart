@@ -5,6 +5,8 @@
 // [PagePlanner] (page_planner.dart) distributes systems onto pages of this
 // format, and the renderers in package:flutter_notemus draw them.
 
+import 'vertical_spacing.dart';
+
 /// A length unit for page dimensions.
 enum PageUnit {
   /// Millimetres.
@@ -249,6 +251,7 @@ class PageFormat {
     this.systemGapSpaces = 8.0,
     this.maxSystemGapFactor = 2.5,
     this.justifyLastPageFill = 0.7,
+    this.verticalSpacing = const VerticalSpacing(),
     this.headerText,
     this.footerText,
   }) : assert(systemGapSpaces >= 0),
@@ -306,6 +309,12 @@ class PageFormat {
   /// this fraction of its height; otherwise they keep the least gap and stay
   /// at the top.
   final double justifyLastPageFill;
+
+  /// How far apart the staves of a system are drawn, and how far apart two
+  /// systems must be at least: adaptive by default (the distances grow with
+  /// the ink, marks included), [VerticalSpacing.fixed] for the fixed
+  /// distances used before.
+  final VerticalSpacing verticalSpacing;
 
   /// A running header printed at the top of every page after the first, in
   /// the space [headerHeightMm] reserves (none when that is 0). The
@@ -392,6 +401,7 @@ class PageFormat {
     double? systemGapSpaces,
     double? maxSystemGapFactor,
     double? justifyLastPageFill,
+    VerticalSpacing? verticalSpacing,
     String? headerText,
     String? footerText,
   }) => PageFormat(
@@ -409,6 +419,7 @@ class PageFormat {
     systemGapSpaces: systemGapSpaces ?? this.systemGapSpaces,
     maxSystemGapFactor: maxSystemGapFactor ?? this.maxSystemGapFactor,
     justifyLastPageFill: justifyLastPageFill ?? this.justifyLastPageFill,
+    verticalSpacing: verticalSpacing ?? this.verticalSpacing,
     headerText: headerText ?? this.headerText,
     footerText: footerText ?? this.footerText,
   );
@@ -430,6 +441,7 @@ class PageFormat {
       other.systemGapSpaces == systemGapSpaces &&
       other.maxSystemGapFactor == maxSystemGapFactor &&
       other.justifyLastPageFill == justifyLastPageFill &&
+      other.verticalSpacing == verticalSpacing &&
       other.headerText == headerText &&
       other.footerText == footerText;
 
@@ -449,6 +461,7 @@ class PageFormat {
     systemGapSpaces,
     maxSystemGapFactor,
     justifyLastPageFill,
+    verticalSpacing,
     headerText,
     footerText,
   );
