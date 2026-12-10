@@ -72,6 +72,7 @@ const List<String> kLayers = [
   'text',
   'clefkey',
   'barline',
+  'harmony',
 ];
 
 TextStyle _text(Color color) =>
@@ -113,7 +114,7 @@ MusicScoreTheme themeFor(String? layer) {
     tempoTextStyle: _text(c('text')),
     expressionTextStyle: _text(c('text')),
     lyricTextStyle: _text(c('text')),
-    chordTextStyle: _text(c('text')),
+    chordTextStyle: _text(c('harmony')),
     rehearsalTextStyle: _text(c('text')),
     repeatTextStyle: _text(c('text')),
     octaveTextStyle: _text(layer == null ? _ink : _none),
@@ -239,6 +240,7 @@ String? layerOf(core.DlItem item) {
     core.DlCategory.dynamic => 'dynamic',
     core.DlCategory.slur => 'slur',
     core.DlCategory.text || core.DlCategory.lyric => 'text',
+    core.DlCategory.chordSymbol => 'harmony',
     core.DlCategory.clefkey => 'clefkey',
     core.DlCategory.barline || core.DlCategory.bracket => 'barline',
     _ => null,

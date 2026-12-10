@@ -99,9 +99,10 @@ export 'src/smufl/glyph_categories.dart';
 export 'src/geometry/geometry.dart' show Offset2D, Rect2D, Size2D;
 export 'src/layout/layout_engine.dart'
     show LayoutEngine, PositionedElement, LayoutResult, LayoutCursor;
+// How a chord symbol is printed (runs of text and SMuFL csym glyphs).
+export 'src/layout/chord_symbol_typesetter.dart';
 // Line breaking: an optimal-fit (Knuth–Plass style) system breaker over
 // measure widths, used by the score painters and the page model.
-export 'src/layout/chord_symbol_typesetter.dart';
 export 'src/layout/mark_placement.dart';
 export 'src/layout/page_format.dart';
 export 'src/layout/page_planner.dart'

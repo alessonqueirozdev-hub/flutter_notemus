@@ -4092,6 +4092,9 @@ class LayoutEngine {
     if (element is Dynamic) {
       return _dynamicAbove(element) ? staffSpace * 2.0 : staffSpace * 4.5;
     }
+    if (element is ChordSymbol && element.placement == TextPlacement.below) {
+      return element.visible ? staffSpace * 5.6 : staffSpace * 2.0;
+    }
     if (element is Rest) return staffSpace * 2.2;
     return staffSpace * 2.0;
   }
@@ -4248,6 +4251,14 @@ class LayoutEngine {
       return _tupletVerticalReach(element, positioned.position.dy).above;
     }
     if (element is MusicText && !element.visible) return staffSpace * 2.0;
+    if (element is ChordSymbol) {
+      // Baseline 2.2 staff spaces over the top line, capitals about 1.4
+      // above it; a chord diagram adds its own height on top.
+      final stack = (aboveStaffLevels[element] ?? 0) * aboveStaffLevelHeight;
+      if (element.placement == TextPlacement.below) return staffSpace * 2.0;
+      final diagram = element.chordShape != null ? staffSpace * 5.5 : 0.0;
+      return staffSpace * 5.6 + diagram + stack;
+    }
     if (element is MusicText) {
       final stack = (aboveStaffLevels[element] ?? 0) * aboveStaffLevelHeight;
       switch (element.type) {

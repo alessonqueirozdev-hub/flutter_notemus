@@ -38,6 +38,7 @@ LAYERS = (
     "text",
     "clefkey",
     "barline",
+    "harmony",
 )
 
 # Verovio class -> category. The nearest classified ancestor wins, so a flag
@@ -74,7 +75,7 @@ CLASS_CATEGORY = {
     "verse": "text",
     "dir": "text",
     "tempo": "text",
-    "harm": "text",
+    "harm": "harmony",
     "reh": "text",
     "clef": "clefkey",
     "keySig": "clefkey",
@@ -280,7 +281,7 @@ def _apply(m: np.ndarray, pts) -> list[tuple[float, float]]:
 
 
 class Canvas:
-    """Eleven binary masks of one page."""
+    """One binary mask per layer of one page."""
 
     def __init__(self, width: int, height: int):
         self.size = (width, height)

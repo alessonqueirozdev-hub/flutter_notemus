@@ -1,4 +1,4 @@
-# Placement of dynamics, hairpins, text and lyrics
+# Placement of dynamics, hairpins, text, chord symbols and lyrics
 
 How flutter_notemus decides where the marks that float outside the staff go:
 dynamics and hairpins, expression and instruction text, tempo marks,
@@ -126,6 +126,37 @@ the same beat stack instead of overprinting.
 
 A tempo word and its metronome mark written as one MusicXML `<direction>`
 ("Lento", "quarter = 48") are one tempo indication, drawn as one mark.
+
+## Chord symbols
+
+Sources: Gould, *Behind Bars*, "Chord symbols" (with "Guitar" for chord
+diagrams); SMuFL 1.4, the chord-symbol ranges U+E870–U+E87F and
+U+ED60–U+ED6F (`csym*` glyphs).
+
+* **Side and order.** Above the staff, unless the source puts them below.
+  They are placed after the expression text and before tempo and rehearsal
+  marks, so the stacking outward is: dynamics (vocal staves), expression
+  text, chord symbols, tempo, rehearsal mark.
+* **One line per system.** The symbols of a system share one baseline, as
+  far out as the symbol that needs it most (Gould: chord symbols are aligned
+  so they read as a line, not as a contour). When that line would run into
+  the staff above, each symbol is placed on its own instead
+  (`ChordSymbolStyle.alignOnOneLine`, `MarkPlacementMetrics.alignChordSymbols`).
+* **Horizontal position.** The symbol starts at the note it is written
+  before. A symbol with an `offset` (a chord change in the middle of a long
+  note) is placed between the notes around that moment, in proportion to
+  time.
+* **Typesetting.** The root letter at full size, its accidental a SMuFL
+  sign (never the letter "b") beside it; the quality (minor, diminished,
+  half-diminished, augmented) at full size; the extension and everything
+  after it (7, maj7, 9, sus4, added and altered degrees) smaller and raised,
+  alterations bracketed when there are several; a slash and the bass at full
+  size. The theme picks the signs (`ChordSymbolStyle`: standard `Cm7`,
+  `Cmaj7`; jazz `C–7`, `CΔ7`, `C°7`, `Cø7`; classic `Cmin7`, `Cdim7`).
+* **Chord diagrams.** A symbol that carries a fretted shape draws its chord
+  diagram over it, centred on it; the diagram is part of the mark and is
+  placed with it.
+* **Clearance.** As text: `textPadding` from any ink.
 
 ## Lyrics
 

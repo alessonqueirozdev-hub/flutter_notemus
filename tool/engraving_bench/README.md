@@ -86,13 +86,14 @@ DejaVu Serif for text.
    pitch is the sounding one, as in MusicXML). `agreement` is the share of
    tokens that match. This compares two readings; it does not say which one is
    right, but every mismatch is a place to look.
-3. **Collisions.** Eleven ink categories ("layers"): notehead (with dots),
+3. **Collisions.** Twelve ink categories ("layers"): notehead (with dots),
    stem (with flags), beam, accidental, rest, articulation (with ornaments
    and fermatas), dynamic (with hairpins), slur (with ties), text (lyrics
    with their hyphens and extender lines, directions, tempo), clef/key/time,
-   barline (with braces and brackets). Staff lines, ledger lines, measure
+   barline (with braces and brackets), harmony (chord symbols and their
+   diagrams; Verovio's `harm`). Staff lines, ledger lines, measure
    numbers, tuplets, octave lines, breath marks and caesuras are not counted.
-   The `PAIRS` list of `bench/metrics.py` names the 44 pairs that must never
+   The `PAIRS` list of `bench/metrics.py` names the 55 pairs that must never
    overlap, e.g. accidental/notehead, dynamic/stem, slur/notehead, text/beam;
    pairs that touch by design (notehead/stem, stem/beam, slur over a stem)
    are not in it. Two methods:
