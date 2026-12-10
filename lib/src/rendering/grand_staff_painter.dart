@@ -27,6 +27,7 @@ import '../theme/music_score_theme.dart';
 import 'renderers/bracket_renderer.dart';
 import 'renderers/group_renderer.dart';
 import 'renderers/slur_renderer.dart';
+import 'renderers/rest_renderer.dart';
 import '../layout/slur_calculator.dart' show CubicBezierCurve;
 import 'staff_coordinate_system.dart';
 import 'staff_position_calculator.dart';
@@ -2199,6 +2200,7 @@ class GrandStaffPainter extends CustomPainter {
     final skipPerStaff = [
       for (var i = 0; i < layouts.length; i++) _crossStaffNotesOf(layouts, i),
     ];
+    _clearRestsOfCrossStaffBeams(layouts, baseline0, system);
 
     // Slurs whose two ends are on different staves of one keyboard part.
     final crossSlurs = _crossStaffSlurs(layouts, system);
@@ -2945,6 +2947,68 @@ class GrandStaffPainter extends CustomPainter {
       }
     }
     return groups;
+  }
+
+  /// Moves a rest that a cross-staff beam of this system runs through away
+  /// from the beam, by whole staff spaces (doc/engraving/voices.md, rule 2).
+  ///
+  /// A cross-staff beam is placed here, after every staff was laid out on its
+  /// own, so no staff's layout could see it: a rest of either staff standing
+  /// under it in the gap between the staves was drawn through the beam. The
+  /// rest moves to the side of the beam its centre is on. The decision is
+  /// written into the staff engine's [LayoutEngine.restStaffPositions], which
+  /// the staff renderer reads; it is idempotent (a cleared rest stays put).
+  void _clearRestsOfCrossStaffBeams(
+    List<_StaffLayout> layouts,
+    double baseline0,
+    int system,
+  ) {
+    final ss = staffSpace;
+    final groups = _crossStaffBeamGeometry(layouts, baseline0, system);
+    if (groups.isEmpty) return;
+    final noteheadW = metadata.getGlyphWidth('noteheadBlack') * ss;
+    for (final group in groups) {
+      final beamY = group.beamY;
+      if (beamY == null || group.points.length < 2) continue;
+      var left = double.infinity, right = double.negativeInfinity;
+      var levels = 1;
+      for (final p in group.points) {
+        if (p.x < left) left = p.x;
+        if (p.x + noteheadW > right) right = p.x + noteheadW;
+        final count = _beamCountOf(p.note.duration.type);
+        if (count > levels) levels = count;
+      }
+      final reach = ss * (0.25 + 0.75 * (levels - 1));
+      final bandTop = beamY - reach, bandBottom = beamY + reach;
+      for (var i = 0; i < layouts.length; i++) {
+        final engine = layouts[i].engine;
+        final baseline = baseline0 + _rowOffset(system, i);
+        for (final pe in layouts[i].elements) {
+          final rest = pe.element;
+          if (rest is! Rest) continue;
+          final x = pe.position.dx; // drawn centred on its origin
+          if (x <= left || x >= right) continue;
+          final box = metadata
+              .getGlyphInfo(RestRenderer.glyphNameFor(rest.duration.type))
+              ?.boundingBox;
+          if (box == null) continue;
+          var p = engine.restStaffPositionOf(rest, voiceNumber: pe.voiceNumber);
+          double top(int p) => baseline - (p / 2 + box.bBoxNeY) * ss;
+          double bottom(int p) => baseline - (p / 2 + box.bBoxSwY) * ss;
+          bool hits(int p) =>
+              top(p) < bandBottom + ss * 0.25 &&
+              bottom(p) > bandTop - ss * 0.25;
+          if (!hits(p)) continue;
+          final up = (top(p) + bottom(p)) / 2 < beamY;
+          var steps = 0;
+          while (hits(p) && steps < 8) {
+            p += up ? 2 : -2;
+            steps++;
+          }
+          if (!hits(p)) engine.restStaffPositions[rest] = p;
+        }
+      }
+    }
   }
 
   /// Number of beams a note of [type] carries (1 for an eighth).
