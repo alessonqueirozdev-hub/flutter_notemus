@@ -2455,13 +2455,6 @@ class LayoutEngine {
 
         cursor.advance(_getElementWidthSimple(element));
         previousInFlow = element;
-        if (isLeadVoice &&
-            (element is Note ||
-                element is Chord ||
-                element is Rest ||
-                element is Tuplet)) {
-          _lastRhythmic = element;
-        }
 
         if (!_isSystemElement(element)) {
           final rhythmicValue = _getRhythmicValue(element);
@@ -2581,6 +2574,19 @@ class LayoutEngine {
         positionedElements,
         isFirstInSystem,
       );
+      // The measure-end gap is measured from the first voice's last event.
+      final voices = measure.sortedVoices;
+      if (voices.isNotEmpty) {
+        for (final element in voices.first.elements.reversed) {
+          if (element is Note ||
+              element is Chord ||
+              element is Rest ||
+              element is Tuplet) {
+            _lastRhythmic = element;
+            break;
+          }
+        }
+      }
       return;
     }
 
@@ -2689,7 +2695,7 @@ class LayoutEngine {
         // width moved OUT of the trailing advance when it was reassigned to the
         // leading gap, and the first note is the one element that has no
         // leading gap.
-        cursor.advance(_leftExtent(element));
+        cursor.advance(_firstLeadIn(element));
       }
 
       for (final floating in pendingFloating) {
@@ -3893,8 +3899,36 @@ class LayoutEngine {
     } else {
       gap = _lawDistancePx(_getRhythmicValue(last)) - right + allowance;
     }
-    final floor = before + painted;
+    var floor = before + painted;
+    // A syllable on the last note stays clear of the barline.
+    final syllable = _widestSyllable(last);
+    if (syllable > 0) {
+      final head = noteheadBlackWidth * staffSpace;
+      final needed =
+          (head + syllable) / 2 - right + _lyricBarlineClearance * staffSpace;
+      if (needed > floor) floor = needed;
+    }
     return gap < floor ? floor : gap;
+  }
+
+  /// White space, in staff spaces, between a syllable and a barline.
+  static const double _lyricBarlineClearance = 0.25;
+
+  /// Space in front of the first event of a measure, after the barline's (or
+  /// the opening block's) own space: its accidental, and under the
+  /// shortest-relative law whatever its syllable hangs out to the left past
+  /// that space.
+  double _firstLeadIn(MusicalElement element) {
+    final left = _leftExtent(element);
+    if (!_relativeLaw) return left;
+    final syllable = _widestSyllable(element);
+    if (syllable <= 0) return left;
+    final head = noteheadBlackWidth * staffSpace;
+    final needed =
+        (syllable - head) / 2 +
+        (_lyricBarlineClearance - _spacingPreferences.barlineSpaceAfter) *
+            staffSpace;
+    return needed > left ? needed : left;
   }
 
   /// Space between the end of measure [measure] and its barline (or the

@@ -23,6 +23,7 @@ import '../../core/core.dart';
 import '../playback/playback_plan.dart';
 import '../smufl/smufl_metadata_loader.dart';
 import '../theme/music_score_theme.dart';
+import '../layout/spacing/spacing.dart' show SpacingPreferences;
 import 'grand_staff_painter.dart';
 import 'text_font.dart';
 import '../export/display_list_canvas.dart';
@@ -50,7 +51,12 @@ class ScorePages {
     this.format = const PageFormat(),
     this.theme = const MusicScoreTheme(),
     this.unitsPerMm = pointsPerMm,
+    this.spacingPreferences,
   }) : assert(unitsPerMm > 0);
+
+  /// Horizontal spacing. Null is `SpacingPreferences.normal`;
+  /// `SpacingPreferences.legacy` keeps the spacing of the 3.x releases.
+  final SpacingPreferences? spacingPreferences;
 
   /// PDF points per millimetre (72 / 25.4).
   static const double pointsPerMm = 72.0 / 25.4;
@@ -90,6 +96,7 @@ class ScorePages {
     availableWidth: _mm(format.contentWidthMm),
     hideEmptyStaves: format.hideEmptyStaves,
     showMeasureNumbers: format.measureNumbering != MeasureNumbering.none,
+    spacingPreferences: spacingPreferences,
   );
 
   /// Where every system goes.

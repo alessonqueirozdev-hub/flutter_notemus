@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import '../../core/core.dart';
 import '../interaction/score_taps.dart';
 import '../playback/playback_plan.dart';
+import '../layout/spacing/spacing.dart' show SpacingPreferences;
 import '../rendering/grand_staff_painter.dart';
 import '../smufl/smufl_metadata_loader.dart';
 import '../theme/music_score_theme.dart';
@@ -40,6 +41,10 @@ class ScoreView extends StatelessWidget {
   /// See [GrandStaff.playbackPosition].
   final ValueListenable<PlaybackPosition?>? playbackPosition;
 
+  /// Horizontal spacing. Null is `SpacingPreferences.normal`;
+  /// `SpacingPreferences.legacy` keeps the spacing of the 3.x releases.
+  final SpacingPreferences? spacingPreferences;
+
   const ScoreView({
     super.key,
     required this.score,
@@ -48,6 +53,7 @@ class ScoreView extends StatelessWidget {
     this.onNoteTap,
     this.onMeasureTap,
     this.playbackPosition,
+    this.spacingPreferences,
   });
 
   @override
@@ -62,6 +68,7 @@ class ScoreView extends StatelessWidget {
       onNoteTap: onNoteTap,
       onMeasureTap: onMeasureTap,
       playbackPosition: playbackPosition,
+      spacingPreferences: spacingPreferences,
     );
   }
 }
@@ -115,6 +122,10 @@ class GrandStaff extends StatefulWidget {
   /// Coloured by `MusicScoreTheme.playheadColor`.
   final ValueListenable<PlaybackPosition?>? playbackPosition;
 
+  /// Horizontal spacing. Null is `SpacingPreferences.normal`;
+  /// `SpacingPreferences.legacy` keeps the spacing of the 3.x releases.
+  final SpacingPreferences? spacingPreferences;
+
   const GrandStaff({
     super.key,
     this.group,
@@ -125,6 +136,7 @@ class GrandStaff extends StatefulWidget {
     this.onNoteTap,
     this.onMeasureTap,
     this.playbackPosition,
+    this.spacingPreferences,
   }) : assert(
          group != null || groups != null,
          'Provide either group or groups',
@@ -247,6 +259,7 @@ class _GrandStaffState extends State<GrandStaff> {
               theme: widget.theme,
               availableWidth: width,
               staffGap: _gap,
+              spacingPreferences: widget.spacingPreferences,
             );
             final height = painter.totalHeight;
             // The canvas must be at least as wide as the music, or the
