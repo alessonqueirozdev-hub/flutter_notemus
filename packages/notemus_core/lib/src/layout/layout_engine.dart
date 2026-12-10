@@ -15,6 +15,7 @@ import '../smufl/glyph_metrics.dart';
 import '../utils/lru_cache.dart';
 import 'beam_grouper.dart';
 import 'chord_geometry.dart';
+import 'chord_symbol_typesetter.dart';
 import 'measure_validator.dart';
 import 'onset_grid.dart';
 import 'spacing/spacing.dart' as spacing;
@@ -3526,10 +3527,67 @@ class LayoutEngine {
       spacing *= _spacingScale;
     }
 
+    // Two neighbouring events that both carry a chord symbol leave room for
+    // the first symbol: chord symbols are read left to right on one line and
+    // must not run into each other (a lead sheet with a chord per beat).
+    final before = _chordOver[previousElement];
+    final over = _chordOver[currentElement];
+    if (before != null && over != null && previousElement != null) {
+      final floor =
+          _chordSymbolWidth(before) +
+          staffSpace * 0.8 -
+          _rightExtent(previousElement);
+      if (spacing < floor) spacing = floor;
+    }
+
     // Never let compression (or an ultra-short duration) push two noteheads
     // into each other.
     final minimum = _minimumInterNoteGap(currentElement, previousElement);
     return spacing < minimum ? minimum : spacing;
+  }
+
+  /// The visible chord symbol written before each event of the staff.
+  late final Map<MusicalElement, ChordSymbol> _chordOver = () {
+    final out = Map<MusicalElement, ChordSymbol>.identity();
+    void scan(List<MusicalElement> elements) {
+      ChordSymbol? pending;
+      for (final e in elements) {
+        if (e is ChordSymbol) {
+          if (e.visible && e.offset == null) pending = e;
+        } else if (e is Note ||
+            e is Chord ||
+            e is Rest ||
+            e is Tuplet ||
+            e is Space) {
+          if (pending != null) out[e] = pending;
+          pending = null;
+        }
+      }
+    }
+
+    for (final m in staff.measures) {
+      scan(m.elements);
+      if (m is MultiVoiceMeasure) {
+        for (final v in m.voices) {
+          scan(v.elements);
+        }
+      }
+    }
+    return out;
+  }();
+
+  /// Width of [symbol] as the renderer sets it in the default style: the
+  /// root and quality at 1.6 staff spaces, the extension at 70 %.
+  double _chordSymbolWidth(ChordSymbol symbol) {
+    final size = symbol.fontSize ?? staffSpace * 1.6;
+    var width = 0.0;
+    for (final run in ChordSymbolTypesetter.runs(symbol)) {
+      final s = run.superscript ? size * 0.7 : size;
+      width += run.glyph != null
+          ? s * 0.6
+          : _measuredTextWidth(run.text, s, false, fontWeight: 500);
+    }
+    return width;
   }
 
   /// Half of the width a note's widest lyric syllable sticks out past its
