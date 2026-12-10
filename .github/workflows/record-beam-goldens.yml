@@ -1,0 +1,26 @@
+# TEMPORARY (fix/system-ink-placement only): records every pixel golden on
+# Windows, the platform the goldens are recorded on, and uploads them as an
+# artifact so the changed ones can be committed. Removed before review.
+name: Record beam goldens
+
+on:
+  push:
+    branches: ['fix/system-ink-placement']
+  workflow_dispatch:
+
+jobs:
+  record:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test --tags golden --update-goldens
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beam-goldens
+          path: test/golden/goldens/*.png
+          retention-days: 7
