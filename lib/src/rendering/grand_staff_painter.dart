@@ -22,6 +22,8 @@ import '../layout/onset_grid.dart';
 import '../playback/playback_plan.dart';
 import '../playback/playhead.dart';
 import '../layout/layout_engine.dart';
+import '../layout/spacing/spacing.dart'
+    show IntelligentSpacingEngine, SpacingPreferences;
 import '../smufl/smufl_metadata_loader.dart';
 import '../theme/music_score_theme.dart';
 import 'renderers/bracket_renderer.dart';
@@ -158,6 +160,10 @@ class GrandStaffPainter extends CustomPainter {
   /// Whether the number of the first bar of every system is printed above
   /// it.
   final bool showMeasureNumbers;
+
+  /// Horizontal spacing every system is laid out with.
+  /// [SpacingPreferences.legacy] restores the 3.x spacing and line breaking.
+  final SpacingPreferences spacingPreferences;
 
   /// One aligned list of per-staff layouts per system (the group wraps into
   /// systems when it doesn't fit on one line; every staff breaks at the same
@@ -428,7 +434,9 @@ class GrandStaffPainter extends CustomPainter {
     double? staffGap,
     this.hideEmptyStaves = false,
     this.showMeasureNumbers = true,
-  }) : assert(
+    SpacingPreferences? spacingPreferences,
+  }) : spacingPreferences = spacingPreferences ?? SpacingPreferences.normal,
+       assert(
          staffGroup != null || groups != null,
          'Provide either staffGroup or groups',
        ),
@@ -1023,6 +1031,9 @@ class GrandStaffPainter extends CustomPainter {
           // Only the last system ends the piece.
           continuesAfter: b < _measureCount - 1,
           spacingScale: scale,
+          // Equal durations get equal space across the whole system and
+          // every staff: one reference, the system's shortest value.
+          spacingReference: _systemReference(a, b),
         ),
     ];
     _alignStaves(layouts);
@@ -1172,6 +1183,7 @@ class GrandStaffPainter extends CustomPainter {
     int measureOffset = 0,
     bool continuesAfter = false,
     double spacingScale = 1.0,
+    double? spacingReference,
   }) {
     final engine = LayoutEngine(
       staff,
@@ -1184,6 +1196,8 @@ class GrandStaffPainter extends CustomPainter {
       measureNumberOffset: measureOffset,
       continuesAfter: continuesAfter,
       spacingScale: spacingScale,
+      spacingPreferences: spacingPreferences,
+      spacingReference: spacingReference,
     );
     final result = engine.layoutWithSignature();
     return _StaffLayout(result.elements, engine);
@@ -1346,11 +1360,63 @@ class GrandStaffPainter extends CustomPainter {
   /// 0.85 they need 6,269, for 1% more collisions in all. Tighter ideals cut
   /// more systems (0.6: about 5,340) at the price of more collisions and less
   /// even spacing. A score that fits on one system keeps its natural spacing.
-  static const SystemBreakerOptions _breakerOptions = SystemBreakerOptions(
-    idealScale: 0.85,
-    minimumScale: 0.6,
-    stretchTolerance: 1.5,
-  );
+  static const SystemBreakerOptions _legacyBreakerOptions =
+      SystemBreakerOptions(
+        idealScale: 0.85,
+        minimumScale: 0.6,
+        stretchTolerance: 1.5,
+      );
+
+  /// Breaker tuning for the shortest-relative law, whose natural spacing IS
+  /// the ideal: a system is best at scale 1, may be squeezed to
+  /// [_relativeMinimumScale] (below that the ink floors take over and the
+  /// estimate stops being linear), and should not end the piece with a lone
+  /// measure.
+  static const double _relativeIdealScale = 1.0;
+  static const double _relativeMinimumScale = 0.8;
+  static const double _relativeStretchTolerance = 1.6;
+  static const double _shortLastPenalty = 1e6;
+
+  late final SystemBreakerOptions _breakerOptions = spacingPreferences.isLegacy
+      ? _legacyBreakerOptions
+      : SystemBreakerOptions(
+          idealScale: _relativeIdealScale,
+          minimumScale: _relativeMinimumScale,
+          stretchTolerance: _relativeStretchTolerance,
+          referenceExponent: IntelligentSpacingEngine(
+            preferences: spacingPreferences,
+          ).referenceExponent,
+          shortLastPenalty: _shortLastPenalty,
+        );
+
+  /// Shortest value of each measure across every staff, clamped to the
+  /// law's range (see `IntelligentSpacingEngine.clampReference`). Empty
+  /// under the legacy law.
+  late final List<double> _measureShortest = spacingPreferences.isLegacy
+      ? const <double>[]
+      : [
+          for (var i = 0; i < _measureCount; i++)
+            IntelligentSpacingEngine.clampReference(
+              _allStaves
+                  .where((staff) => i < staff.measures.length)
+                  .map(
+                    (staff) =>
+                        LayoutEngine.shortestDurationIn([staff.measures[i]]),
+                  )
+                  .fold<double>(double.infinity, math.min),
+            ),
+        ];
+
+  /// The spacing reference of a system holding measures [a]..[b]: the
+  /// shortest value in any of them, on any staff. Null under the legacy law.
+  double? _systemReference(int a, int b) {
+    if (spacingPreferences.isLegacy || _measureShortest.isEmpty) return null;
+    var shortest = double.infinity;
+    for (var i = a; i <= b && i < _measureShortest.length; i++) {
+      if (_measureShortest[i] < shortest) shortest = _measureShortest[i];
+    }
+    return shortest.isFinite ? shortest : null;
+  }
 
   /// Width a system may take: the canvas width minus the brace gutter and
   /// the half space [contentWidth] adds on the right, so that a full system
@@ -1475,6 +1541,8 @@ class GrandStaffPainter extends CustomPainter {
           systemStart: spans[i].systemStart,
           systemEnd: spans[i].systemEnd,
           breakBefore: spans[i].breakBefore || i == end,
+          shortest: spans[i].shortest,
+          reference: spans[i].reference,
         ),
     ];
     return [
@@ -1506,10 +1574,12 @@ class GrandStaffPainter extends CustomPainter {
     double? previousScale,
   }) {
     final tolerance = staffSpace * 0.05;
-    var slope = 0.0;
-    for (var i = line.start; i <= line.end; i++) {
-      slope += spans[i].elastic;
-    }
+    final slope = SystemBreaker.elasticOf(
+      spans,
+      line.start,
+      line.end,
+      _breakerOptions,
+    );
     var scale = line.scale;
     // The last system keeps natural spacing, but is not left looser than the
     // system above it.
@@ -1624,6 +1694,7 @@ class GrandStaffPainter extends CustomPainter {
     final natural = _alignedMeasureExtents(1.0, n);
     final squeezed = _alignedMeasureExtents(_probeScale, n);
     final systemStart = _systemStartExtras(natural.layouts, n);
+    final reference = _systemReference(0, n - 1) ?? 0.0;
     return [
       for (var i = 0; i < n; i++)
         MeasureSpan.measured(
@@ -1633,6 +1704,8 @@ class GrandStaffPainter extends CustomPainter {
           systemStart: systemStart[i],
           systemEnd: natural.closing[i],
           breakBefore: i > 0 && _asksForBreak(i),
+          shortest: reference > 0 ? _measureShortest[i] : 0.0,
+          reference: reference,
         ),
     ];
   }
@@ -1657,7 +1730,14 @@ class GrandStaffPainter extends CustomPainter {
   _alignedMeasureExtents(double scale, int n) {
     final layouts = [
       for (final staff in _allStaves)
-        _layoutSubStaff(staff, continuesAfter: true, spacingScale: scale),
+        _layoutSubStaff(
+          staff,
+          continuesAfter: true,
+          spacingScale: scale,
+          // The whole score as one line: every measure against the score's
+          // shortest value; the breaker corrects for each system's own.
+          spacingReference: _systemReference(0, n - 1),
+        ),
     ];
     _alignStaves(layouts);
 

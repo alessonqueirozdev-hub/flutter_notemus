@@ -81,6 +81,8 @@ export 'midi.dart';
 // Public API exports
 export 'src/theme/music_score_theme.dart';
 export 'src/layout/layout_engine.dart';
+export 'src/layout/spacing/spacing.dart'
+    show SpacingPreferences, SpacingLaw, SpacingModel;
 export 'src/smufl/smufl_metadata_loader.dart';
 export 'src/rendering/staff_coordinate_system.dart';
 export 'src/rendering/staff_renderer.dart';

@@ -135,6 +135,26 @@ class OpticalCompensator {
     return totalCompensation * intensity;
   }
 
+  /// Only the stem rules of [calculateCompensation]: a stem-up note followed
+  /// by a stem-down note is moved apart, stem-down then stem-up closer, and a
+  /// rest before a stem-up note gets a little air (Gould, Behind Bars p.41;
+  /// Ross, The Art of Music Engraving, ch. on spacing). These are the
+  /// corrections that make equal durations LOOK equal; the accidental, dot and
+  /// duration rules of [calculateCompensation] are left out because the
+  /// shortest-relative law already gives those cases their room only where
+  /// it is needed.
+  ///
+  /// **Returns:** adjustment in pixels (positive = apart).
+  double calculateStemCompensation(
+    OpticalContext previous,
+    OpticalContext current,
+  ) {
+    if (!enabled) return 0.0;
+    return (_compensateForAlternatingStem(previous, current) +
+            _compensateForRestBeforeNote(previous, current)) *
+        intensity;
+  }
+
   /// Regra 1: Compensação for stems alternadas
   ///
   /// Medir between stems (not cabeças) for parecer uniforme
