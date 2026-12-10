@@ -877,6 +877,10 @@ class _Bench {
     metadata: metadata,
     theme: themeFor(layer),
     availableWidth: width,
+    // BENCH_SPACING=legacy measures the 3.x spacing law.
+    spacingPreferences: Platform.environment['BENCH_SPACING'] == 'legacy'
+        ? SpacingPreferences.legacy
+        : null,
   );
 
   Future<Map<String, Object?>> benchOne(Map<String, Object?> entry) async {
@@ -933,6 +937,10 @@ class _Bench {
       'hidingEmptyStaves': t.hidingEmptyStavesMs,
     };
     result['systems'] = painter.systemCount;
+    if (painter.systemCount > 0) {
+      final last = painter.systemRanges.last;
+      result['lastSystemMeasures'] = last.end - last.start + 1;
+    }
     // Part (staff group) and staff within it of every score-wide staff.
     final staffParts = <List<int>>[];
     for (var g = 0; g < score.staffGroups.length; g++) {

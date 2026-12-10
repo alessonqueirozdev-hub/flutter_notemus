@@ -56,6 +56,8 @@ def _engine_summary(e: dict | None) -> dict:
     measures = reading.get("measures") or 0
     out["measures"] = measures
     out["systems"] = e.get("systems")
+    if e.get("lastSystemMeasures") is not None:
+        out["lastSystemMeasures"] = e["lastSystemMeasures"]
     if "layoutMs" in e:
         out["layoutMs"] = round(e["layoutMs"], 2)
         out["parseMs"] = round(e.get("parseMs", 0), 2)

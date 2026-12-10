@@ -2568,6 +2568,29 @@ class LayoutEngine {
   ) {
     // Handle MultiVoiceMeasure: layout each voice independently.
     if (measure is MultiVoiceMeasure) {
+      // The voices start at the cursor without reserving what their first
+      // event draws to the left (an accidental, half a rest). The legacy
+      // 2.5-space barline padding hid that; the shortest-relative law's 1.2
+      // does not, so it is reserved here. (Merge note: a multi-voice layout
+      // that reserves `_leftExtent(first)` itself makes this redundant.)
+      if (_relativeLaw && !measure.elements.any(_isSystemElement)) {
+        _widthClef = cursor.activeClef;
+        var lead = 0.0;
+        for (final voice in measure.sortedVoices) {
+          for (final element in voice.elements) {
+            if (element is Note ||
+                element is Chord ||
+                element is Rest ||
+                element is Tuplet) {
+              final extent = _firstLeadIn(element);
+              if (extent > lead) lead = extent;
+              break;
+            }
+            if (_isSystemElement(element)) break;
+          }
+        }
+        cursor.advance(lead);
+      }
       _layoutMultiVoiceMeasure(
         measure,
         cursor,
@@ -3776,6 +3799,10 @@ class LayoutEngine {
     } else {
       var distance = _lawDistancePx(_getRhythmicValue(previous));
       distance += _stemOptical(previous, current) * _spacingScale;
+      // The law spaces what the eye reads: the left edge of the leftmost
+      // notehead or of the rest glyph, not the layout origin (a rest is drawn
+      // centred on its origin, a stem-down chord's second may sit left of it).
+      distance += _anchorOffset(current) - _anchorOffset(previous);
       if (currentIsGrace) {
         // The grace note takes its room out of the previous note's distance,
         // so the note it ornaments still lands where the law puts it.
@@ -3795,6 +3822,31 @@ class LayoutEngine {
       }
     }
     return gap < floor ? floor : gap;
+  }
+
+  /// How far left of its origin [element]'s reading point is, in pixels: the
+  /// left edge of a rest glyph (drawn centred) or of a notehead displaced to
+  /// the left in a chord. Accidentals do not count: the eye reads the head.
+  double _anchorOffset(MusicalElement element) {
+    if (element is Rest) return _leftExtent(element);
+    if (element is Chord) {
+      var left = 0.0;
+      for (final offset in _chordGeometryOf(element).clusterOffsets) {
+        if (-offset > left) left = -offset;
+      }
+      return left;
+    }
+    if (element is Tuplet) {
+      for (final inner in element.elements) {
+        if (inner is Note ||
+            inner is Chord ||
+            inner is Rest ||
+            inner is Tuplet) {
+          return _anchorOffset(inner);
+        }
+      }
+    }
+    return 0.0;
   }
 
   /// Least onset-to-onset distance, in pixels, the syllables of [previous]
@@ -3897,7 +3949,11 @@ class LayoutEngine {
     } else if (_isGraceElement(last)) {
       gap = before;
     } else {
-      gap = _lawDistancePx(_getRhythmicValue(last)) - right + allowance;
+      gap =
+          _lawDistancePx(_getRhythmicValue(last)) -
+          right -
+          _anchorOffset(last) +
+          allowance;
     }
     var floor = before + painted;
     // A syllable on the last note stays clear of the barline.
