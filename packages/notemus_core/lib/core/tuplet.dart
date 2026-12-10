@@ -136,7 +136,9 @@ class Tuplet extends MusicalElement {
       } else if (element is Rest) {
         written += element.duration.realValue;
       } else if (element is Chord) {
-        // Um acorde soa uma vez, não uma vez por nota.
+        // Um acorde soa uma vez, não uma vez por nota; um acorde de
+        // apojaturas não conta, como a apojatura sozinha.
+        if (element.isGraceChord) continue;
         written += element.duration.realValue;
       } else if (element is Tuplet) {
         // Já traz a própria razão aplicada.

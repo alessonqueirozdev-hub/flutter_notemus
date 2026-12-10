@@ -614,6 +614,20 @@ class _TrackEventBuilder {
       return consumed;
     }
 
+    if (element is Chord && element.isGraceChord) {
+      // A grace chord steals time like a grace note: each of its notes is
+      // played before the beat and the cursor does not move.
+      for (final note in element.notes) {
+        _emitNote(
+          note: note,
+          startTick: tick,
+          voiceNumber: voiceNumber,
+          tupletMultiplier: tupletMultiplier,
+        );
+      }
+      return 0;
+    }
+
     if (element is Chord) {
       final consumed = _emitChord(
         chord: element,
@@ -1436,6 +1450,7 @@ double _elementsLengthInQuarterNotes(
       continue;
     }
     if (element is Chord) {
+      if (element.isGraceChord) continue;
       total += element.duration.realValue * 4.0 * tupletMultiplier;
       continue;
     }

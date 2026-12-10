@@ -12,6 +12,21 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   its stem from the far notehead to the beam and the beam clear of its near
   notehead, instead of a flag of its own. See the `notemus_core` changelog.
 
+### Fixed — MusicXML import builds the bars and voices the file encodes
+
+- The importer (in `notemus_core`) places every note where the file's time
+  cursor says (`<backup>`, `<forward>`, `<chord/>`, grace notes, voices that
+  cross a piano's staves), reads `<direction><staff>`, keeps the chord tones
+  of a tuplet's last note inside it, treats a chord of grace notes as taking
+  no time, marks unmarked pickups, and reads senza-misura, additive and
+  composite meters. On the 570 files of the engraving bench: bars made
+  overfull by the import 782 → 4, voices with no notes 2 237 → 7,
+  tuplet noteheads lost from their tuplet 3 149 → 0, unmarked pickups 76 →
+  1, and notes whose onset agrees with Verovio's reading 96.57 % →
+  99.90 %; LilyPond's MIDI of the exported score finds 90.08 % of its
+  notes in the model's MIDI (77.30 % before). A file that really is
+  overfull is kept as written and its bar is named in a warning. See the `notemus_core` changelog.
+
 ### Changed — dynamics, hairpins, text and lyrics are placed against the notes
 
 - Dynamics, hairpins, expression and tempo text, rehearsal marks and lyrics
@@ -52,6 +67,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   that start or end on a note inside a tuplet are drawn; a note after a clef
   change gets its slur at the right height.
 - Goldens with slurs or ties change on purpose.
+
 ### Changed — the engraving bench measures collisions on exact shapes
 
 - `tool/engraving_bench` paints each score once through `DisplayListCanvas`
@@ -1078,7 +1094,6 @@ and ADR-005 — call the newest milestone **2.8.0**, because that is the number 
 carried while it was being built. Same code, same measurements, same commits;
 only the published version number differs, and it differs because pub.dev had
 never seen 2.7.0.
-
 
 ### Milestone: the reconciled 2.7.1 audit — 50 findings, plus 3 at sign-off  *(developed as 2.8.0; never published)*
 

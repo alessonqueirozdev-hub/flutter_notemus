@@ -539,6 +539,10 @@ void main() {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
+    // `<divisions>2`: an eighth is 1 tick. The file used to say
+    // `<divisions>1` with eighths of 1 tick (a quarter each), which only
+    // looked right while the importer ignored where `<backup>` put the
+    // cursor; read by the spec, the left hand's whole note started on beat 3.
     String e8(String s, int o, String beam, int staff) =>
         '<note><pitch><step>$s</step><octave>$o</octave></pitch>'
         '<duration>1</duration><type>eighth</type><voice>1</voice>'
@@ -547,17 +551,17 @@ void main() {
         '<score-partwise version="4.0"><part-list>'
         '<score-part id="P1"><part-name>Piano</part-name></score-part>'
         '</part-list><part id="P1"><measure number="1">'
-        '<attributes><divisions>1</divisions><staves>2</staves>'
+        '<attributes><divisions>2</divisions><staves>2</staves>'
         '<clef number="1"><sign>G</sign><line>2</line></clef>'
         '<clef number="2"><sign>F</sign><line>4</line></clef></attributes>'
         '${e8('C', 5, 'begin', 1)}${e8('A', 4, 'continue', 1)}'
         '${e8('A', 3, 'continue', 2)}${e8('F', 3, 'end', 2)}'
         '<note><pitch><step>G</step><octave>4</octave></pitch>'
-        '<duration>2</duration><type>half</type><voice>1</voice>'
+        '<duration>4</duration><type>half</type><voice>1</voice>'
         '<staff>1</staff></note>'
-        '<backup><duration>4</duration></backup>'
+        '<backup><duration>8</duration></backup>'
         '<note><pitch><step>C</step><octave>3</octave></pitch>'
-        '<duration>4</duration><type>whole</type><voice>2</voice>'
+        '<duration>8</duration><type>whole</type><voice>2</voice>'
         '<staff>2</staff></note>'
         '</measure></part></score-partwise>';
     final score = MusicXMLParser.scoreFromMusicXML(xml);
@@ -614,6 +618,9 @@ void main() {
         '<clef number="2"><sign>F</sign><line>4</line></clef></attributes>'
         '<note><pitch><step>E</step><octave>5</octave></pitch>'
         '<duration>1</duration><type>quarter</type><staff>1</staff></note>'
+        // Both hands on beat 1: without this `<backup>` the file puts the
+        // left hand's note on beat 2, which the importer now honours.
+        '<backup><duration>1</duration></backup>'
         '<note><pitch><step>C</step><octave>3</octave></pitch>'
         '<duration>1</duration><type>quarter</type><staff>2</staff></note>'
         '</measure></part></score-partwise>';
