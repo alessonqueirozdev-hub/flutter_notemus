@@ -1018,44 +1018,7 @@ class GrandStaffPainter extends CustomPainter {
     if (n == 0) return const [];
     // Canvas y between system i - 1 and system i; 0 and totalHeight at the
     // ends.
-    double cut(int i) {
-      if (i <= 0) return 0.0;
-      if (i >= n) return totalHeight;
-      final last = _systems[i - 1].length - 1;
-      final previousBottom =
-          contentTopInset +
-          _systemTop(i - 1) +
-          _rowOffset(i - 1, last) +
-          _baseline0 +
-          (_rowTab(i - 1, last)?.below ?? staffSpace * 2);
-      final nextTop =
-          contentTopInset +
-          _systemTop(i) +
-          _baseline0 +
-          _rowOffset(i, 0) -
-          (_rowTab(i, 0)?.above ?? staffSpace * 2);
-      // With measured outlines, cut in the middle of the free band between
-      // the lowest ink of one system and the highest of the next, when there
-      // is one: a lyric line hanging under a system stays on its page.
-      final contours = _contours;
-      if (contours != null) {
-        final lower = contours[i - 1][last], upper = contours[i][0];
-        if (lower != null && upper != null) {
-          final inkBottom =
-              contentTopInset +
-              _systemTop(i - 1) +
-              _rowOffset(i - 1, last) +
-              lower.bottom.max;
-          final inkTop =
-              contentTopInset +
-              _systemTop(i) +
-              _rowOffset(i, 0) +
-              upper.top.min;
-          if (inkBottom < inkTop) return (inkBottom + inkTop) / 2;
-        }
-      }
-      return (previousBottom + nextTop) / 2;
-    }
+    double cut(int i) => _bandCut(i);
 
     final result =
         <({int firstSystem, int systemCount, double top, double height})>[];
@@ -1076,6 +1039,45 @@ class GrandStaffPainter extends CustomPainter {
       first += count;
     }
     return result;
+  }
+
+  /// Canvas y between system [i] - 1 and system [i] where [pages] cuts a
+  /// band (0 and [totalHeight] at the ends).
+  double _bandCut(int i) {
+    final n = _systems.length;
+    if (i <= 0) return 0.0;
+    if (i >= n) return totalHeight;
+    final last = _systems[i - 1].length - 1;
+    final previousBottom =
+        contentTopInset +
+        _systemTop(i - 1) +
+        _rowOffset(i - 1, last) +
+        _baseline0 +
+        (_rowTab(i - 1, last)?.below ?? staffSpace * 2);
+    final nextTop =
+        contentTopInset +
+        _systemTop(i) +
+        _baseline0 +
+        _rowOffset(i, 0) -
+        (_rowTab(i, 0)?.above ?? staffSpace * 2);
+    // With measured outlines, cut in the middle of the free band between
+    // the lowest ink of one system and the highest of the next, when there
+    // is one: a lyric line hanging under a system stays on its page.
+    final contours = _contours;
+    if (contours != null) {
+      final lower = contours[i - 1][last], upper = contours[i][0];
+      if (lower != null && upper != null) {
+        final inkBottom =
+            contentTopInset +
+            _systemTop(i - 1) +
+            _rowOffset(i - 1, last) +
+            lower.bottom.max;
+        final inkTop =
+            contentTopInset + _systemTop(i) + _rowOffset(i, 0) + upper.top.min;
+        if (inkBottom < inkTop) return (inkBottom + inkTop) / 2;
+      }
+    }
+    return (previousBottom + nextTop) / 2;
   }
 
   /// Index of the system holding bar [measureIndex], or null when no system
@@ -1168,6 +1170,13 @@ class GrandStaffPainter extends CustomPainter {
     int system;
     if (tops == null) {
       system = (y / systemBlockHeight).floor().clamp(0, _systems.length - 1);
+    } else if (_contours != null) {
+      // The bands [pages] cuts: a tap on a page lands in a system of that
+      // page.
+      system = 0;
+      while (system < _systems.length - 1 && point.dy >= _bandCut(system + 1)) {
+        system++;
+      }
     } else {
       system = 0;
       while (system < _systems.length - 1 && y >= tops[system + 1]) {
