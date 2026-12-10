@@ -1066,7 +1066,7 @@ Staff _transposedLeadSheet() {
   final session = EditSession.forStaff(staff);
   session.selectAll();
   session.transposeChromatic(2);
-  return session.score.staves.first;
+  return session.score.allStaves.first;
 }
 
 final List<CorpusCase> corpus = [
