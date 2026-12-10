@@ -13,7 +13,13 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import 'package:notemus_core/notemus_core.dart'
-    show MeasureSpan, SystemBreaker, SystemBreakerOptions, SystemLine;
+    show
+        MeasureSpan,
+        SystemBreaker,
+        SystemBreakerOptions,
+        SystemLine,
+        VerticalContour,
+        VerticalSpacing;
 
 import '../../core/core.dart';
 import '../interaction/score_hit_tester.dart';
@@ -49,6 +55,7 @@ class GrandStaffLayoutTimings {
     required this.fittingMs,
     required this.finishingMs,
     required this.hidingEmptyStavesMs,
+    this.verticalSpacingMs = 0.0,
   });
 
   /// Measuring every measure's fixed and elastic width for the line breaker.
@@ -70,9 +77,19 @@ class GrandStaffLayoutTimings {
   /// [GrandStaffPainter.hideEmptyStaves] is on).
   final double hidingEmptyStavesMs;
 
+  /// Spacing the staves and systems vertically: measuring the ink each staff
+  /// carries, its floating marks placed, and opening the gaps it needs (zero
+  /// with [VerticalSpacing.fixed]).
+  final double verticalSpacingMs;
+
   /// The sum of the stages.
   double get totalMs =>
-      measuringMs + breakingMs + fittingMs + finishingMs + hidingEmptyStavesMs;
+      measuringMs +
+      breakingMs +
+      fittingMs +
+      finishingMs +
+      hidingEmptyStavesMs +
+      verticalSpacingMs;
 }
 
 /// Layout output for one staff in the group.
@@ -146,8 +163,22 @@ class GrandStaffPainter extends CustomPainter {
   final MusicScoreTheme theme;
   final double availableWidth;
 
-  /// Baseline-to-baseline vertical distance between adjacent staves.
+  /// Baseline-to-baseline vertical distance between adjacent staves with
+  /// fixed spacing ([VerticalSpacing.fixed]).
+  ///
+  /// With adaptive spacing (the default) the staves are at least
+  /// [verticalSpacing]'s least distances apart and further where their ink
+  /// needs it; [staffOrigin] gives where each one really is.
   final double staffGap;
+
+  /// How the staves of a system and the systems are spaced vertically.
+  ///
+  /// Adaptive by default: each gap is the least distance of
+  /// [VerticalSpacing], grown until the ink above it (marks placed under the
+  /// staff included) clears the ink below it, compared column by column. A
+  /// painter given an explicit `staffGap` and no spacing keeps the fixed
+  /// spacing it always had.
+  final VerticalSpacing verticalSpacing;
 
   /// Whether a staff holding nothing but rests in a system is left out of
   /// that system ("hide empty staves"). The first system always shows every
@@ -282,6 +313,9 @@ class GrandStaffPainter extends CustomPainter {
   /// Equal to `i * staffGap` when no staff is tablature. A tablature staff on
   /// top is taller than a five-line one, so with one there even staff 0 moves
   /// down, by [_extraAbove] of it.
+  ///
+  /// This is the fixed-spacing offset. With adaptive [verticalSpacing] each
+  /// system has its own; [staffOrigin] gives the real position.
   double staffOffset(int i) => i * staffGap + _extraBefore[i] + _extraAbove(0);
 
   /// [staffOffset] for the staves [staves] (score-wide indices, top to
@@ -297,9 +331,20 @@ class GrandStaffPainter extends CustomPainter {
   /// How far row [row] of [system] is drawn below the layout's middle line.
   /// The same as [staffOffset] unless [hideEmptyStaves] left staves out of
   /// that system, when only the staves it shows take room.
-  double _rowOffset(int system, int row) => _staffIndices == null
+  double _rowOffset(int system, int row) {
+    final adaptive = _rowOffsets;
+    if (adaptive != null) return adaptive[system][row];
+    return _fixedRowOffset(system, row);
+  }
+
+  /// [_rowOffset] with fixed spacing.
+  double _fixedRowOffset(int system, int row) => _staffIndices == null
       ? staffOffset(row)
       : _offsetAlong(_staffIndices![system], row);
+
+  /// Row offsets of every system with adaptive spacing, parallel to
+  /// [_systems]; null with fixed spacing (or before they are known).
+  List<List<double>>? _rowOffsets;
 
   /// Tablature metrics of row [row] of [system] (null for notation).
   TabStaffMetrics? _rowTab(int system, int row) =>
@@ -382,13 +427,21 @@ class GrandStaffPainter extends CustomPainter {
 
   /// Extra space reserved above the first staff. The paint pass shifts the
   /// whole drawing down by this much.
-  late final double contentTopInset = _maxOverflow(
-    (engine, elements) => engine.contentTopOverflow(elements),
+  late final double contentTopInset = math.max(
+    _maxOverflow((engine, elements) => engine.contentTopOverflow(elements)),
+    _topNeed,
   );
 
-  late final double _contentBottomInset = _maxOverflow(
-    (engine, elements) => engine.contentBottomOverflow(elements),
+  late final double _contentBottomInset = math.max(
+    _maxOverflow((engine, elements) => engine.contentBottomOverflow(elements)),
+    _bottomNeed,
   );
+
+  /// Headroom the measured ink of the first system (its marks included)
+  /// needs above the canvas origin, and the room the last system's needs
+  /// below the end of its block; zero with fixed spacing.
+  double _topNeed = 0.0;
+  double _bottomNeed = 0.0;
 
   double _maxOverflow(
     double Function(LayoutEngine, List<PositionedElement>) measure,
@@ -409,7 +462,9 @@ class GrandStaffPainter extends CustomPainter {
     return worst;
   }
 
-  /// Baseline-to-baseline distance between the tops of consecutive systems.
+  /// Baseline-to-baseline distance between the tops of consecutive systems,
+  /// with fixed spacing. With adaptive spacing systems differ in height:
+  /// [systemBlockTop] gives where each one starts.
   double get systemBlockHeight =>
       (_allStaves.length - 1) * staffGap +
       _extraBefore.last +
@@ -426,6 +481,7 @@ class GrandStaffPainter extends CustomPainter {
     required this.theme,
     required this.availableWidth,
     double? staffGap,
+    VerticalSpacing? verticalSpacing,
     this.hideEmptyStaves = false,
     this.showMeasureNumbers = true,
   }) : assert(
@@ -433,6 +489,11 @@ class GrandStaffPainter extends CustomPainter {
          'Provide either staffGroup or groups',
        ),
        groups = groups ?? [staffGroup!],
+       verticalSpacing =
+           verticalSpacing ??
+           (staffGap != null
+               ? const VerticalSpacing.fixed()
+               : const VerticalSpacing()),
        staffGap = staffGap ?? staffSpace * 11.0 {
     _bracePad = staffSpace * 2.2;
     // Now, not on first read: a lazy signature first read by shouldRepaint
@@ -442,12 +503,17 @@ class GrandStaffPainter extends CustomPainter {
     _breakAndLayout();
     final hiding = Stopwatch()..start();
     _hideEmptyStaves();
+    hiding.stop();
+    final spacing = Stopwatch()..start();
+    _spaceVertically();
+    spacing.stop();
     _layoutTimings = GrandStaffLayoutTimings(
       measuringMs: _ms(_measuring),
       breakingMs: _ms(_breaking),
       fittingMs: _ms(_fitting),
       finishingMs: _ms(_finishing),
       hidingEmptyStavesMs: _ms(hiding),
+      verticalSpacingMs: _ms(spacing),
     );
   }
 
@@ -557,6 +623,232 @@ class GrandStaffPainter extends CustomPainter {
       staffSpace * 4.0 +
       staffSpace * 6.0;
 
+  // --- Vertical spacing ---------------------------------------------------
+  //
+  // With adaptive [verticalSpacing], the distance between two staves (and
+  // between two systems) follows the ink. The marks that float outside the
+  // staff are placed at paint time, against the staff's real ink, so the
+  // spacing is decided by painting each system once on a measuring canvas
+  // first: every staff is drawn and its marks placed into an OPEN gap, as if
+  // nothing were above or below it. The top and bottom outline of the ink
+  // each staff then carries is compared, column by column, with its
+  // neighbour's, and the gap is opened as far as the two need. The real
+  // paint places the marks again with the neighbours where they now are; the
+  // room was made for exactly those marks, so they land where they were
+  // measured. Ties and slurs are shaped on the measuring pass and drawn from
+  // the cache afterwards, so they cannot change either. Deterministic: the
+  // same score gives the same gaps.
+  //
+  // See doc/engraving/vertical-spacing.md.
+
+  /// Index of the group of every score-wide staff.
+  late final List<int> _groupOfStaff = [
+    for (var g = 0; g < groups.length; g++)
+      for (var k = 0; k < groups[g].staves.length; k++) g,
+  ];
+
+  /// Least clear room, in staff spaces, between score-wide staves [upper] and
+  /// [lower] drawn one above the other.
+  double _leastClearRoom(int upper, int lower) {
+    final g = _groupOfStaff[upper];
+    if (g != _groupOfStaff[lower]) return verticalSpacing.partDistance;
+    return groups[g].bracket == BracketType.brace
+        ? verticalSpacing.grandStaffDistance
+        : verticalSpacing.groupDistance;
+  }
+
+  /// The measured outlines of every row of every system (null for a row
+  /// with no measured ink: a tablature staff), parallel to [_systems].
+  List<List<({VerticalContour top, VerticalContour bottom})?>>? _contours;
+
+  void _spaceVertically() {
+    if (!verticalSpacing.adaptive ||
+        metadata.isNotLoaded ||
+        _systems.isEmpty ||
+        !theme.markPlacement.enabled) {
+      return;
+    }
+    final sp = staffSpace;
+    final resolution = sp / 4;
+    final n = _systems.length;
+    final measuring = InkTrackingCanvas(
+      inner: null,
+      metadata: metadata,
+      resolution: resolution,
+    )..tracking = false;
+    final size = Size(availableWidth, sp * 12);
+    final inks = [
+      for (var s = 0; s < n; s++)
+        [
+          for (final marks in _drawSystem(
+            measuring,
+            size,
+            _systems[s],
+            _baseline0,
+            system: s,
+            measure: true,
+          ))
+            marks?.ink,
+        ],
+    ];
+    var columns = 0;
+    for (final system in inks) {
+      for (final ink in system) {
+        if (ink != null && ink.columnCount > columns) columns = ink.columnCount;
+      }
+    }
+    // Every outline as wide as the widest, an empty column holding the
+    // staff's own outer line.
+    final contours = [
+      for (var s = 0; s < n; s++)
+        [
+          for (var k = 0; k < inks[s].length; k++)
+            if (inks[s][k] case final ink?)
+              () {
+                final half = _rowHalf(s, k);
+                final topLine = _baseline0 - half;
+                final bottomLine = _baseline0 + half;
+                final tops = ink.topContour, bottoms = ink.bottomContour;
+                return (
+                  top: VerticalContour([
+                    for (var c = 0; c < columns; c++)
+                      c < tops.length && tops[c] < topLine ? tops[c] : topLine,
+                  ], resolution: resolution),
+                  bottom: VerticalContour([
+                    for (var c = 0; c < columns; c++)
+                      c < bottoms.length && bottoms[c] > bottomLine
+                          ? bottoms[c]
+                          : bottomLine,
+                  ], resolution: resolution),
+                );
+              }()
+            else
+              null,
+        ],
+    ];
+    _contours = contours;
+    final window = (verticalSpacing.horizontalPadding * sp / resolution).ceil();
+
+    final offsets = <List<double>>[];
+    for (var s = 0; s < n; s++) {
+      final rows = _systems[s].length;
+      final row = List<double>.filled(rows, 0.0);
+      if (rows > 0) row[0] = _fixedRowOffset(s, 0);
+      for (var k = 1; k < rows; k++) {
+        final a = contours[s][k - 1], b = contours[s][k];
+        var step = _fixedRowOffset(s, k) - _fixedRowOffset(s, k - 1);
+        if (a != null && b != null) {
+          final upper = _realStaff(s, k - 1), lower = _realStaff(s, k);
+          step =
+              _leastClearRoom(upper, lower) * sp +
+              _lineHalf(upper) +
+              _lineHalf(lower);
+          final need = VerticalContour.clearance(
+            a.bottom,
+            b.top,
+            padding: verticalSpacing.staffPadding * sp,
+            window: window,
+          );
+          if (need > step) step = need;
+        }
+        row[k] = row[k - 1] + step;
+      }
+      offsets.add(row);
+    }
+    _rowOffsets = offsets;
+
+    // The end of a system's block: as with fixed spacing, the bottom staff's
+    // lower half and 6 staff spaces after its last staff.
+    double blockEnd(int s, double top) {
+      final last = offsets[s].length - 1;
+      return top +
+          offsets[s][last] +
+          _extraBelow(_realStaff(s, last)) +
+          sp * 4.0 +
+          sp * 6.0;
+    }
+
+    final tops = <double>[0.0];
+    for (var s = 1; s < n; s++) {
+      final previous = s - 1;
+      final last = offsets[previous].length - 1;
+      var top = blockEnd(previous, tops[previous]);
+      final a = contours[previous][last], b = contours[s][0];
+      if (a != null && b != null) {
+        // Line to line, the least distance between systems.
+        top =
+            tops[previous] +
+            offsets[previous][last] +
+            _rowHalf(previous, last) +
+            verticalSpacing.systemDistance * sp +
+            _rowHalf(s, 0) -
+            offsets[s][0];
+        final need = VerticalContour.clearance(
+          a.bottom,
+          b.top,
+          padding: verticalSpacing.systemPadding * sp,
+          window: window,
+        );
+        final byInk =
+            tops[previous] + offsets[previous][last] + need - offsets[s][0];
+        if (byInk > top) top = byInk;
+      }
+      tops.add(top);
+    }
+    tops.add(blockEnd(n - 1, tops[n - 1]));
+    _systemTops = tops;
+
+    final first = contours[0].isEmpty ? null : contours[0][0];
+    if (first != null) {
+      _topNeed = math.max(0.0, -(offsets[0][0] + first.top.min));
+    }
+    final lastRow = offsets[n - 1].length - 1;
+    final last = lastRow < 0 ? null : contours[n - 1][lastRow];
+    if (last != null) {
+      _bottomNeed = math.max(
+        0.0,
+        tops[n - 1] +
+            offsets[n - 1][lastRow] +
+            last.bottom.max -
+            tops[n] -
+            sp * 2,
+      );
+    }
+  }
+
+  /// Y, in this painter's canvas, where system [index]'s block starts; for
+  /// [index] equal to [systemCount], where the last one ends. A system's ink
+  /// stays inside its block, except above the first system and below the
+  /// last, where the canvas has its insets.
+  double systemBlockTop(int index) => contentTopInset + _systemTop(index);
+
+  /// How far the ink of system [index] reaches above the top line of its
+  /// first staff ([above]) and below the bottom line of its last staff
+  /// ([below]), per column of [resolution] pixels from the left edge of the
+  /// music (0 where nothing reaches past the line), with its floating marks
+  /// placed. Null with fixed spacing, where the ink is not measured.
+  ({List<double> above, List<double> below, double resolution})? systemContours(
+    int index,
+  ) {
+    final contours = _contours;
+    if (contours == null || index < 0 || index >= contours.length) {
+      return null;
+    }
+    final rows = contours[index];
+    if (rows.isEmpty) return null;
+    final first = rows.first, last = rows.last;
+    if (first == null || last == null) return null;
+    final topLine = _baseline0 - _rowHalf(index, 0);
+    final bottomLine = _baseline0 + _rowHalf(index, rows.length - 1);
+    return (
+      above: [for (final v in first.top.values) math.max(0.0, topLine - v)],
+      below: [
+        for (final v in last.bottom.values) math.max(0.0, v - bottomLine),
+      ],
+      resolution: first.top.resolution,
+    );
+  }
+
   // --- One system at a time (page layout) --------------------------------
 
   /// Whether system [index] must start a new page: its first bar carries
@@ -592,6 +884,17 @@ class GrandStaffPainter extends CustomPainter {
     final topHalf = _rowHalf(index, 0);
     final bottomHalf = _rowHalf(index, last);
     var above = topAbove - topHalf;
+    var below = bottomBelow - bottomHalf;
+    // With adaptive spacing the ink was measured, marks included.
+    final measured = systemContours(index);
+    if (measured != null) {
+      for (final v in measured.above) {
+        if (v > above) above = v;
+      }
+      for (final v in measured.below) {
+        if (v > below) below = v;
+      }
+    }
     // The bar number sits above the top staff.
     if (showMeasureNumbers && index > 0 && above < staffSpace * 2.5) {
       above = staffSpace * 2.5;
@@ -600,7 +903,7 @@ class GrandStaffPainter extends CustomPainter {
       above: math.max(0.0, above),
       staffSpan:
           _rowOffset(index, last) - _rowOffset(index, 0) + topHalf + bottomHalf,
-      below: math.max(0.0, bottomBelow - bottomHalf),
+      below: math.max(0.0, below),
     );
   }
 
@@ -984,7 +1287,7 @@ class GrandStaffPainter extends CustomPainter {
     if (located == null) return null;
     final lists = alignedSystem(located.system);
     if (lists.isEmpty) return null;
-    final staff = _hasTab
+    final staff = _hasTab || _rowOffsets != null
         ? _nearestStaff(located.system, located.local.dy, lists.length)
         : ((located.local.dy - _baseline0) / staffGap).round().clamp(
             0,
@@ -2049,7 +2352,7 @@ class GrandStaffPainter extends CustomPainter {
         continue;
       }
       final blockTop = _systemTop(sysIdx);
-      if (blockTop + 2 * systemBlockHeight < clip.top ||
+      if (_systemTop(sysIdx + 1) + systemBlockHeight < clip.top ||
           blockTop - systemBlockHeight > clip.bottom) {
         previousLast = null;
         continue;
@@ -2194,6 +2497,33 @@ class GrandStaffPainter extends CustomPainter {
     required int system,
     ({PendingStaffMarks marks, double y})? ceiling,
   }) {
+    final pending = _drawSystem(
+      canvas,
+      size,
+      layouts,
+      baseline0,
+      system: system,
+      ceiling: ceiling,
+    );
+    return pending.isEmpty ? null : pending.last;
+  }
+
+  /// Draws one system and returns the floating marks of every staff, placed
+  /// (null for a tablature staff).
+  ///
+  /// With [measure] on, it is the measuring pass of the vertical spacing:
+  /// every staff is drawn with its ties, slurs and floating marks placed as
+  /// if nothing were above or below it, and nothing that spans two staves
+  /// (cross-staff slurs and beams), no barline and no bracket is drawn.
+  List<PendingStaffMarks?> _drawSystem(
+    Canvas canvas,
+    Size size,
+    List<_StaffLayout> layouts,
+    double baseline0, {
+    required int system,
+    ({PendingStaffMarks marks, double y})? ceiling,
+    bool measure = false,
+  }) {
     // Notes drawn by the cross-staff beam pass (skipped by their home staff).
     final skipPerStaff = [
       for (var i = 0; i < layouts.length; i++) _crossStaffNotesOf(layouts, i),
@@ -2229,6 +2559,11 @@ class GrandStaffPainter extends CustomPainter {
         data: {'staff': '${_staffIndices?[system][i] ?? i}'},
       );
       final tab = _rowTab(system, i);
+      if (tab != null && measure) {
+        rec?.endElement();
+        canvas.restore();
+        continue;
+      }
       if (tab != null) {
         _paintTabStaff(
           canvas,
@@ -2295,14 +2630,28 @@ class GrandStaffPainter extends CustomPainter {
                 profile: ink,
                 resolution: staffSpace / 4,
               ),
-        neighbours: [
-          for (final j in [i - 1, i + 1])
-            if (j >= 0 && j < layouts.length && renderers[j] != null)
-              (renderers[j]!, _rowOffset(system, j) - _rowOffset(system, i)),
-        ],
+        // Measured into an open gap, a curve keeps its own shape and the gap
+        // is opened for it.
+        neighbours: measure
+            ? const []
+            : [
+                for (final j in [i - 1, i + 1])
+                  if (j >= 0 && j < layouts.length && renderers[j] != null)
+                    (
+                      renderers[j]!,
+                      _rowOffset(system, j) - _rowOffset(system, i),
+                    ),
+              ],
       );
       rec?.endElement();
       canvas.restore();
+    }
+
+    if (measure) {
+      for (var i = 0; i < layouts.length; i++) {
+        pending[i]?.finish(canvas);
+      }
+      return pending;
     }
 
     // Cross-staff slurs, drawn once the ink of both staves is known.
@@ -2503,7 +2852,7 @@ class GrandStaffPainter extends CustomPainter {
       canvas.drawLine(Offset(leftX, topY), Offset(leftX, bottomY), paint);
       rec?.endElement();
     }
-    return pending.isEmpty ? null : pending.last;
+    return pending;
   }
 
   /// Runs of staves whose barlines are drawn as one line: all of them when no
@@ -3030,6 +3379,7 @@ class GrandStaffPainter extends CustomPainter {
         oldDelegate.contentSignature != contentSignature ||
         oldDelegate.staffSpace != staffSpace ||
         oldDelegate.staffGap != staffGap ||
+        oldDelegate.verticalSpacing != verticalSpacing ||
         oldDelegate.availableWidth != availableWidth ||
         oldDelegate.hideEmptyStaves != hideEmptyStaves ||
         oldDelegate.showMeasureNumbers != showMeasureNumbers ||

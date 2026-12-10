@@ -207,6 +207,17 @@ class InkProfile {
     return out;
   }
 
+  /// Number of columns that have been reached so far (empty ones included).
+  int get columnCount => _top.length;
+
+  /// Highest ink (smallest y) of every column, infinity for an empty one:
+  /// the top outline of the ink, for vertical spacing.
+  List<double> get topContour => List.unmodifiable(_top);
+
+  /// Lowest ink (largest y) of every column, negative infinity for an empty
+  /// one: the bottom outline of the ink, for vertical spacing.
+  List<double> get bottomContour => List.unmodifiable(_bottom);
+
   /// Lowest ink (largest y) of the column holding [x].
   double bottomAt(double x) {
     final c = _column(x);

@@ -107,6 +107,7 @@ export 'src/layout/page_planner.dart'
     show PagePlan, PagePlanner, PlannedPage, SystemExtent;
 export 'src/layout/system_breaker.dart'
     show MeasureSpan, SystemBreaker, SystemBreakerOptions, SystemLine;
+export 'src/layout/vertical_spacing.dart' show VerticalSpacing, VerticalContour;
 export 'src/layout/text_measurer.dart'
     show TextMeasurer, ApproximateTextMeasurer;
 export 'src/smufl/glyph_metrics.dart'
