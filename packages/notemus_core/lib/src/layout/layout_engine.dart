@@ -2655,16 +2655,42 @@ class LayoutEngine {
     // instead of at its pitch (measured: a C6 and a C4 both at y = 60.0) and
     // none of them was registered in the note-position maps, which silently
     // disabled beams, hit-testing and the public position API for that bar.
-    final opening = canonicalOpeningBlock(
-      measure.elements.where(_isSystemElement).toList(),
-    );
+    //
+    // A clef, key or meter a voice writes BEFORE its first event is the
+    // bar's opening block too (a hand-built `Voice` often starts with them),
+    // not a change in the middle of the bar; the same one written in two
+    // places is drawn once.
+    final openingIds = <String>{};
+    final openingSource = <MusicalElement>[];
+    final openingVoice = Map<MusicalElement, int>.identity();
+    for (final e in measure.elements.where(_isSystemElement)) {
+      if (openingIds.add(_systemElementId(e))) openingSource.add(e);
+    }
+    final hoisted = Set<MusicalElement>.identity();
+    for (final voice in measure.sortedVoices) {
+      for (final e in voice.elements) {
+        if (_isAboveOrBelowStaffElement(e)) continue;
+        if (!_isSystemElement(e)) break;
+        hoisted.add(e);
+        if (openingIds.add(_systemElementId(e))) {
+          openingSource.add(e);
+          openingVoice[e] = voice.number;
+        }
+      }
+    }
+    final opening = canonicalOpeningBlock(openingSource);
     final measureExtras = measure.elements
         .where((e) => !_isSystemElement(e))
         .toList();
 
     final double onsetBase = _measureOnsetBase;
     for (final element in opening) {
-      cursor.addElement(element, positionedElements, onset: onsetBase);
+      cursor.addElement(
+        element,
+        positionedElements,
+        voiceNumber: openingVoice[element],
+        onset: onsetBase,
+      );
       cursor.advance(_getElementWidthSimple(element));
     }
     if (opening.isNotEmpty) {
@@ -2707,6 +2733,7 @@ class LayoutEngine {
       final items = <({MusicalElement element, int key, int kind})>[];
       var t = 0.0;
       for (final element in voice.elements) {
+        if (hoisted.contains(element)) continue;
         final key = (t * kOnsetGrid).round();
         if (_isAboveOrBelowStaffElement(element)) {
           items.add((element: element, key: key, kind: _kindFloating));
@@ -2799,14 +2826,9 @@ class LayoutEngine {
         if (anyInk) x += staffSpace * 0.8;
         for (final s in systemItems) {
           // The same change written into two voices is ONE change.
-          final id = switch (s.element) {
-            Clef(:final clefType) => 'clef:$clefType',
-            KeySignature(:final count) => 'key:$count',
-            TimeSignature(:final numerator, :final denominator) =>
-              'time:$numerator/$denominator',
-            _ => 'other:${s.element.runtimeType}',
-          };
-          if (!placedSystem.add('$key:$id')) continue;
+          if (!placedSystem.add('$key:${_systemElementId(s.element)}')) {
+            continue;
+          }
           cursor.setX(x);
           cursor.addElement(
             s.element,
@@ -2958,6 +2980,15 @@ class LayoutEngine {
     }
     cursor.setX(end);
   }
+
+  /// What makes two clef/key/meter elements the same change.
+  static String _systemElementId(MusicalElement e) => switch (e) {
+    Clef(:final clefType) => 'clef:$clefType',
+    KeySignature(:final count) => 'key:$count',
+    TimeSignature(:final numerator, :final denominator) =>
+      'time:$numerator/$denominator',
+    _ => 'other:${e.runtimeType}',
+  };
 
   static const int _kindFlow = 0;
   static const int _kindSystem = 1;

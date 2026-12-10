@@ -433,6 +433,33 @@ void main() {
   });
 
   group('rule 5: a mid-measure clef gets its own column', () {
+    test('a clef and meter a voice opens with are the opening block', () {
+      // A hand-built voice that starts with its clef and meter: they are the
+      // bar's opening, drawn one after the other at full size.
+      final clef = Clef(clefType: ClefType.treble);
+      final time = TimeSignature(numerator: 2, denominator: 4);
+      final measure = MultiVoiceMeasure()
+        ..addVoice(
+          Voice(
+            number: 1,
+            elements: [clef, time, n('C', 5, DurationType.half, voice: 1)],
+          ),
+        )
+        ..addVoice(
+          Voice(number: 2, elements: [n('A', 4, DurationType.half, voice: 2)]),
+        );
+      final elements = laidOut([measure]).layout();
+      final clefX = elements
+          .firstWhere((e) => identical(e.element, clef))
+          .position
+          .dx;
+      final timeX = elements
+          .firstWhere((e) => identical(e.element, time))
+          .position
+          .dx;
+      expect(timeX, greaterThanOrEqualTo(clefX + 2.684 * ss));
+    });
+
     test('no voice runs into the clef', () {
       final clef = Clef(clefType: ClefType.bass);
       final upper = <MusicalElement>[
