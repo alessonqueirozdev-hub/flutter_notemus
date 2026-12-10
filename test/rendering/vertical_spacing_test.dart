@@ -2,6 +2,10 @@
 // between two staves, and between two systems, follows the ink they carry,
 // marks included, compared column by column.
 
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_notemus/flutter_notemus.dart' hide Duration;
 import 'package:flutter_notemus/flutter_notemus.dart' as fn show Duration;
@@ -309,6 +313,75 @@ void main() {
       expect(p.systemStaves(0), [0, 1, 2]);
       expect(p.systemStaves(last), [1, 2]);
       expect(distance(p, last, 0, 1), sp * 11);
+    });
+    testWidgets('a replayed paint is the live paint, pixel for pixel', (
+      tester,
+    ) async {
+      Note sung(String step, int octave, String text) => Note(
+        pitch: Pitch(step: step, octave: octave),
+        duration: const fn.Duration(DurationType.quarter),
+        syllables: [Syllable(text: text)],
+      );
+      final voice = StaffGroup(
+        bracket: BracketType.none,
+        staves: [
+          Staff(
+            measures: [
+              for (var i = 0; i < 10; i++)
+                _bar(
+                  i,
+                  bass: false,
+                  notes: [
+                    if (i.isEven) Dynamic(type: DynamicType.piano),
+                    sung('D', 4, 'la'),
+                    sung('C', 4, 'li'),
+                    sung('A', 3, 'lo'),
+                    sung('C', 4, 'lu'),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      );
+      final piano = _piano(
+        [
+          for (var i = 0; i < 10; i++)
+            _bar(i, bass: false, notes: i.isOdd ? _lowRun() : null),
+        ],
+        [
+          for (var i = 0; i < 10; i++)
+            _bar(i, bass: true, notes: i.isOdd ? _highRun() : null),
+        ],
+      );
+      final p = painterOf([voice, piano], width: 500);
+      expect(p.systemCount, greaterThan(1));
+      final size = Size(p.contentWidth, p.totalHeight);
+      Future<Uint8List> pixels() async {
+        final recorder = ui.PictureRecorder();
+        p.paint(Canvas(recorder), size);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(
+          size.width.ceil(),
+          size.height.ceil(),
+        );
+        final data = await image.toByteData();
+        image.dispose();
+        picture.dispose();
+        return data!.buffer.asUint8List();
+      }
+
+      late Uint8List replayed, live;
+      await tester.runAsync(() async {
+        replayed = await pixels();
+        p.debugPaintLive = true;
+        live = await pixels();
+      });
+      expect(replayed.length, live.length);
+      var differing = 0;
+      for (var i = 0; i < live.length; i++) {
+        if (replayed[i] != live[i]) differing++;
+      }
+      expect(differing, 0);
     });
   });
 }

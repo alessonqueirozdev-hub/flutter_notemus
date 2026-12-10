@@ -9,11 +9,13 @@
 // barlines (and cross-staff beams).
 
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
 import 'package:notemus_core/notemus_core.dart'
     show
+        InkProfile,
         MeasureSpan,
         SystemBreaker,
         SystemBreakerOptions,
@@ -657,6 +659,26 @@ class GrandStaffPainter extends CustomPainter {
         : verticalSpacing.groupDistance;
   }
 
+  /// Whether system [system] is drawn from its measuring pass: laid out by
+  /// its measured ink, with nothing spanning two of its staves (cross-staff
+  /// slurs and beams are placed once the gap is known, and the marks around
+  /// them with them, at every paint).
+  bool _isReplayable(int system) => _replayable?[system] ?? false;
+  List<bool>? _replayable;
+
+  /// The measuring pass's recording of every staff of the replayable
+  /// systems, in the staff's own coordinates (null for a tablature staff and
+  /// for a system that is not replayable). [paint] draws them where the
+  /// staves end up instead of drawing and placing everything again; a
+  /// recording for a vector export ([DisplayListCanvas]) is drawn live, the
+  /// same way.
+  List<List<ui.Picture?>?>? _pictures;
+
+  /// Draws every system live, as a vector export does, instead of from the
+  /// measuring pass's recordings: for tests that check the two agree.
+  @visibleForTesting
+  bool debugPaintLive = false;
+
   /// The measured outlines of every row of every system (null for a row
   /// with no measured ink: a tablature staff), parallel to [_systems].
   List<List<({VerticalContour top, VerticalContour bottom})?>>? _contours;
@@ -677,20 +699,41 @@ class GrandStaffPainter extends CustomPainter {
       resolution: resolution,
     )..tracking = false;
     final size = Size(availableWidth, sp * 12);
-    final inks = [
-      for (var s = 0; s < n; s++)
-        [
-          for (final marks in _drawSystem(
-            measuring,
-            size,
-            _systems[s],
-            _baseline0,
-            system: s,
-            measure: true,
-          ))
-            marks?.ink,
-        ],
-    ];
+    final replayable = List<bool>.filled(n, false);
+    final pictures = List<List<ui.Picture?>?>.filled(n, null);
+    final inks = <List<InkProfile?>>[];
+    for (var s = 0; s < n; s++) {
+      final layouts = _systems[s];
+      replayable[s] =
+          _crossStaffSlurs(layouts, s).isEmpty &&
+          [
+            for (var i = 0; i < layouts.length; i++)
+              _crossStaffNotesOf(layouts, i),
+          ].every((notes) => notes.isEmpty);
+      final recorders = replayable[s]
+          ? [
+              for (var i = 0; i < layouts.length; i++)
+                _rowTab(s, i) == null ? ui.PictureRecorder() : null,
+            ]
+          : null;
+      final marks = _drawSystem(
+        measuring,
+        size,
+        layouts,
+        _baseline0,
+        system: s,
+        measure: true,
+        rowCanvases: recorders == null
+            ? null
+            : [for (final r in recorders) r == null ? measuring : Canvas(r)],
+      );
+      if (recorders != null) {
+        pictures[s] = [for (final r in recorders) r?.endRecording()];
+      }
+      inks.add([for (final m in marks) m?.ink]);
+    }
+    _replayable = replayable;
+    _pictures = pictures;
     var columns = 0;
     for (final system in inks) {
       for (final ink in system) {
@@ -925,7 +968,14 @@ class GrandStaffPainter extends CustomPainter {
     canvas.translate(_bracePad, -_topLineIn(index));
     final rec = DisplayListCanvas.of(canvas);
     rec?.beginElement('system', data: {'system': '$index'});
-    _paintSystem(canvas, size, _systems[index], _baseline0, system: index);
+    final pictures = rec == null && !debugPaintLive
+        ? (_pictures?[index])
+        : null;
+    if (pictures != null) {
+      _replaySystem(canvas, size, index, pictures, _baseline0);
+    } else {
+      _paintSystem(canvas, size, _systems[index], _baseline0, system: index);
+    }
     rec?.endElement();
     canvas.restore();
   }
@@ -984,6 +1034,26 @@ class GrandStaffPainter extends CustomPainter {
           _baseline0 +
           _rowOffset(i, 0) -
           (_rowTab(i, 0)?.above ?? staffSpace * 2);
+      // With measured outlines, cut in the middle of the free band between
+      // the lowest ink of one system and the highest of the next, when there
+      // is one: a lyric line hanging under a system stays on its page.
+      final contours = _contours;
+      if (contours != null) {
+        final lower = contours[i - 1][last], upper = contours[i][0];
+        if (lower != null && upper != null) {
+          final inkBottom =
+              contentTopInset +
+              _systemTop(i - 1) +
+              _rowOffset(i - 1, last) +
+              lower.bottom.max;
+          final inkTop =
+              contentTopInset +
+              _systemTop(i) +
+              _rowOffset(i, 0) +
+              upper.top.min;
+          if (inkBottom < inkTop) return (inkBottom + inkTop) / 2;
+        }
+      }
       return (previousBottom + nextTop) / 2;
     }
 
@@ -2361,20 +2431,31 @@ class GrandStaffPainter extends CustomPainter {
       canvas.translate(0, _systemTop(sysIdx));
       final rec = DisplayListCanvas.of(canvas);
       rec?.beginElement('system', data: {'system': '$sysIdx'});
-      final last = _paintSystem(
-        canvas,
-        size,
-        layouts,
-        baseline0,
-        system: sysIdx,
-        ceiling: previousLast,
-      );
-      previousLast = last == null
-          ? null
-          : (
-              marks: last,
-              y: _systemTop(sysIdx) + _rowOffset(sysIdx, layouts.length - 1),
-            );
+      final pictures = rec == null && !debugPaintLive
+          ? (_pictures?[sysIdx])
+          : null;
+      if (pictures != null) {
+        _replaySystem(canvas, size, sysIdx, pictures, baseline0);
+        previousLast = null;
+      } else {
+        final last = _paintSystem(
+          canvas,
+          size,
+          layouts,
+          baseline0,
+          system: sysIdx,
+          ceiling: previousLast,
+        );
+        // A replayable system's marks were placed into the open gap the
+        // measuring pass made for them, and are not a ceiling for the next
+        // system (whose replay could not see one either).
+        previousLast = last == null || _isReplayable(sysIdx)
+            ? null
+            : (
+                marks: last,
+                y: _systemTop(sysIdx) + _rowOffset(sysIdx, layouts.length - 1),
+              );
+      }
       rec?.endElement();
       canvas.restore();
     }
@@ -2516,14 +2597,19 @@ class GrandStaffPainter extends CustomPainter {
   /// if nothing were above or below it, and nothing that spans two staves
   /// (cross-staff slurs and beams), no barline and no bracket is drawn.
   List<PendingStaffMarks?> _drawSystem(
-    Canvas canvas,
+    Canvas outer,
     Size size,
     List<_StaffLayout> layouts,
     double baseline0, {
     required int system,
     ({PendingStaffMarks marks, double y})? ceiling,
     bool measure = false,
+    List<Canvas>? rowCanvases,
   }) {
+    // A system laid out by its measured ink, with nothing spanning two of its
+    // staves, keeps its marks where the measuring pass put them (into the
+    // open gap): every paint, replayed or live, places them the same way.
+    final open = measure || _isReplayable(system);
     // Notes drawn by the cross-staff beam pass (skipped by their home staff).
     final skipPerStaff = [
       for (var i = 0; i < layouts.length; i++) _crossStaffNotesOf(layouts, i),
@@ -2546,24 +2632,26 @@ class GrandStaffPainter extends CustomPainter {
     }
     final renderers = List<StaffRenderer?>.filled(layouts.length, null);
 
-    final rec = DisplayListCanvas.of(canvas);
+    final rec = DisplayListCanvas.of(outer);
     // Floating marks (dynamics, text, lyrics) of each staff, placed once every
     // staff of the system is drawn so the marks between two staves can keep
     // clear of both.
     final pending = List<PendingStaffMarks?>.filled(layouts.length, null);
     for (var i = 0; i < layouts.length; i++) {
-      canvas.save();
-      canvas.translate(0, _rowOffset(system, i));
+      final tab = _rowTab(system, i);
+      if (tab != null && measure) continue;
+      // The measuring pass may draw each staff on a canvas of its own (a
+      // recording replayed by [paint]), in the staff's own coordinates.
+      final own = rowCanvases?[i];
+      final canvas = own ?? outer;
+      if (own == null) {
+        canvas.save();
+        canvas.translate(0, _rowOffset(system, i));
+      }
       rec?.beginElement(
         'staff',
         data: {'staff': '${_staffIndices?[system][i] ?? i}'},
       );
-      final tab = _rowTab(system, i);
-      if (tab != null && measure) {
-        rec?.endElement();
-        canvas.restore();
-        continue;
-      }
       if (tab != null) {
         _paintTabStaff(
           canvas,
@@ -2606,14 +2694,18 @@ class GrandStaffPainter extends CustomPainter {
       );
       renderers[i] = renderer;
       rec?.endElement();
-      canvas.restore();
+      if (own == null) canvas.restore();
     }
 
     for (var i = 0; i < layouts.length; i++) {
       final renderer = renderers[i];
       if (renderer == null) continue;
-      canvas.save();
-      canvas.translate(0, _rowOffset(system, i));
+      final own = rowCanvases?[i];
+      final canvas = own ?? outer;
+      if (own == null) {
+        canvas.save();
+        canvas.translate(0, _rowOffset(system, i));
+      }
       rec?.beginElement(
         'staff',
         data: {'staff': '${_staffIndices?[system][i] ?? i}'},
@@ -2632,7 +2724,7 @@ class GrandStaffPainter extends CustomPainter {
               ),
         // Measured into an open gap, a curve keeps its own shape and the gap
         // is opened for it.
-        neighbours: measure
+        neighbours: open
             ? const []
             : [
                 for (final j in [i - 1, i + 1])
@@ -2644,12 +2736,13 @@ class GrandStaffPainter extends CustomPainter {
               ],
       );
       rec?.endElement();
-      canvas.restore();
+      if (own == null) canvas.restore();
     }
+    final canvas = outer;
 
     if (measure) {
       for (var i = 0; i < layouts.length; i++) {
-        pending[i]?.finish(canvas);
+        pending[i]?.finish(rowCanvases?[i] ?? canvas);
       }
       return pending;
     }
@@ -2752,6 +2845,12 @@ class GrandStaffPainter extends CustomPainter {
         'staff',
         data: {'staff': '${_staffIndices?[system][i] ?? i}'},
       );
+      if (open) {
+        marks.finish(canvas);
+        rec?.endElement();
+        canvas.restore();
+        continue;
+      }
       marks.finish(
         canvas,
         below: i + 1 < layouts.length ? pending[i + 1] : null,
@@ -2769,6 +2868,20 @@ class GrandStaffPainter extends CustomPainter {
       canvas.restore();
     }
 
+    _paintSystemFrame(canvas, system, layouts, baseline0);
+    return pending;
+  }
+
+  /// Draws what belongs to the whole of system [system]: its barlines across
+  /// the staves, the brace or bracket of each group and the line that joins
+  /// the staves at the left edge.
+  void _paintSystemFrame(
+    Canvas canvas,
+    int system,
+    List<_StaffLayout> layouts,
+    double baseline0,
+  ) {
+    final rec = DisplayListCanvas.of(canvas);
     // Vertical extent of the system: top line of the first staff to the bottom
     // line of the last staff (staff lines span 4 staff spaces around baseline).
     final lastRow = layouts.length - 1;
@@ -2852,7 +2965,42 @@ class GrandStaffPainter extends CustomPainter {
       canvas.drawLine(Offset(leftX, topY), Offset(leftX, bottomY), paint);
       rec?.endElement();
     }
-    return pending;
+  }
+
+  /// Paints system [system] from the recordings its measuring pass made of
+  /// each staff, at the staves' final positions: the floating marks were
+  /// placed into the open gap there and the gap made room for them, so
+  /// nothing is drawn or placed again. Tablature staves and the frame are
+  /// drawn live.
+  void _replaySystem(
+    Canvas canvas,
+    Size size,
+    int system,
+    List<ui.Picture?> pictures,
+    double baseline0,
+  ) {
+    final layouts = _systems[system];
+    for (var i = 0; i < layouts.length; i++) {
+      canvas.save();
+      canvas.translate(0, _rowOffset(system, i));
+      final tab = _rowTab(system, i);
+      final picture = i < pictures.length ? pictures[i] : null;
+      if (tab != null) {
+        _paintTabStaff(
+          canvas,
+          size,
+          _realStaff(system, i),
+          layouts[i],
+          tab,
+          baseline0,
+          measureNumbers: i == 0 && showMeasureNumbers,
+        );
+      } else if (picture != null) {
+        canvas.drawPicture(picture);
+      }
+      canvas.restore();
+    }
+    _paintSystemFrame(canvas, system, layouts, baseline0);
   }
 
   /// Runs of staves whose barlines are drawn as one line: all of them when no
