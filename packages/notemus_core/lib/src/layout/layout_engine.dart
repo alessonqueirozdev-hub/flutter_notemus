@@ -3183,6 +3183,23 @@ class LayoutEngine {
     return fallbacks[glyphName] ?? _accidentalSharpWidthFallback;
   }
 
+  /// Width, in staff spaces, of [note]'s accidental [glyph] as drawn: with
+  /// its cautionary parentheses or editorial brackets, which `NoteRenderer`
+  /// adds on the LEFT. The legacy law reserves the bare glyph (its wide
+  /// spacing hid the difference); the shortest-relative law reserves what is
+  /// drawn.
+  double _noteAccidentalWidth(Note note, String glyph) {
+    if (!_relativeLaw ||
+        note.accidentalParenthesis == AccidentalParenthesis.none) {
+      return _accidentalAdvanceWidth(glyph);
+    }
+    return ChordLayout.decoratedAccidentalWidthSpaces(
+      metadata!,
+      glyph,
+      note.accidentalParenthesis,
+    );
+  }
+
   /// Width an element occupies to the LEFT of its own origin, in pixels.
   ///
   /// An accidental is drawn BEFORE its notehead, so the space it needs belongs
@@ -3199,7 +3216,7 @@ class LayoutEngine {
       final glyph = _effectiveAccidentalGlyph(element);
       if (glyph == null) return 0.0;
       // SMuFL advises 0.25-0.3 staff spaces between accidental and notehead.
-      return (_accidentalAdvanceWidth(glyph) + 0.3) * staffSpace;
+      return (_noteAccidentalWidth(element, glyph) + 0.3) * staffSpace;
     }
     if (element is Rest) {
       // A rest is DRAWN CENTRED on its origin (`RestRenderer` passes
@@ -3321,7 +3338,7 @@ class LayoutEngine {
       final accGlyph = _effectiveAccidentalGlyph(element);
       if (accGlyph != null) {
         // SMuFL advises 0.25-0.3 staff spaces between accidental and notehead.
-        width += (_accidentalAdvanceWidth(accGlyph) + 0.3) * staffSpace;
+        width += (_noteAccidentalWidth(element, accGlyph) + 0.3) * staffSpace;
       }
       // Augmentation dots sit to the right of the notehead (DotRenderer: first
       // dot at centre + 1.0 SS, each further +0.6 SS), extending ~0.7 SS past

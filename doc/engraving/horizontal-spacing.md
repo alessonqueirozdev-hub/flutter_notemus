@@ -66,19 +66,21 @@ denser than a passage of crotchets, but not twice as dense (Gould; Gourlay's
 
 | constant | default | meaning |
 |---|---:|---|
-| `quarterSpace` | 3.0 | a crotchet's distance when it is the shortest value |
+| `quarterSpace` | 2.9 | a crotchet's distance when it is the shortest value |
 | `shortestHalvingRatio` | 0.76 | factor on the shortest value's space per halving |
 
 What that gives:
 
 | shortest value | semiquaver | quaver | crotchet | minim | semibreve |
 |---|---:|---:|---:|---:|---:|
-| semiquaver | 1.73 | 2.45 | 3.47 | 4.90 | 6.93 |
-| quaver | | 2.28 | 3.22 | 4.56 | 6.45 |
-| crotchet | | | 3.00 | 4.24 | 6.00 |
+| semiquaver | 1.68 | 2.37 | 3.35 | 4.74 | 6.70 |
+| quaver | | 2.20 | 3.12 | 4.41 | 6.23 |
+| crotchet | | | 2.90 | 4.10 | 5.80 |
 
-With semiquavers present, a crotchet takes about 3½ spaces, a minim about 5
-and a semibreve about 7, which is the scale of Gould's spacing table; the
+With semiquavers present, a crotchet takes about 3⅓ spaces, a minim about 4¾
+and a semibreve about 6¾: the scale of Gould's spacing table, a little
+tighter, which the engraving bench chose between two literature-sized
+variants (a crotchet of 3.0 and of 2.9 when it is the shortest value). The
 quaver-only and crotchet-only rows are tighter because the shortest value
 sets the scale.
 
@@ -95,9 +97,12 @@ distance:
 
 - **Accidentals and displaced noteheads.** The ink an event draws to the left
   of its origin (accidental columns, a chord's displaced head, half a rest)
-  must clear the ink of the previous event by `noteClearance` (0.5). A sharp
+  must clear the ink of the previous event by `noteClearance` (0.4). A sharp
   in front of a crotchet in a crotchet passage fits in the crotchet's space
   and costs nothing; a sharp in a run of semiquavers widens that one step.
+  In a squeezed system the clearance shrinks with the scale, never below
+  `minGap` (0.25): tight spacing may bring notes closer than is
+  comfortable, never into contact.
 - **Dots** belong to the dotted note's own width; the dotted value's longer
   duration already gives it more space, and the floor above keeps the dot
   clear of the next note.
@@ -111,9 +116,13 @@ distance:
   a syllable is wider than the notes' space, only that step widens; the rest
   of the system keeps its spacing. A syllable on the last note of a bar stays
   0.25 clear of the barline, and a syllable on the first note of a bar takes
-  the room it needs after the barline.
+  the room it needs after the barline. A syllable followed by a note
+  without one (a melisma) keeps 0.15 clear of that note's head.
 - **Tuplets** are on the same law: each tuplet note gets the distance of its
-  sounding duration (a triplet quaver lasts 1/12), with the same ink floor.
+  sounding duration (a triplet quaver lasts 1/12). Where the narrowest tuplet
+  note of a bar would come closer than a notehead plus the clearance, every
+  tuplet note of that bar is widened by one factor, so the proportions inside
+  and between the groups hold (the rule `TupletGrid` already followed).
 
 Clefs, key and time signatures in the middle of a bar, barlines and the
 opening block of a system are not durations; they sit in the space between
@@ -158,10 +167,12 @@ width measured at two scales, a system's scale is what makes it exactly as
 wide as the line, and badness grows with the cube of the distance from the
 ideal scale.
 
-- **Ideal 1.0, minimum 0.8, stretch tolerance 1.6.** The new law's natural
+- **Ideal 1.0, minimum 0.7, stretch tolerance 1.6.** The new law's natural
   spacing is the ideal (the legacy law needed an ideal of 0.85 because its
-  natural spacing was wide). Below 0.8 the ink floors carry most of the width
-  and the linear model stops predicting it.
+  natural spacing was wide). Each measure's elastic width is measured at
+  scales 1 and 0.8 (the legacy law used 0.5): at 0.5 the ink floors already
+  carry most of the width and the elastic part measured there underestimates
+  what a system really gives between 0.7 and 1.
 - **The reference of each system.** The score is measured once, as one line
   against the shortest value of the whole score. A system whose own shortest
   value is longer is laid out more tightly: its elastic width is
@@ -170,7 +181,10 @@ ideal scale.
   that width for every candidate system.
 - **No lonely last bar.** A last system of a single measure costs 10⁶
   demerits when the piece has more than one measure, so the breaker moves a
-  measure down unless that would make a system impossible.
+  measure down unless that would make a system impossible. When the last
+  system turns out too wide once laid out, it is split in front of its last
+  two measures, not its last one. An encoded system break (`<print
+  new-system>`, MEI `<sb>`) in front of the last measure is still honoured.
 - **Never wider than the page.** A system that is still too wide after
   layout is squeezed further (to 0.4) and, failing that, gives its last
   measure to the next system; only a single measure wider than the line can
