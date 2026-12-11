@@ -59,6 +59,17 @@ const List<String> _serifFontCandidates = [
 bool textFontAvailable = false;
 bool serifFontAvailable = false;
 
+/// The font files [loadNotemusFonts] registered, by family, in registration
+/// order: what a pure-Dart measurer needs to see the fonts `TextPainter` sees.
+final Map<String, List<String>> notemusTestFontFiles = {};
+
+Future<void> _register(String family, String path, Uint8List bytes) async {
+  final loader = FontLoader(family)
+    ..addFont(Future.value(ByteData.sublistView(bytes)));
+  await loader.load();
+  (notemusTestFontFiles[family] ??= []).add(path);
+}
+
 /// Loads Bravura (from the package asset on disk), a best-effort text font, and
 /// SMuFL metadata exactly once. Safe to call from every `setUpAll`.
 Future<void> loadNotemusFonts() async {
@@ -75,9 +86,7 @@ Future<void> loadNotemusFonts() async {
     // as a guard for R4: if any renderer still used a bare 'Bravura', its glyphs
     // would render as .notdef boxes in the goldens.
     {
-      final loader = FontLoader('packages/flutter_notemus/Bravura')
-        ..addFont(Future.value(ByteData.view(bytes.buffer)));
-      await loader.load();
+      await _register('packages/flutter_notemus/Bravura', file.path, bytes);
     }
 
     // Best-effort real text font (for lyrics / tempo / word dynamics). Without
@@ -98,9 +107,7 @@ Future<void> loadNotemusFonts() async {
           'Century Schoolbook',
           'Edwin',
         ]) {
-          final loader = FontLoader(family)
-            ..addFont(Future.value(ByteData.view(tb.buffer)));
-          await loader.load();
+          await _register(family, path, tb);
         }
         textFontAvailable = true;
         break;
@@ -116,9 +123,7 @@ Future<void> loadNotemusFonts() async {
         'Greciliae',
         'packages/flutter_notemus/Greciliae',
       ]) {
-        final loader = FontLoader(family)
-          ..addFont(Future.value(ByteData.view(gb.buffer)));
-        await loader.load();
+        await _register(family, greciliae.path, gb);
       }
     }
 
@@ -133,9 +138,7 @@ Future<void> loadNotemusFonts() async {
           'Georgia',
           'Times New Roman',
         ]) {
-          final loader = FontLoader(family)
-            ..addFont(Future.value(ByteData.view(sb.buffer)));
-          await loader.load();
+          await _register(family, path, sb);
         }
         serifFontAvailable = true;
         break;
