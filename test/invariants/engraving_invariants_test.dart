@@ -91,9 +91,13 @@ void main() {
         width: width,
       ).layout().map((p) => p.position.dx).reduce(math.max);
 
+      // The shortest-relative law already sets semiquavers close (1.68
+      // spaces apart against a 1.18-space head), so there is less to take
+      // out than under the legacy law (which reached 0.85); the floor is a
+      // notehead plus a quarter space of white.
       expect(
         squeezed,
-        lessThan(natural * 0.85),
+        lessThan(natural * 0.9),
         reason: 'F-05: the engine used to apply no compression at all.',
       );
       // It cannot go below the collision floor, and that is correct: past that

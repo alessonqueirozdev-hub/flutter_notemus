@@ -37,6 +37,8 @@ class MeasureSpan {
     this.systemStart = 0.0,
     this.systemEnd = 0.0,
     this.breakBefore = false,
+    this.shortest = 0.0,
+    this.reference = 0.0,
   });
 
   /// Derives the model from the measure's width at two spacing scales:
@@ -51,6 +53,8 @@ class MeasureSpan {
     double systemStart = 0.0,
     double systemEnd = 0.0,
     bool breakBefore = false,
+    double shortest = 0.0,
+    double reference = 0.0,
   }) {
     assert(compressedScale < 1.0, 'compressedScale must be below 1');
     final elastic = math.max(
@@ -63,8 +67,20 @@ class MeasureSpan {
       systemStart: systemStart,
       systemEnd: systemEnd,
       breakBefore: breakBefore,
+      shortest: shortest,
+      reference: reference,
     );
   }
+
+  /// Shortest value in the measure, in whole notes (0 when unknown). With a
+  /// spacing law relative to the shortest value of the SYSTEM, the system a
+  /// measure lands in decides its width: see
+  /// [SystemBreakerOptions.referenceExponent].
+  final double shortest;
+
+  /// Shortest value, in whole notes, [elastic] was measured against (0 when
+  /// the width does not depend on it).
+  final double reference;
 
   /// Width that does not change with the spacing scale.
   final double fixed;
@@ -104,6 +120,8 @@ class SystemBreakerOptions {
     this.raggedLast = true,
     this.optimalLimit = 20000,
     this.greedyScale = 0.85,
+    this.referenceExponent = 0.0,
+    this.shortLastPenalty = 0.0,
   }) : assert(minimumScale > 0 && minimumScale < idealScale),
        assert(stretchTolerance > idealScale);
 
@@ -142,6 +160,17 @@ class SystemBreakerOptions {
   /// The spacing scale the greedy fallback fills systems to: it adds measures
   /// while the system still fits at this scale or looser.
   final double greedyScale;
+
+  /// How the elastic width of a measure depends on the shortest value of the
+  /// system it lands in: it is `elastic * (reference / s) ^ referenceExponent`
+  /// for a system whose shortest value is `s` (see [MeasureSpan.shortest] and
+  /// [MeasureSpan.reference]). 0 (the default) ignores it.
+  final double referenceExponent;
+
+  /// Demerits added when the LAST system holds a single measure although the
+  /// piece has more than one: a piece should not end with a lonely bar.
+  /// 0 (the default) adds none.
+  final double shortLastPenalty;
 }
 
 /// One system chosen by [SystemBreaker]: measures [start]..[end] inclusive,
@@ -193,17 +222,46 @@ abstract final class SystemBreaker {
     List<MeasureSpan> measures,
     int start,
     int end,
-    double width,
-  ) {
+    double width, {
+    SystemBreakerOptions options = const SystemBreakerOptions(),
+  }) {
     var fixed =
         (start > 0 ? measures[start].systemStart : 0.0) +
         measures[end].systemEnd;
-    var elastic = 0.0;
     for (var i = start; i <= end; i++) {
       fixed += measures[i].fixed;
-      elastic += measures[i].elastic;
     }
-    return _scale(fixed, elastic, width);
+    return _scale(fixed, elasticOf(measures, start, end, options), width);
+  }
+
+  /// Elastic width of measures [start]..[end] laid out as one system: the
+  /// sum of their [MeasureSpan.elastic], corrected for the shortest value of
+  /// the system when [SystemBreakerOptions.referenceExponent] is set.
+  static double elasticOf(
+    List<MeasureSpan> measures,
+    int start,
+    int end,
+    SystemBreakerOptions options,
+  ) {
+    final g = options.referenceExponent;
+    var shortest = double.infinity;
+    if (g > 0) {
+      for (var i = start; i <= end; i++) {
+        final m = measures[i].shortest;
+        if (m > 0 && m < shortest) shortest = m;
+      }
+    }
+    var elastic = 0.0;
+    for (var i = start; i <= end; i++) {
+      elastic +=
+          measures[i].elastic * _referenceFactor(measures[i], shortest, g);
+    }
+    return elastic;
+  }
+
+  static double _referenceFactor(MeasureSpan span, double shortest, double g) {
+    if (g <= 0 || !shortest.isFinite || span.reference <= 0) return 1.0;
+    return math.pow(span.reference / shortest, g).toDouble();
   }
 
   static double _scale(double fixed, double elastic, double width) {
@@ -230,12 +288,26 @@ abstract final class SystemBreaker {
       return greedy(measures, width, options: options);
     }
 
-    // Prefix sums: the measures [i, j) cost fixed[j] - fixed[i] etc.
+    // Prefix sums: the measures [i, j) cost fixed[j] - fixed[i] etc. With a
+    // reference exponent g, a measure's elastic width in a system whose
+    // shortest value is s is `elastic * reference^g * s^-g`, so the prefix
+    // sum holds `elastic * reference^g` and the system multiplies by s^-g.
+    final g = options.referenceExponent;
     final fixedSum = List<double>.filled(n + 1, 0.0);
     final elasticSum = List<double>.filled(n + 1, 0.0);
+    final weightedSum = List<double>.filled(n + 1, 0.0);
+    final unweightedSum = List<double>.filled(n + 1, 0.0);
     for (var i = 0; i < n; i++) {
       fixedSum[i + 1] = fixedSum[i] + measures[i].fixed;
       elasticSum[i + 1] = elasticSum[i] + measures[i].elastic;
+      final m = measures[i];
+      weightedSum[i + 1] =
+          weightedSum[i] +
+          (g > 0 && m.reference > 0
+              ? m.elastic * math.pow(m.reference, g)
+              : 0.0);
+      unweightedSum[i + 1] =
+          unweightedSum[i] + (g > 0 && m.reference > 0 ? 0.0 : m.elastic);
     }
 
     const classes = 4;
@@ -250,19 +322,35 @@ abstract final class SystemBreaker {
       final isLast = j == n;
       // Candidate systems [i, j), widest last: walk the start leftwards until
       // the system no longer fits at the minimum scale.
+      var shortest = double.infinity;
       for (var i = j - 1; i >= 0; i--) {
         final fixed =
             fixedSum[j] -
             fixedSum[i] +
             (i > 0 ? measures[i].systemStart : 0.0) +
             measures[j - 1].systemEnd;
-        final elastic = elasticSum[j] - elasticSum[i];
+        final m = measures[i].shortest;
+        if (m > 0 && m < shortest) shortest = m;
+        var elastic = elasticSum[j] - elasticSum[i];
+        if (g > 0 && shortest.isFinite) {
+          // Spans measured without a reference keep their own elastic width.
+          elastic =
+              unweightedSum[j] -
+              unweightedSum[i] +
+              (weightedSum[j] - weightedSum[i]) *
+                  math.pow(shortest, -g).toDouble();
+        }
         final scale = _scale(fixed, elastic, width);
         final single = j - i == 1;
         if (scale < options.minimumScale && !single) break;
 
         final fit = _fitness(scale, isLast, options);
-        final lineDemerits = math.pow(options.linePenalty + fit.badness, 2);
+        var lineDemerits = math
+            .pow(options.linePenalty + fit.badness, 2)
+            .toDouble();
+        if (isLast && single && n > 1) {
+          lineDemerits += options.shortLastPenalty;
+        }
         for (var c = 0; c < classes; c++) {
           final previous = best[i * classes + c];
           if (previous == double.infinity) continue;
@@ -316,20 +404,17 @@ abstract final class SystemBreaker {
     var start = 0;
     while (start < n) {
       var fixed = (start > 0 ? measures[start].systemStart : 0.0);
-      var elastic = 0.0;
       var end = start;
       fixed += measures[start].fixed;
-      elastic += measures[start].elastic;
       while (end + 1 < n && !measures[end + 1].breakBefore) {
         final nextFixed = fixed + measures[end + 1].fixed;
-        final nextElastic = elastic + measures[end + 1].elastic;
+        final nextElastic = elasticOf(measures, start, end + 1, options);
         final closing = measures[end + 1].systemEnd;
         if (_scale(nextFixed + closing, nextElastic, width) <
             options.greedyScale) {
           break;
         }
         fixed = nextFixed;
-        elastic = nextElastic;
         end++;
       }
       lines.add(_line(measures, start, end, width, end == n - 1, options));
@@ -346,7 +431,7 @@ abstract final class SystemBreaker {
     bool isLast,
     SystemBreakerOptions options,
   ) {
-    var scale = scaleFor(measures, start, end, width);
+    var scale = scaleFor(measures, start, end, width, options: options);
     final overfull = scale < options.minimumScale;
     if (isLast && options.raggedLast) scale = math.min(scale, 1.0);
     if (scale == double.infinity) scale = 1.0;

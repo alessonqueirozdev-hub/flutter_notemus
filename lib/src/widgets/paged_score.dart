@@ -24,6 +24,7 @@ import 'package:notemus_core/notemus_core.dart'
 import '../../core/core.dart';
 import '../interaction/score_taps.dart';
 import '../playback/playback_plan.dart';
+import '../layout/spacing/spacing.dart' show SpacingPreferences;
 import '../rendering/grand_staff_painter.dart';
 import '../rendering/score_pages.dart';
 import '../smufl/smufl_metadata_loader.dart';
@@ -161,6 +162,10 @@ class PagedScoreView extends StatefulWidget {
   /// layout on pages of [pageSize].
   final PageFormat? pageFormat;
 
+  /// Horizontal spacing. Null is `SpacingPreferences.normal`;
+  /// `SpacingPreferences.legacy` keeps the spacing of the 3.x releases.
+  final SpacingPreferences? spacingPreferences;
+
   const PagedScoreView({
     super.key,
     required this.score,
@@ -176,6 +181,7 @@ class PagedScoreView extends StatefulWidget {
     this.followPlayback = true,
     this.controller,
     this.pageFormat,
+    this.spacingPreferences,
   }) : assert(pageMargin >= 0),
        assert(staffSpace > 0);
 
@@ -282,6 +288,7 @@ class _PagedScoreViewState extends State<PagedScoreView> {
       widget.verticalSpacing,
       widget.theme,
       widget.pageFormat,
+      widget.spacingPreferences,
     );
     if (_painter != null && key == _painterKey) return;
     final format = widget.pageFormat;
@@ -291,6 +298,7 @@ class _PagedScoreViewState extends State<PagedScoreView> {
         metadata: _metadata,
         format: format,
         theme: widget.theme,
+        spacingPreferences: widget.spacingPreferences,
       );
       _engraved = engraved;
       _painter = engraved.painter;
@@ -320,6 +328,7 @@ class _PagedScoreViewState extends State<PagedScoreView> {
       theme: widget.theme,
       availableWidth: widget.pageSize.width - 2 * widget.pageMargin,
       staffGap: widget.staffGap,
+      spacingPreferences: widget.spacingPreferences,
       verticalSpacing: widget.verticalSpacing,
     );
     _painter = painter;

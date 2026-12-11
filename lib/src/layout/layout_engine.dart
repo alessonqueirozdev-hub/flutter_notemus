@@ -376,6 +376,7 @@ class LayoutEngine {
     bool continuesAfter = false,
     spacing.SpacingPreferences? spacingPreferences,
     double spacingScale = 1.0,
+    double? spacingReference,
   }) : _core = core.LayoutEngine(
          staff,
          availableWidth: availableWidth,
@@ -387,6 +388,7 @@ class LayoutEngine {
          spacingPreferences: spacingPreferences,
          textMeasurer: const FlutterTextMeasurer(),
          spacingScale: spacingScale,
+         spacingReference: spacingReference,
        ) {
     _register();
   }
@@ -715,6 +717,24 @@ class LayoutEngine {
   /// value at or above [TupletGrid.minimumSlotSpaces], which makes the scale
   /// exactly 1.0 — the raw law, untouched.
   Map<Tuplet, double> get tupletContextFloor => _core.tupletContextFloor;
+
+  /// See the core `LayoutEngine.tupletSlotWidths`: the slot widths every
+  /// tuplet was laid out with, for `TupletRenderer` to draw from. Empty under
+  /// the legacy spacing law.
+  Map<Tuplet, List<double>> get tupletSlotWidths => _core.tupletSlotWidths;
+
+  /// See the core `LayoutEngine.spacingPreferences`.
+  spacing.SpacingPreferences get spacingPreferences => _core.spacingPreferences;
+
+  /// See the core `LayoutEngine.spacingReference`.
+  double? get spacingReference => _core.spacingReference;
+
+  /// See the core `LayoutEngine.effectiveSpacingReference`.
+  double get effectiveSpacingReference => _core.effectiveSpacingReference;
+
+  /// See the core `LayoutEngine.shortestDurationIn`.
+  static double shortestDurationIn(Iterable<Measure> measures) =>
+      core.LayoutEngine.shortestDurationIn(measures);
 
   List<PositionedElement> layout() {
     final twins = _twins..clear();

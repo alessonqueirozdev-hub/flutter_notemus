@@ -23,7 +23,6 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_notemus/flutter_notemus.dart';
-import 'package:flutter_notemus/src/layout/spacing/spacing_preferences.dart';
 import 'package:flutter_notemus/src/layout/tuplet_grid.dart';
 
 import '../support/ink_probe.dart';

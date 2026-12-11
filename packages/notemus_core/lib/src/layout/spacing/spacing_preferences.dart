@@ -6,6 +6,26 @@ library;
 
 import 'spacing_model.dart';
 
+/// The rhythmic spacing law the layout engine applies.
+///
+/// See `doc/engraving/horizontal-spacing.md` for the rules and the
+/// literature they come from.
+enum SpacingLaw {
+  /// The law of the 3.x releases: a gap of `3.5 * sqrt(duration / quarter)`
+  /// staff spaces AFTER each note's own width, plus every accidental, lyric
+  /// overhang and optical correction added on top, 3 spaces before each
+  /// barline and 2.5 after it. Kept so an app that depends on the old look
+  /// can ask for it ([SpacingPreferences.legacy]).
+  legacy,
+
+  /// Distance from one onset to the next as a function of the duration,
+  /// relative to the shortest value in the system (Gould, Ross, Gourlay).
+  /// Accidentals, dots, grace notes and lyrics only add room where the
+  /// duration's own distance cannot hold them, so equal durations get equal
+  /// space. The default.
+  shortestRelative,
+}
+
 /// Preferences globais de spacing
 ///
 /// Use this class for controlar o comportamento of the spacing engine
@@ -88,6 +108,47 @@ class SpacingPreferences {
   /// - `0.2 - 0.3`: Pronunciado
   final double compoundMeterPulseSpacing;
 
+  /// Which rhythmic law the layout uses. [SpacingLaw.shortestRelative] by
+  /// default; [SpacingLaw.legacy] reproduces the 3.x spacing exactly.
+  final SpacingLaw law;
+
+  /// [SpacingLaw.shortestRelative]: distance, in staff spaces, from one
+  /// quarter note to the next when the quarter is the shortest value in the
+  /// system. Every other distance derives from it (see [shortestHalvingRatio]
+  /// and [model]).
+  final double quarterSpace;
+
+  /// [SpacingLaw.shortestRelative]: factor on the space of the SHORTEST value
+  /// each time that value halves. With a quarter as the shortest value it
+  /// gets [quarterSpace]; with a quaver as the shortest value the quaver gets
+  /// `quarterSpace * shortestHalvingRatio`, with a semiquaver
+  /// `quarterSpace * shortestHalvingRatio²`, and so on. Longer values then
+  /// grow from the shortest one by [model] (`sqrt(d / shortest)` by default,
+  /// a factor of √2 per doubling).
+  final double shortestHalvingRatio;
+
+  /// [SpacingLaw.shortestRelative]: least white space, in staff spaces,
+  /// between the ink of two neighbouring events (notehead to notehead,
+  /// notehead to accidental). Below this the duration's distance is widened.
+  final double noteClearance;
+
+  /// [SpacingLaw.shortestRelative]: least white space, in staff spaces,
+  /// between two lyric syllables (a syllable's hyphen counts as its ink).
+  final double lyricClearance;
+
+  /// [SpacingLaw.shortestRelative]: space, in staff spaces, from a barline to
+  /// the ink of the first event of the next measure.
+  final double barlineSpaceAfter;
+
+  /// [SpacingLaw.shortestRelative]: extra distance, in staff spaces, a
+  /// barline adds between the last event of a measure and the first event of
+  /// the next, on top of the last event's own duration distance.
+  final double barlineAllowance;
+
+  /// [SpacingLaw.shortestRelative]: least space, in staff spaces, between the
+  /// ink of the last event of a measure and its barline.
+  final double barlineSpaceBefore;
+
   const SpacingPreferences({
     this.model = SpacingModel.squareRoot,
     this.spacingFactor = 1.5,
@@ -98,7 +159,44 @@ class SpacingPreferences {
     this.restSpacingRatio = 0.8,
     this.allowSymbolOverlap = false,
     this.compoundMeterPulseSpacing = 0.15,
+    this.law = SpacingLaw.shortestRelative,
+    this.quarterSpace = defaultQuarterSpace,
+    this.shortestHalvingRatio = defaultShortestHalvingRatio,
+    this.noteClearance = defaultNoteClearance,
+    this.lyricClearance = defaultLyricClearance,
+    this.barlineSpaceAfter = defaultBarlineSpaceAfter,
+    this.barlineAllowance = defaultBarlineAllowance,
+    this.barlineSpaceBefore = defaultBarlineSpaceBefore,
   });
+
+  /// Default [quarterSpace].
+  static const double defaultQuarterSpace = 2.9;
+
+  /// Default [shortestHalvingRatio].
+  static const double defaultShortestHalvingRatio = 0.76;
+
+  /// Default [noteClearance].
+  static const double defaultNoteClearance = 0.4;
+
+  /// Default [lyricClearance].
+  static const double defaultLyricClearance = 0.6;
+
+  /// Default [barlineSpaceAfter].
+  static const double defaultBarlineSpaceAfter = 1.2;
+
+  /// Default [barlineAllowance].
+  static const double defaultBarlineAllowance = 1.0;
+
+  /// Default [barlineSpaceBefore].
+  static const double defaultBarlineSpaceBefore = 0.9;
+
+  /// The spacing of the 3.x releases, bit for bit ([SpacingLaw.legacy]).
+  static const SpacingPreferences legacy = SpacingPreferences(
+    law: SpacingLaw.legacy,
+  );
+
+  /// Whether this is the [SpacingLaw.legacy] law.
+  bool get isLegacy => law == SpacingLaw.legacy;
 
   /// Preferences for music compacta (economizar space)
   static const SpacingPreferences compact = SpacingPreferences(
@@ -144,6 +242,14 @@ class SpacingPreferences {
     double? restSpacingRatio,
     bool? allowSymbolOverlap,
     double? compoundMeterPulseSpacing,
+    SpacingLaw? law,
+    double? quarterSpace,
+    double? shortestHalvingRatio,
+    double? noteClearance,
+    double? lyricClearance,
+    double? barlineSpaceAfter,
+    double? barlineAllowance,
+    double? barlineSpaceBefore,
   }) {
     return SpacingPreferences(
       model: model ?? this.model,
@@ -156,6 +262,14 @@ class SpacingPreferences {
       allowSymbolOverlap: allowSymbolOverlap ?? this.allowSymbolOverlap,
       compoundMeterPulseSpacing:
           compoundMeterPulseSpacing ?? this.compoundMeterPulseSpacing,
+      law: law ?? this.law,
+      quarterSpace: quarterSpace ?? this.quarterSpace,
+      shortestHalvingRatio: shortestHalvingRatio ?? this.shortestHalvingRatio,
+      noteClearance: noteClearance ?? this.noteClearance,
+      lyricClearance: lyricClearance ?? this.lyricClearance,
+      barlineSpaceAfter: barlineSpaceAfter ?? this.barlineSpaceAfter,
+      barlineAllowance: barlineAllowance ?? this.barlineAllowance,
+      barlineSpaceBefore: barlineSpaceBefore ?? this.barlineSpaceBefore,
     );
   }
 }
