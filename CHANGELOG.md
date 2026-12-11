@@ -22,6 +22,39 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - The engraving bench has a twelfth layer, `harmony`, for chord symbols
   (Verovio's `harm`).
 
+### Changed — vertical spacing follows the ink
+
+- The distance between the staves of a system, and between systems, is no
+  longer fixed: it is the least distance for the pair (`VerticalSpacing`:
+  7 staff spaces of clear room by default, as before, with separate values
+  for a grand staff, a bracketed group and two parts, and 6 between systems),
+  grown until the lowest ink of the upper staff, its dynamics, lyrics and text
+  below included, clears the highest ink of the lower staff and its marks
+  above. The two are compared column by column along their outlines, so a
+  single high note does not push a whole system apart. Music that fits in the
+  old distances is laid out exactly as before. See
+  `doc/engraving/vertical-spacing.md`.
+- The marks are placed into an open gap on a measuring pass in the painter's
+  constructor, and the first paint replays that pass instead of drawing again:
+  layout plus first paint is no slower, every repaint is much faster, the
+  layout alone is about three times slower. `VerticalSpacing.fixed()` (or an
+  explicit `staffGap`) keeps the fixed geometry for layouts that are not
+  painted.
+- `ScorePages` stacks systems on a page by their facing outlines, marks
+  included, and the rasterizer and `PagedScoreView` follow systems of
+  different heights.
+
+### Added — vertical spacing API
+
+- `GrandStaffPainter(verticalSpacing:)`, `GrandStaff(verticalSpacing:)`,
+  `PagedScoreView(verticalSpacing:)`; `GrandStaffPainter.systemContours`,
+  `systemBlockTop`; `GrandStaffLayoutTimings.verticalSpacingMs`. See the
+  `notemus_core` changelog for `VerticalSpacing`, `VerticalContour`,
+  `PageFormat.verticalSpacing` and the page planner.
+- Engraving bench: `--vertical fixed|adaptive`, pages at an A4-equivalent
+  format, total music height for both engines, and collisions between
+  elements of two different staves.
+
 ### Added — beamed chords
 
 - Chords are beamed: an eighth-note chord is a beat of its beam group, with

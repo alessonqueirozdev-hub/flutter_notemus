@@ -879,7 +879,54 @@ class _Bench {
     metadata: metadata,
     theme: themeFor(layer),
     availableWidth: width,
+    verticalSpacing: config['verticalSpacing'] == 'fixed'
+        ? const core.VerticalSpacing.fixed()
+        : null,
   );
+
+  /// Pages the systems of [painter] fill at the bench's page height with the
+  /// default `PageFormat` gaps, stacked as `ScorePages` stacks them.
+  int pageCount(GrandStaffPainter painter) {
+    final height = (config['pageHeightSp'] as num?)?.toDouble() ?? 159.4;
+    final systems = <core.SystemExtent>[];
+    for (var i = 0; i < painter.systemCount; i++) {
+      final extent = painter.systemExtent(i);
+      final contours = painter.systemContours(i);
+      systems.add(
+        core.SystemExtent(
+          above: extent.above / staffSpace,
+          staffSpan: extent.staffSpan / staffSpace,
+          below: extent.below / staffSpace,
+          pageBreakBefore: painter.systemStartsPage(i),
+          topContour: contours == null
+              ? null
+              : [for (final v in contours.above) v / staffSpace],
+          bottomContour: contours == null
+              ? null
+              : [for (final v in contours.below) v / staffSpace],
+          contourResolution: contours == null
+              ? 0.25
+              : contours.resolution / staffSpace,
+        ),
+      );
+    }
+    return core.PagePlanner.plan(
+      systems,
+      const core.PageFormat(),
+      pageHeight: height,
+    ).pageCount;
+  }
+
+  /// Top line of the first system to the bottom line of the last, in staff
+  /// spaces.
+  double musicHeight(GrandStaffPainter painter) {
+    final n = painter.systemCount;
+    if (n == 0) return 0.0;
+    return (painter.systemTopLineY(n - 1) +
+            painter.systemExtent(n - 1).staffSpan -
+            painter.systemTopLineY(0)) /
+        staffSpace;
+  }
 
   Future<Map<String, Object?>> benchOne(Map<String, Object?> entry) async {
     final id = entry['id']! as String;
@@ -933,8 +980,11 @@ class _Bench {
       'fitting': t.fittingMs,
       'finishing': t.finishingMs,
       'hidingEmptyStaves': t.hidingEmptyStavesMs,
+      'verticalSpacing': t.verticalSpacingMs,
     };
     result['systems'] = painter.systemCount;
+    result['pages'] = pageCount(painter);
+    result['musicHeightSp'] = musicHeight(painter);
     // Part (staff group) and staff within it of every score-wide staff.
     final staffParts = <List<int>>[];
     for (var g = 0; g < score.staffGroups.length; g++) {

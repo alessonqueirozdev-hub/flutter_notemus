@@ -40,6 +40,20 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - `tool/chord_symbol_census.dart` counts the chord symbols of a corpus, the
   imported ones and the ones that survive a round trip per format.
 
+### Added — vertical spacing
+
+- `VerticalSpacing`: least distances between staves (grand staff, bracketed
+  group, two parts) and systems, and the clear room kept between the ink of
+  two staves; `VerticalSpacing.fixed()` for the fixed spacing used before.
+  `PageFormat.verticalSpacing` (adaptive by default).
+- `VerticalContour` and `VerticalContour.clearance`: the top or bottom outline
+  of a staff's ink, and the distance at which two outlines clear.
+- `InkProfile.topContour`, `bottomContour`, `columnCount`.
+- `SystemExtent.topContour`, `bottomContour`, `contourResolution`;
+  `PagePlanner.separation`. With outlines the planner stacks two systems by
+  them (never further apart than by their boxes); without, by their boxes as
+  before.
+
 ### Added — beamed chords
 
 - `BeamGrouper` beams chords like notes; `BeamGrouper.chordBeamKey` names the
