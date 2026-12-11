@@ -10,6 +10,7 @@
 
 import '../../core/core.dart';
 import 'import_guard.dart';
+import 'lilypond_exporter.dart' show lyChordSymbolFromChordMode;
 import 'lilypond_syntax.dart';
 import 'parser_support.dart' show repeatTypeFromText;
 
@@ -243,10 +244,11 @@ class _AddLyrics extends _M {
   final List<_Lyrics> lyrics;
 }
 
-/// A chord name: its symbol, or null for a rest or skip.
+/// A chord name: a [ChordSymbol] (or a [HarmonicLabel] the exporter marked
+/// as analysis), or null for a skip.
 class _ChordName {
-  _ChordName(this.symbol, this.dur);
-  final String? symbol;
+  _ChordName(this.element, this.dur);
+  final MusicalElement? element;
   final _Dur dur;
 }
 
@@ -1878,6 +1880,8 @@ class _Parser {
   _ChordMode _chordBlock() {
     final items = <_ChordName>[];
     String? override;
+    // `%{notemus:harm%}`: the next chord is an analysis label.
+    var analysis = false;
     void block() {
       skipWs();
       if (starts(r'\')) {
@@ -1891,7 +1895,7 @@ class _Parser {
       enter();
       while (true) {
         skipWs();
-        takeMagic();
+        if (takeMagic().contains('harm')) analysis = true;
         if (atEnd) fail('unterminated chord names');
         if (starts('}')) {
           pos++;
@@ -1910,6 +1914,7 @@ class _Parser {
           final name = readWord();
           if (name == 'once') continue;
           if (name == 'override' || name == 'set') {
+            skipWs();
             final path = _propertyPath();
             skipWs();
             if (starts('=')) {
@@ -1924,6 +1929,7 @@ class _Parser {
           if (name == 'skip') {
             skipWs();
             items.add(_ChordName(null, _useDuration(_duration())));
+            analysis = false;
             continue;
           }
           final v = vars[name];
@@ -1932,14 +1938,29 @@ class _Parser {
         }
         if (starts('<')) {
           final ev = _chord() as _Ev;
-          items.add(_ChordName(override ?? '?', ev.dur));
+          final text = override ?? '?';
+          items.add(
+            _ChordName(
+              analysis ? HarmonicLabel(symbol: text) : ChordSymbol.parse(text),
+              ev.dur,
+            ),
+          );
           override = null;
+          analysis = false;
           continue;
         }
         if (_isLetter(peek)) {
           final word = _noteWord();
           if (word == 'r' || word == 's' || word == 'R') {
-            items.add(_ChordName(null, _useDuration(_duration())));
+            // A rest in chord names prints "N.C."; a skip prints nothing.
+            items.add(
+              _ChordName(
+                word == 'r' ? ChordSymbol.noChord() : null,
+                _useDuration(_duration()),
+              ),
+            );
+            override = null;
+            analysis = false;
             continue;
           }
           final root = names[word];
@@ -1961,23 +1982,39 @@ class _Parser {
             }
             modifiers = src.substring(start, pos);
           }
-          String? bass;
+          LyNoteName? bassNote;
           if (starts('/')) {
             pos++;
             if (starts('+')) pos++;
-            final b = names[_noteWord()];
-            if (b != null) {
-              bass = lyPitchName(lySteps[b.step], b.alter);
-            }
+            bassNote = names[_noteWord()];
             while (starts("'") || starts(',')) {
               pos++;
             }
           }
-          final rootName = lyPitchName(lySteps[root.step], root.alter) ?? 'c';
-          final symbol =
-              override ?? lySymbolFromChord(rootName, modifiers, bass);
+          final MusicalElement element;
+          if (analysis) {
+            final bass = bassNote == null
+                ? null
+                : lyPitchName(lySteps[bassNote.step], bassNote.alter);
+            final rootName = lyPitchName(lySteps[root.step], root.alter) ?? 'c';
+            element = HarmonicLabel(
+              symbol: override ?? lySymbolFromChord(rootName, modifiers, bass),
+            );
+          } else if (override != null) {
+            // Printed text in place of the chord: the text is the symbol.
+            element = ChordSymbol.parse(override!);
+          } else {
+            ChordStep step(LyNoteName n) =>
+                ChordStep(lySteps[n.step], n.alter.round());
+            element = lyChordSymbolFromChordMode(
+              step(root),
+              modifiers,
+              bassNote == null ? null : step(bassNote),
+            );
+          }
           override = null;
-          items.add(_ChordName(symbol, d));
+          analysis = false;
+          items.add(_ChordName(element, d));
           continue;
         }
         warn('An unreadable character in chord names was skipped.');
@@ -3099,12 +3136,8 @@ class _Builder {
         order.add(o);
         for (final c in m.items) {
           _count();
-          if (c.symbol != null) {
-            lanes.add((
-              o,
-              _Item(t, seq++, 'element', HarmonicLabel(symbol: c.symbol)),
-              'chord',
-            ));
+          if (c.element != null) {
+            lanes.add((o, _Item(t, seq++, 'element', c.element), 'chord'));
           }
           t = t + c.dur.length;
         }
@@ -3696,6 +3729,16 @@ class _Builder {
         final type = pending == null
             ? TextType.expression
             : TextType.values.asNameMap()[pending] ?? TextType.expression;
+        if (type == TextType.chord) {
+          // Files written before chord symbols went to a ChordNames lane
+          // carried them as text marked as chords.
+          return ChordSymbol.parse(
+            text,
+            placement: post.dir == '_'
+                ? TextPlacement.below
+                : TextPlacement.above,
+          );
+        }
         return MusicText(
           text: text,
           type: type,
@@ -4829,7 +4872,14 @@ class _Model {
             break;
           }
         }
-        list.insert(at, (item.time, item.data as MusicalElement));
+        var element = item.data as MusicalElement;
+        // A chord name that changes in the middle of a note stands before
+        // the next one, and says how far into the bar it belongs.
+        if (element is ChordSymbol &&
+            (at == list.length || list[at].$1 != item.time)) {
+          element = element.copyWith(offset: (item.time - start).toDouble());
+        }
+        list.insert(at, (item.time, element));
       }
       // Flags.
       var implicit = k == 0 && pickup;

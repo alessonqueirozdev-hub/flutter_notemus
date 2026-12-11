@@ -41,6 +41,40 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   onset columns 378 → 90; median CV 0.167 → 0.142; layout about 13 % slower
   on polyphonic music.
 
+### Added — chord symbols
+
+- `ChordSymbol`, a `MusicText` of `TextType.chord` (so code reading chord
+  symbols as text keeps working) with a structured reading: `root` and `bass`
+  (`ChordStep`), `kind` (`ChordKind`, the MusicXML `<kind>` vocabulary),
+  `degrees` (`ChordDegree`: added, altered, omitted), `kindText`, "no chord"
+  (`ChordSymbol.noChord`, N.C.), literal text, an `offset` in the bar for a
+  chord change in the middle of a note, and an optional `ChordShape`.
+  `ChordSymbol.parse` reads the common text spellings (`Cmaj7`, `CΔ7`,
+  `F#m7b5/E`, `G7(b9,#11)`, `C7sus4`, `C6/9`, `N.C.`); `text` is the ASCII
+  spelling it reads back; `transposed` respells root and bass.
+- `ChordSymbolTypesetter` and `ChordSymbolStyle`: how a symbol is printed
+  (runs of text and SMuFL `csym*` glyphs, the extension raised), in the
+  standard, jazz or classic signs.
+- `MarkKind.chordSymbol`: chord symbols are placed by `MarkPlacer` above the
+  expression text and below tempo and rehearsal marks, on one line per system
+  where the room allows (`MarkPlacementMetrics.alignChordSymbols`).
+  `DlCategory.chordSymbol` classifies their ink in a display list.
+- Import and export in every format that carries chord symbols: MusicXML
+  `<harmony>` (root, kind and its text, degrees, bass, `<frame>` diagrams,
+  `<offset>`; Roman numerals and functions as `HarmonicLabel`), MEI `<harm>`,
+  ABC `"G7"`, Humdrum `**mxhm`, MuseScore `<Harmony>`, Guitar Pro chords, LilyPond
+  `\chordmode` (`ChordNames`), and a `chordSymbol` element in JSON. Before,
+  MusicXML dropped them on import, and the MusicXML, MuseScore, Guitar Pro
+  and JSON exporters dropped the ones other importers read.
+- Editing: `EditSession.setChordSymbol`, `enterChordSymbol` (type a symbol
+  and move to the next event) and `chordSymbolAt`; transposing a selected
+  passage (`transposeChromatic`, `transposeDiatonic`) respells its chord
+  symbols with the notes.
+- Layout: neighbouring events that both carry a chord symbol, and the last
+  event of a bar, keep the room their symbols need.
+- `tool/chord_symbol_census.dart` counts the chord symbols of a corpus, the
+  imported ones and the ones that survive a round trip per format.
+
 ### Changed — shortest-relative horizontal spacing
 
 - `LayoutEngine` spaces with `SpacingLaw.shortestRelative` by default:

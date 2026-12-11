@@ -17,6 +17,7 @@ import 'renderers/bar_element_renderer.dart';
 import 'renderers/barline_renderer.dart';
 import 'renderers/breath_renderer.dart';
 import 'renderers/chord_renderer.dart';
+import 'renderers/chord_symbol_renderer.dart';
 import 'renderers/glyph_renderer.dart';
 import 'renderers/group_renderer.dart';
 import 'renderers/note_renderer.dart';
@@ -99,6 +100,7 @@ class StaffRenderer {
   late final OrnamentRenderer ornamentRenderer;
   late final RestRenderer restRenderer;
   late final SymbolAndTextRenderer symbolAndTextRenderer;
+  late final ChordSymbolRenderer chordSymbolRenderer;
   late final TupletRenderer tupletRenderer;
   late SlurRenderer slurRenderer; // ✅ NOVO: Renderizador profissional
 
@@ -127,6 +129,12 @@ class StaffRenderer {
 
     // Initialize all the specialized renderers
     glyphRenderer = GlyphRenderer(metadata: metadata);
+
+    chordSymbolRenderer = ChordSymbolRenderer(
+      coordinates: coordinates,
+      metadata: metadata,
+      theme: theme,
+    );
 
     ornamentRenderer = OrnamentRenderer(
       coordinates: coordinates,
@@ -456,6 +464,7 @@ class StaffRenderer {
       alignDynamics: style.alignDynamics,
       lyricsBelowDynamics: style.lyricsBelowDynamics,
       maxNudge: style.maxNudge * staffSpace,
+      alignChordSymbols: theme.chordSymbols.alignOnOneLine,
     );
   }
 
@@ -1664,6 +1673,112 @@ class StaffRenderer {
     }
   }
 
+  /// Where a chord symbol starts: over the note it is written before, or,
+  /// when it has an [ChordSymbol.offset] in the bar, at that moment of the
+  /// bar, between the notes around it in proportion to time (a chord change
+  /// in the middle of a whole note).
+  double _chordSymbolX(
+    ChordSymbol symbol,
+    PositionedElement positioned,
+    List<PositionedElement> allElements,
+    int index,
+  ) {
+    final offset = symbol.offset;
+    final measure = positioned.measureIndex;
+    if (offset == null || measure < 0) return positioned.position.dx;
+    // Never over the symbol before it in the bar: a chord change inside a
+    // note starts after the symbol at the note's onset ends.
+    var floor = double.negativeInfinity;
+    for (var i = index - 1; i >= 0; i--) {
+      final pe = allElements[i];
+      if (pe.measureIndex != measure || pe.system != positioned.system) break;
+      final e = pe.element;
+      if (e is ChordSymbol && e.offset == null && e.visible) {
+        floor =
+            pe.position.dx +
+            chordSymbolRenderer.widthOf(e) +
+            coordinates.staffSpace * 0.8;
+        break;
+      }
+    }
+    final x = _chordSymbolTimeX(positioned, allElements, offset);
+    return x < floor ? floor : x;
+  }
+
+  double _chordSymbolTimeX(
+    PositionedElement positioned,
+    List<PositionedElement> allElements,
+    double offset,
+  ) {
+    final measure = positioned.measureIndex;
+    var start = double.infinity;
+    final events = <(double, double)>[];
+    double? end;
+    for (final pe in allElements) {
+      if (pe.system != positioned.system) continue;
+      if (pe.measureIndex == measure) {
+        if (pe.onset < start) start = pe.onset;
+        final e = pe.element;
+        if (e is Note || e is Chord || e is Rest || e is Tuplet) {
+          events.add((pe.onset, pe.position.dx));
+        }
+      } else if (pe.measureIndex > measure && end == null) {
+        end = pe.position.dx;
+      }
+    }
+    if (events.isEmpty || !start.isFinite) return positioned.position.dx;
+    events.sort((a, b) => a.$1.compareTo(b.$1));
+    final target = start + offset;
+    (double, double)? before;
+    (double, double)? after;
+    for (final e in events) {
+      if (e.$1 <= target + 1e-9) {
+        before = e;
+      } else {
+        after ??= e;
+      }
+    }
+    if (before == null) return events.first.$2;
+    if ((before.$1 - target).abs() < 1e-9) return before.$2;
+    if (after == null) {
+      // After the last note of the bar: towards the barline.
+      final right = end ?? (before.$2 + coordinates.staffSpace * 4);
+      final last = events.last;
+      final barEnd = start + _measureLengthGuess(allElements, measure, start);
+      if (barEnd <= last.$1) return before.$2;
+      final t = ((target - last.$1) / (barEnd - last.$1)).clamp(0.0, 1.0);
+      return last.$2 + (right - coordinates.staffSpace - last.$2) * t;
+    }
+    final t = (target - before.$1) / (after.$1 - before.$1);
+    return before.$2 + (after.$2 - before.$2) * t;
+  }
+
+  /// The length of bar [measure] in whole notes, from the onset its next
+  /// bar starts at (or the end of its last event).
+  double _measureLengthGuess(
+    List<PositionedElement> allElements,
+    int measure,
+    double start,
+  ) {
+    var next = double.infinity;
+    var lastEnd = start;
+    for (final pe in allElements) {
+      if (pe.measureIndex > measure && pe.onset < next) next = pe.onset;
+      if (pe.measureIndex == measure) {
+        final e = pe.element;
+        final d = e is Note
+            ? e.duration.realValue
+            : e is Chord
+            ? e.duration.realValue
+            : e is Rest
+            ? e.duration.realValue
+            : 0.0;
+        if (pe.onset + d > lastEnd) lastEnd = pe.onset + d;
+      }
+    }
+    return (next.isFinite ? next : lastEnd) - start;
+  }
+
   void _renderElementBody(
     Canvas canvas,
     PositionedElement positioned,
@@ -1827,6 +1942,12 @@ class StaffRenderer {
           system: positioned.system,
           allElements: allElements,
         ),
+      );
+    } else if (element is ChordSymbol) {
+      chordSymbolRenderer.render(
+        canvas,
+        element,
+        _chordSymbolX(element, positioned, allElements, index),
       );
     } else if (element is MusicText) {
       symbolAndTextRenderer.renderMusicText(canvas, element, basePosition);

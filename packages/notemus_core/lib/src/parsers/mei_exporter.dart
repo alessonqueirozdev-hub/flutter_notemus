@@ -1569,7 +1569,20 @@ class _MeasureWriter {
         return;
       }
       if (e.type == TextType.chord) {
-        controls.add(_el('harm', {...at, 'place': place}, [XmlText(e.text)]));
+        // A chord symbol that changes in the middle of a note is anchored
+        // at its own moment; the importer puts it before the next event
+        // with that offset.
+        final offset = e is ChordSymbol ? e.offset : null;
+        final where = offset == null || offset < 0
+            ? at
+            : {
+                'staff': '$staffN',
+                'layer': '${line.number}',
+                'tstamp': _fmt(1 + offset * _unit),
+              };
+        controls.add(
+          _el('harm', {...where, 'place': place}, [XmlText(e.text)]),
+        );
         return;
       }
       controls.add(

@@ -80,6 +80,8 @@ class MuseScoreExporter {
     'Mensural, neume and tablature-only elements, Line, Cluster, '
         'AdvancedSlur, FiguredBass, HarmonicLabel and other stand-alone '
         'elements',
+    'ChordSymbol.chordShape (no FretDiagram is written) and font settings; '
+        'a kindText that spells a known quality comes back as that kind',
   ];
 
   /// Writes [score] as an uncompressed MuseScore document (`.mscx`).
@@ -1341,7 +1343,7 @@ class _MscxWriter {
     final pending = <_Item>[
       for (final a in annotations)
         if (_annotationWriter(s, m, line, a) case final write?)
-          _Item(a.onset, write),
+          _Item(_chordSymbolOnset(a.e, a.onset, length) ?? a.onset, write),
       ...line.items,
     ];
     // Stable by onset, then order.
@@ -1417,7 +1419,10 @@ class _MscxWriter {
     }
     // A first voice fills its bar.
     if (line.index == 0 && cursor < length) {
-      flushItems(cursor, inclusive: false);
+      // A chord symbol inside the last note moves the cursor back.
+      final end = cursor;
+      flushItems(end, inclusive: false);
+      moveTo(end);
       _fillWithRests(length - cursor, measureRest: line.events.isEmpty);
       cursor = length;
     }
@@ -1946,6 +1951,7 @@ class _MscxWriter {
         x.close('Tempo');
       };
     }
+    if (e is ChordSymbol) return _chordSymbolWriter(e);
     if (e is MusicText) {
       if (e.type == TextType.rehearsal) {
         return (x) {
@@ -2055,6 +2061,58 @@ class _MscxWriter {
     final rounded = (value * 1e6).roundToDouble() / 1e6;
     if (rounded == rounded.truncateToDouble()) return '${rounded.toInt()}';
     return rounded.toString();
+  }
+
+  /// A [ChordSymbol] as a `<Harmony>`: the root and bass as tonal pitch
+  /// classes and the rest of the symbol ([ChordSymbol.suffix]) as `name`,
+  /// the text MuseScore prints after the root. A symbol with no root (N.C.,
+  /// literal text) keeps its whole text in `name`. The fretted
+  /// [ChordSymbol.chordShape] is not written.
+  void Function(_Xml) _chordSymbolWriter(ChordSymbol e) {
+    final root = e.root == null
+        ? null
+        : museScoreTpc(e.root!.step, e.root!.alter);
+    final bass = e.bass == null
+        ? null
+        : museScoreTpc(e.bass!.step, e.bass!.alter);
+    final name = root == null ? e.text : e.suffix;
+    return (x) {
+      x.open('Harmony');
+      if (!e.visible) x.text('visible', 0);
+      if (e.placement == TextPlacement.below) x.text('placement', 'below');
+      x.open('harmonyInfo');
+      if (root != null) x.text('root', root);
+      if (name.isNotEmpty) x.text('name', name);
+      if (root != null && bass != null) x.text('base', bass);
+      x.close('harmonyInfo');
+      x.close('Harmony');
+    };
+  }
+
+  /// Where a chord symbol inside a note stands: its [ChordSymbol.offset]
+  /// from the start of the bar, when that falls in the bar and is not
+  /// [onset] already. MuseScore reaches it with a `<location>` back from
+  /// the end of the note.
+  static MsTime? _chordSymbolOnset(
+    MusicalElement e,
+    MsTime onset,
+    MsTime length,
+  ) {
+    if (e is! ChordSymbol) return null;
+    final offset = e.offset;
+    if (offset == null || offset < 0 || offset > length.value) return null;
+    final at = _fraction(offset);
+    return at == null || at == onset || at > length ? null : at;
+  }
+
+  /// [value] as a fraction with a denominator up to 1920 (a 128th-note
+  /// grid with triplets and quintuplets), or null when it is not one.
+  static MsTime? _fraction(double value) {
+    for (var d = 1; d <= 1920; d++) {
+      final n = (value * d).round();
+      if ((n / d - value).abs() < 1e-9) return MsTime(n, d);
+    }
+    return null;
   }
 
   /// A chord symbol's root, quality and bass as MuseScore's `harmonyInfo`.

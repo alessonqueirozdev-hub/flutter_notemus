@@ -72,7 +72,7 @@ import 'parser_support.dart';
 ///   `<octave-shift>`, `<pedal>`, `<bracket>`, `<arpeggiate>`, `<fermata>`.
 /// - Tablature (`Note.tabFret` / `Note.tabString`), `Note.alternatePitch`,
 ///   numbered [Note.slurs] (only the single unnumbered [Note.slur] is written),
-///   `<harmony>` chord symbols and figured bass.
+///   and figured bass.
 ///
 /// Parser and utilidades for MusicXML.
 class MusicXMLParser {
@@ -742,6 +742,7 @@ void _buildMeasureXml(
               );
             }
           }
+          _noteHarmonyCursors(voices[vi].elements);
           for (final element in voices[vi].elements) {
             _buildMeasureElement(
               builder,
@@ -751,6 +752,7 @@ void _buildMeasureXml(
           }
         }
       } else {
+        _noteHarmonyCursors(measure.elements);
         for (final element in measure.elements) {
           _buildMeasureElement(builder, element);
         }
@@ -845,6 +847,162 @@ void _buildTupletNotationXml(
 
 /// Dispatches one measure element to its MusicXML builder, tagging notes with
 /// [voiceNumber] when set (multi-voice).
+/// Where the exporter's cursor stands when a [ChordSymbol] is written: the
+/// onset, in whole notes from the barline, of the event it precedes.
+final Expando<double> _harmonyCursor = Expando();
+
+void _noteHarmonyCursors(List<MusicalElement> elements) {
+  var time = 0.0;
+  for (final e in elements) {
+    if (e is ChordSymbol) {
+      _harmonyCursor[e] = time;
+    } else if (e is Note || e is Rest || e is Chord || e is Tuplet) {
+      time += Measure.musicalValueOf(e);
+    } else if (e is Space) {
+      time += e.duration.realValue;
+    }
+  }
+}
+
+/// Writes a [ChordSymbol] as a MusicXML `<harmony>`: root, kind (with the
+/// spelling the source used, or ours, as `text`), bass, degrees, the chord
+/// diagram as a `<frame>`, and an `<offset>` when the symbol stands in the
+/// middle of the note the cursor is at ([cursor], whole notes).
+void _buildHarmonyXml(
+  XmlBuilder builder,
+  ChordSymbol symbol, {
+  double cursor = 0,
+}) {
+  void step(String prefix, ChordStep s) {
+    builder.element('$prefix-step', nest: s.step);
+    if (s.alter != 0) builder.element('$prefix-alter', nest: s.alter);
+  }
+
+  builder.element(
+    'harmony',
+    nest: () {
+      if (symbol.placement == TextPlacement.below) {
+        builder.attribute('placement', 'below');
+      }
+      if (!symbol.visible) builder.attribute('print-object', 'no');
+      final root = symbol.root;
+      if (root == null) {
+        // "No chord", or text that is not a chord: a kind of none, its text
+        // printed.
+        builder.element(
+          'root',
+          nest: () => builder.element('root-step', nest: 'C'),
+        );
+        builder.element(
+          'kind',
+          nest: () {
+            builder.attribute(
+              'text',
+              symbol.literal ?? symbol.kindText ?? 'N.C.',
+            );
+            builder.text('none');
+          },
+        );
+      } else {
+        builder.element('root', nest: () => step('root', root));
+        builder.element(
+          'kind',
+          nest: () {
+            var text = symbol.kindText;
+            if (text == null) {
+              final ascii = ChordSymbol.asciiKinds[symbol.kind] ?? '';
+              if (ChordSymbol.parse('C$ascii').kind == symbol.kind) {
+                text = ascii;
+              }
+            }
+            if (text != null) builder.attribute('text', text);
+            builder.text(symbol.kind.musicXml);
+          },
+        );
+        final bass = symbol.bass;
+        if (bass != null) {
+          builder.element('bass', nest: () => step('bass', bass));
+        }
+        for (final d in symbol.degrees) {
+          builder.element(
+            'degree',
+            nest: () {
+              builder.element('degree-value', nest: d.value);
+              builder.element('degree-alter', nest: d.alter);
+              builder.element(
+                'degree-type',
+                nest: switch (d.type) {
+                  ChordDegreeType.add => 'add',
+                  ChordDegreeType.alter => 'alter',
+                  ChordDegreeType.subtract => 'subtract',
+                },
+              );
+            },
+          );
+        }
+      }
+      final shape = symbol.chordShape;
+      if (shape != null && shape.stringCount > 0) {
+        _buildFrameXml(builder, shape);
+      }
+      final offset = symbol.offset;
+      if (offset != null) {
+        final ticks = ((offset - cursor) * 4 * _kDivisions).round();
+        if (ticks != 0) builder.element('offset', nest: ticks);
+      }
+    },
+  );
+}
+
+/// A [ChordShape] as a MusicXML `<frame>`: strings numbered from the
+/// highest (1), a muted string left out.
+void _buildFrameXml(XmlBuilder builder, ChordShape shape) {
+  final n = shape.stringCount;
+  final fretted = [
+    for (final f in shape.frets)
+      if (f != null && f > 0) f,
+  ];
+  final base = shape.resolvedBaseFret();
+  final span = fretted.isEmpty
+      ? 4
+      : fretted.reduce((a, b) => a > b ? a : b) - base + 1;
+  builder.element(
+    'frame',
+    nest: () {
+      builder.element('frame-strings', nest: n);
+      builder.element('frame-frets', nest: span < 4 ? 4 : span);
+      if (base > 1) builder.element('first-fret', nest: base);
+      for (var i = 0; i < n; i++) {
+        final fret = shape.frets[i];
+        if (fret == null) continue;
+        String? barre;
+        for (final b in shape.barres) {
+          if (b.fret != fret) continue;
+          if (b.firstString == i) barre = 'start';
+          if (b.lastString == i) barre = 'stop';
+        }
+        builder.element(
+          'frame-note',
+          nest: () {
+            builder.element('string', nest: n - i);
+            builder.element('fret', nest: fret);
+            final finger = i < shape.fingers.length ? shape.fingers[i] : null;
+            if (finger != null && finger > 0) {
+              builder.element('fingering', nest: finger);
+            }
+            if (barre != null) {
+              builder.element(
+                'barre',
+                nest: () => builder.attribute('type', barre!),
+              );
+            }
+          },
+        );
+      }
+    },
+  );
+}
+
 void _buildMeasureElement(
   XmlBuilder builder,
   MusicalElement element, {
@@ -864,6 +1022,8 @@ void _buildMeasureElement(
     _buildDynamicXml(builder, element);
   } else if (element is TempoMark) {
     _buildTempoXml(builder, element);
+  } else if (element is ChordSymbol) {
+    _buildHarmonyXml(builder, element, cursor: _harmonyCursor[element] ?? 0);
   } else if (element is MusicText) {
     builder.element(
       'direction',
