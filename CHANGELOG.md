@@ -22,6 +22,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - The engraving bench has a twelfth layer, `harmony`, for chord symbols
   (Verovio's `harm`).
 
+### Added — pure-Dart text layout
+
+- `notemus_core` lays out text and SMuFL glyphs from the font files
+  (`TextShaper`, `SfntTextMeasurer`, `SfntGlyphMeasurer`), the first step of
+  rendering a score to SVG and PDF without Flutter (ADR-006). The Flutter
+  rendering path is unchanged. See the `notemus_core` changelog and
+  `doc/pure-dart-text.md`.
+
 ### Changed — vertical spacing follows the ink
 
 - The distance between the staves of a system, and between systems, is no
