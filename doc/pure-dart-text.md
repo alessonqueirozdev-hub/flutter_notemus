@@ -13,7 +13,7 @@ computes them, and a test proves they match.
 | `TextShaper.shape(text, fonts, style)` | One line of text: `width`, `height`, `alphabeticBaseline`, `ascent`/`descent`/`leading`, the glyphs, and the x of every character (`charX`). |
 | `TextLayoutStyle` | `fontSize`, `height` multiplier, `letterSpacing`, `wordSpacing`, `advanceScaling`. |
 | `TextFontCollection` | Faces by family, matched by weight and slant with the CSS rules Flutter's engine uses. |
-| `SfntTextMeasurer` | A `TextMeasurer` for `LayoutEngine(textMeasurer: ...)`, measuring in the first registered family of `kNotemusTextFamilies` (`Academico`, `Century Schoolbook`, `Edwin`, `serif`), with `ApproximateTextMeasurer` when none is registered. |
+| `SfntTextMeasurer` | A `TextMeasurer` for `LayoutEngine(textMeasurer: ...)`, measuring in the first registered family of `kNotemusTextFamilies` (`Edwin`, `Academico`, `Century Schoolbook`, `serif`), with `ApproximateTextMeasurer` when none is registered. |
 | `SfntGlyphMeasurer.measure(codepoint, size)` | What a painter's one-character `TextPainter` reports for a SMuFL glyph (width, height, baseline) plus its exact ink box from the curve extrema. |
 
 What the shaper does:
@@ -83,25 +83,31 @@ the CI log of the PR that added it.
   code points in `Bravura.otf`. The core test excludes `accSagittal*` from
   the metadata comparison; the painters do not draw them.
 * **A family registered twice keeps its first face.** The golden harness
-  registers DejaVu Sans under `Academico`, `Century Schoolbook` and `Edwin`;
+  registers DejaVu Sans under every name of the text chain, the bundled
+  Edwin's included;
   a measurer must see the same file, so the parity test reads the harness's
   registrations (`notemusTestFontFiles`) instead of guessing.
 
-## The text face to ship (issue #28)
+## The text face (issue #28)
 
-The package ships no text face, so on a host without the fallback families
-every string is a `.notdef` box. The recommendation is **Edwin**:
+The package ships **Edwin** (`assets/text/`, SIL OFL 1.1) and every string is
+drawn in it: `kMusicTextFontFallback` starts with `kBundledTextFontFamily`.
+Why Edwin:
 
 * it is OFL, Century-Schoolbook style, and made for music engraving (it is
   the text face MuseScore ships for scores), so it sits naturally next to
   Bravura;
-* it is already in the chain (`Academico, Century Schoolbook, Edwin,
-  serif`), so shipping it under its own package family changes nothing for a
-  consumer who sets `MusicTextFont.use`;
+* it was already in the chain (`Academico, Century Schoolbook, Edwin,
+  serif`);
 * it has the four faces the painters ask for (regular, italic, bold, bold
   italic).
 
-Academico (Bravura's first `textFontFamily`) is the alternative; it is also
-OFL. Bundling either one needs the font files downloaded into `assets/`,
-which waits for the owner's go-ahead; it is a follow-up to this step, not
-part of it. Only the font asset would come from those projects, never code.
+Academico, Bravura's first `textFontFamily`, was the other candidate; it is
+not in the MuseScore repository the owner authorized the download from.
+
+Why first in the chain and not before `serif`: a headless Flutter binary
+resolves only a style's primary family, never `fontFamilyFallback` (measured:
+`fontFamily: 'Nope', fontFamilyFallback: ['E2']` lays text out in the test
+face, as if `E2` were not registered). A primary face also makes on-screen
+text the same on every host, which is what lets the pure-Dart renderer know
+which face it measures: `kNotemusTextFamilies` starts with `Edwin` too.

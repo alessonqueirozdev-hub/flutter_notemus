@@ -16,6 +16,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   `DisplayList`: the recording state package:flutter_notemus's
   `DisplayListCanvas` used to hold, now in pure Dart.
 
+### Changed — Edwin first
+
+- `kNotemusTextFamilies` starts with `Edwin`, the text face
+  package:flutter_notemus now ships and draws every string in.
+
 ### Added — chord symbols
 
 - `ChordSymbol`, a `MusicText` of `TextType.chord` (so code reading chord

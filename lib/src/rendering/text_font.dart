@@ -24,13 +24,29 @@
 // `SmuflMetadata.font.fontFamily` (or `'Greciliae'` with
 // `package: 'flutter_notemus'`) and must NOT be diverted to a text face.
 //
-// THE PACKAGE SHIPS NO TEXT FACE — read this before filing a `.notdef` bug
-// --------------------------------------------------------------------------
-// `pubspec.yaml` declares exactly two families, and both are music fonts:
-// `Bravura` (SMuFL) and `Greciliae` (chant). None of the four names in
-// [kMusicTextFontFallback] is bundled, so resolving them is entirely the HOST's
-// job. Measured on 2.7.1 by rasterising one score four ways and varying only
-// which text face was registered before the render:
+// THE PACKAGE SHIPS ONE TEXT FACE: EDWIN
+// ---------------------------------------
+// `pubspec.yaml` used to declare only the two music fonts, `Bravura` (SMuFL)
+// and `Greciliae` (chant), and resolving the text faces of
+// [kMusicTextFontFallback] was entirely the HOST's job. It now also declares
+// `Edwin` (SIL OFL 1.1, from MuseScore; see `assets/text/README.md`), which a
+// Flutter app registers as [kBundledTextFontFamily], and the chain starts with
+// it: every string is drawn in Edwin on every host, the way every glyph is
+// drawn in Bravura, unless the app injects its own face.
+//
+// Why first and not as a last resort before `serif`: a family is reached
+// through `fontFamilyFallback` only when the engine honours that list, and a
+// headless Flutter binary does not. Measured under `flutter test` with a face
+// registered as `E2`: `TextStyle(fontFamily: 'Nope', fontFamilyFallback:
+// ['E2'])` laid out 'Allegro' 119 px wide (the test face, 17 px per
+// character), exactly as with no fallback at all, while
+// `TextStyle(fontFamily: 'E2')` laid it out 56.9 px wide. Only the primary
+// family is a resolution guarantee, so the bundled face is the primary. It
+// also makes on-screen text the same on every host, which is what lets the
+// pure-Dart renderer (ADR-006) know which face it is measuring.
+//
+// What it was like before, measured on 2.7.1 by rasterising one score four
+// ways and varying only which text face was registered before the render:
 //
 //   registered faces                    | `.notdef` boxes in the CMN PNG
 //   ------------------------------------+-------------------------------
@@ -45,31 +61,35 @@
 // before its font manifest loads) registering something literally called
 // `serif` still did not satisfy the lookup — the MD5 of the PNG was unchanged.
 //
-// Consequence, stated plainly for the public API dartdocs that point here:
-// **text rendering depends on the host providing one of the faces named in
-// [kMusicTextFontFallback], or on the app injecting its own via
-// [MusicTextFont.use] / `MusicScoreTheme.textFontFamily`.** On a host that
-// provides neither, every string this package draws comes out as `.notdef`
-// boxes. Bundling an OFL text face (Academico and Edwin are both OFL) was
-// considered and rejected for 2.7.1: no such file exists in `assets/`, and
-// fabricating or downloading one is out of scope for a remediation sprint. The
-// escape hatch below is the supported answer and is proven by measurement — see
-// the table in [MusicTextFont].
+// Package fonts are registered by a Flutter app's asset manifest; a headless
+// binary that does not load the manifest (`flutter test` without a
+// `FontLoader`) still needs the face registered by hand, under
+// [kBundledTextFontFamily], as `test/golden/_harness.dart` does. An app that
+// wants a different face injects it with [MusicTextFont.use] /
+// `MusicScoreTheme.textFontFamily` — see the table in [MusicTextFont].
 
 import 'package:flutter/widgets.dart';
 
-/// Text faces named by `engravingDefaults.textFontFamily` in the SMuFL
-/// reference metadata, ending in the generic `serif` so the platform always has
-/// something to resolve.
+/// The family under which a Flutter app registers the text face this package
+/// ships (Edwin, SIL OFL 1.1): the package-qualified name of the `Edwin`
+/// family in its `pubspec.yaml`.
+const String kBundledTextFontFamily = 'packages/flutter_notemus/Edwin';
+
+/// The bundled Edwin ([kBundledTextFontFamily]), then the text faces named by
+/// `engravingDefaults.textFontFamily` in the SMuFL reference metadata, ending
+/// in the generic `serif`.
 ///
-/// **None of these is shipped by this package** — see the file header. The
-/// trailing `'serif'` is a courtesy for hosts with a real font manager; it was
-/// measured NOT to resolve in a headless Flutter test binary.
+/// The bundled face is the primary family every text style gets, so it is
+/// what draws the text — see the file header. The names after it are a
+/// courtesy for a host whose engine honours `fontFamilyFallback` and a
+/// character Edwin lacks; the trailing `'serif'` was measured NOT to resolve
+/// in a headless Flutter test binary.
 ///
 /// These are *text* faces and have nothing to do with the music font, which is
 /// never named literally anywhere in this package (see `BaseGlyphRenderer`,
 /// "Font independence") and always comes from `SmuflMetadata.font`.
 const List<String> kMusicTextFontFallback = <String>[
+  kBundledTextFontFamily,
   'Academico',
   'Century Schoolbook',
   'Edwin',
@@ -79,12 +99,12 @@ const List<String> kMusicTextFontFallback = <String>[
 /// Runtime escape hatch letting an embedding app name the text face this
 /// package should use for every non-SMuFL string.
 ///
-/// Why this exists: [kMusicTextFontFallback] names four faces the package does
-/// not ship (file header), so on a host that provides none of them the engine
-/// draws `.notdef` boxes — and the headless export path (`ScoreRasterizer` →
-/// `PdfExporter`) has no `Theme` ancestor to rescue it. An app that bundles its
-/// own text face has no other way to tell the engine about it, because the
-/// chain is compiled into the library.
+/// Why this exists: [kMusicTextFontFallback] is compiled into the library, and
+/// the headless export path (`ScoreRasterizer` → `PdfExporter`) has no `Theme`
+/// ancestor to change it. An app that wants its own text face instead of the
+/// bundled Edwin has no other way to tell the engine about it.
+/// (Before the package shipped Edwin, this was also the only way out of
+/// `.notdef` boxes on a host without the named faces — file header.)
 ///
 /// Call it once, before the first render:
 ///
