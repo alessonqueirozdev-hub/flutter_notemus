@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Chord symbols as <harm> text: anchored to a note, at a timestamp inside a
+     held note, past the last note of a bar, N.C., and an analysis label
+     beside them. Written by hand for chord_symbols_mei_test.dart. -->
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.1">
+  <meiHead>
+    <fileDesc>
+      <titleStmt><title>Chord Symbols</title></titleStmt>
+      <pubStmt><publisher>Notemus</publisher></pubStmt>
+    </fileDesc>
+  </meiHead>
+  <music><body><mdiv><score>
+    <scoreDef>
+      <staffGrp>
+        <staffDef n="1" lines="5" clef.shape="G" clef.line="2" meter.count="4" meter.unit="4"/>
+      </staffGrp>
+    </scoreDef>
+    <section>
+      <measure n="1">
+        <staff n="1"><layer n="1">
+          <note xml:id="n1" pname="c" oct="4" dur="2"/>
+          <note xml:id="n2" pname="e" oct="4" dur="2"/>
+        </layer></staff>
+        <harm staff="1" startid="#n1">C</harm>
+        <harm staff="1" tstamp="2">Gm7</harm>
+        <harm staff="1" startid="#n2">F#m7b5/E</harm>
+      </measure>
+      <measure n="2">
+        <staff n="1"><layer n="1">
+          <note xml:id="n3" pname="g" oct="4" dur="1"/>
+        </layer></staff>
+        <harm staff="1" startid="#n3">G7(b9,#11)</harm>
+        <harm staff="1" layer="1" tstamp="3">N.C.</harm>
+        <harm staff="1" layer="1" tstamp="4" place="below">Bb13</harm>
+      </measure>
+      <measure n="3" right="end">
+        <staff n="1"><layer n="1">
+          <note xml:id="n4" pname="c" oct="4" dur="2"/>
+          <note xml:id="n5" pname="g" oct="4" dur="2"/>
+        </layer></staff>
+        <harm staff="1" tstamp="1">C/E</harm>
+        <harm staff="1" startid="#n5" type="analysis">V7</harm>
+        <harm staff="1" startid="#n5">C#m7</harm>
+      </measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>

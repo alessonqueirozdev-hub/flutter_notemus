@@ -6,6 +6,22 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — chord symbols
+
+- Chord symbols are drawn: `ChordSymbol` (in `notemus_core`) is placed above
+  the staff like the other floating marks, clear of the notes, on one line
+  per system between the expression text and the tempo and rehearsal marks.
+  Accidentals and the jazz signs are SMuFL `csym*` glyphs, the extension is
+  set smaller and raised, and a symbol that carries a `ChordShape` draws its
+  chord diagram over it. `MusicScoreTheme.chordSymbols` (`ChordSymbolStyle`,
+  with `.jazz()` and `.classic()` presets) picks the signs, the superscripts,
+  the font and the diagrams. Two neighbouring events that both carry a chord
+  symbol are spaced so the symbols do not run together. See
+  `doc/engraving/placement.md` ("Chord symbols") and the `notemus_core`
+  changelog.
+- The engraving bench has a twelfth layer, `harmony`, for chord symbols
+  (Verovio's `harm`).
+
 ### Changed — horizontal spacing as compact and even as engraved music
 
 - A new default spacing law (`SpacingLaw.shortestRelative`): the distance

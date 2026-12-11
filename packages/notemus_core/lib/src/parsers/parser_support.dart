@@ -10,6 +10,7 @@ import 'guitarpro/guitar_pro_parser.dart';
 import 'import_guard.dart';
 import 'kern_parser.dart';
 import 'lilypond_parser.dart';
+import 'simple_json_parser.dart';
 import 'lilypond_reader.dart' show looksLikeLilyPondSource;
 import 'musescore_format.dart';
 import 'musicxml_tablature.dart';
@@ -1064,6 +1065,7 @@ bool _isSystemElement(MusicalElement element) {
 /// staff or part, and voices 2+ do not lay out system elements.
 bool _followsNextNote(MusicalElement element) =>
     element is Dynamic ||
+    element is ChordSymbol ||
     (element is MusicText && element.type == TextType.expression);
 
 bool _isRhythmicElement(MusicalElement element) {
@@ -2112,6 +2114,8 @@ class _JsonImportParser {
       case 'text':
       case 'musictext':
         return _parseMusicText(map);
+      case 'chordsymbol':
+        return SimpleJsonParser.chordSymbolFromJson(map);
       case 'breath':
         return Breath(
           type:
@@ -3187,6 +3191,24 @@ class _MusicXmlImportParser {
             readNonNote(element);
           }
           break;
+        case 'harmony':
+          // A chord symbol stands where it is read, moved by its `<offset>`
+          // (divisions, from the cursor): a chord change in the middle of a
+          // long note is an offset or a `<forward>` away from it.
+          if (staffFilter != null &&
+              (_asInt(_childText(child, 'staff')) ?? 1) != staffFilter) {
+            break;
+          }
+          final int offsetTicks = _asInt(_childText(child, 'offset')) ?? 0;
+          final double at = math.max(
+            0.0,
+            state.cursor + (offsetTicks == 0 ? 0.0 : _quarters(offsetTicks)),
+          );
+          final harmony = _parseMusicXmlHarmony(child, offset: at / 4.0);
+          if (harmony != null) {
+            state.pending.add((element: harmony, at: at));
+          }
+          break;
         case 'note':
           final bool isChordTone = child.findElements('chord').isNotEmpty;
           final bool isGrace = child.findElements('grace').isNotEmpty;
@@ -3373,6 +3395,7 @@ class _MusicXmlImportParser {
       // to close them, a triplet ending a bar would have been dropped whole.
       only.finishTuplet();
       final measure = Measure(number: number, isImplicit: isImplicit);
+      _settleChordSymbolOffsets(only.elements);
       for (final element in only.elements) {
         _appendElementToMeasure(measure, element);
       }
@@ -3415,6 +3438,7 @@ class _MusicXmlImportParser {
           elements.add(element);
         }
       }
+      _settleChordSymbolOffsets(elements);
       measure.addVoice(Voice(number: number, elements: elements));
     }
     _validateVoiceValues(state);
@@ -4020,6 +4044,223 @@ int _musicXmlStaffLines(Iterable<XmlElement> parts, {int? staffNumber}) {
     }
   }
   return 5;
+}
+
+/// Clears [ChordSymbol.offset] where a symbol stands at the onset of the
+/// event it is written before: the offset only says something when the
+/// chord changes in the middle of a note. [elements] is one voice, from the
+/// barline.
+void _settleChordSymbolOffsets(List<MusicalElement> elements) {
+  var time = 0.0;
+  for (var i = 0; i < elements.length; i++) {
+    final e = elements[i];
+    if (_isRhythmicElement(e)) {
+      time += Measure.musicalValueOf(e);
+      continue;
+    }
+    if (e is! ChordSymbol || e.offset == null) continue;
+    // The onset of the next event in this voice.
+    var j = i + 1;
+    while (j < elements.length && !_isRhythmicElement(elements[j])) {
+      j++;
+    }
+    if (j < elements.length && (e.offset! - time).abs() < 1e-6) {
+      elements[i] = e.copyWith(clearOffset: true);
+    }
+  }
+}
+
+/// Reads a MusicXML `<harmony>`: a chord symbol, or a Roman numeral /
+/// functional label (`<numeral>`, `<function>`) as a [HarmonicLabel].
+///
+/// [offset] is where it stands, in whole notes from the barline; it is
+/// cleared later when that is the onset of the note it is written before.
+MusicalElement? _parseMusicXmlHarmony(XmlElement h, {double? offset}) {
+  final visible = !_musicXmlHidden(h);
+  final placement = _musicXmlPlacement(h) == TextPlacement.below
+      ? TextPlacement.below
+      : TextPlacement.above;
+  final rootEl = h.findElements('root').firstOrNull;
+  final kindEl = h.findElements('kind').firstOrNull;
+  ChordStep? step(XmlElement? parent, String prefix) {
+    if (parent == null) return null;
+    final letter = _childText(parent, '$prefix-step')?.trim().toUpperCase();
+    if (letter == null || letter.isEmpty) return null;
+    if (!'ABCDEFG'.contains(letter) || letter.length != 1) return null;
+    final alter = double.tryParse(
+      _childText(parent, '$prefix-alter')?.trim() ?? '',
+    );
+    return ChordStep(letter, (alter ?? 0).round().clamp(-2, 2));
+  }
+
+  final root = step(rootEl, 'root');
+  if (root == null) {
+    // MusicXML 4 analysis: a Roman numeral or a function.
+    final numeral = h.findElements('numeral').firstOrNull;
+    final function = _childText(h, 'function')?.trim();
+    final kindName = kindEl?.innerText.trim();
+    if (kindName == 'none') {
+      final text = kindEl?.getAttribute('text');
+      return ChordSymbol(
+        kind: ChordKind.none,
+        kindText: text != null && text.trim().isNotEmpty ? text : null,
+        offset: offset,
+        placement: placement,
+        visible: visible,
+      );
+    }
+    final rootText = numeral
+        ?.findElements('numeral-root')
+        .firstOrNull
+        ?.getAttribute('text');
+    final label = rootText ?? function;
+    if (label == null || label.isEmpty) return null;
+    return HarmonicLabel(symbol: label);
+  }
+
+  final kindName = kindEl?.innerText.trim() ?? 'major';
+  if (kindName == 'none') {
+    // "No chord": the root is a placeholder. A text that is not N.C. is the
+    // source's own words in the chord line.
+    final text = kindEl?.getAttribute('text')?.trim();
+    if (text != null && text.isNotEmpty && !ChordSymbol.parse(text).isNoChord) {
+      return ChordSymbol(
+        literal: text,
+        offset: offset,
+        placement: placement,
+        visible: visible,
+      );
+    }
+    return ChordSymbol(
+      kind: ChordKind.none,
+      kindText: text == null || text.isEmpty || text == 'N.C.' ? null : text,
+      offset: offset,
+      placement: placement,
+      visible: visible,
+    );
+  }
+  final kind = ChordKind.fromMusicXml(kindName) ?? ChordKind.other;
+  final bass = step(h.findElements('bass').firstOrNull, 'bass');
+
+  final degrees = <ChordDegree>[];
+  final hiddenDegrees = <ChordDegree>[];
+  for (final d in h.findElements('degree')) {
+    final value = _asInt(_childText(d, 'degree-value'));
+    if (value == null || value <= 0) continue;
+    final alter =
+        (double.tryParse(_childText(d, 'degree-alter')?.trim() ?? '') ?? 0)
+            .round()
+            .clamp(-2, 2);
+    final type = switch (_childText(d, 'degree-type')?.trim()) {
+      'add' => ChordDegreeType.add,
+      'subtract' => ChordDegreeType.subtract,
+      _ => ChordDegreeType.alter,
+    };
+    final degree = ChordDegree(value, alter, type);
+    degrees.add(degree);
+    if (_normalizeToken(d.getAttribute('print-object')) == 'no') {
+      hiddenDegrees.add(degree);
+    }
+  }
+
+  // `kind@text` is what the source prints for the quality. When it is just
+  // a spelling of the kind (and of its degrees), the theme's house style
+  // prints it instead; an unusual spelling is kept as it is.
+  String? kindText = kindEl?.getAttribute('text');
+  var kept = degrees;
+  if (kindText != null) {
+    final probe = ChordSymbol.parse('C$kindText');
+    final printed = [
+      for (final d in degrees)
+        if (!hiddenDegrees.contains(d)) d,
+    ];
+    final sameDegrees =
+        probe.degrees.isEmpty ||
+        _sameDegrees(probe.degrees, degrees) ||
+        _sameDegrees([...probe.degrees, ...printed], degrees);
+    if (probe.root != null &&
+        probe.kindText == null &&
+        probe.kind == kind &&
+        sameDegrees) {
+      if (degrees.isEmpty) kept = probe.degrees;
+      kindText = null;
+    } else {
+      // The text prints the hidden degrees already.
+      kept = [
+        for (final d in degrees)
+          if (!hiddenDegrees.contains(d)) d,
+      ];
+    }
+  }
+  if (kind == ChordKind.other && kindText == null) {
+    kindText = kindEl?.getAttribute('text');
+  }
+
+  return ChordSymbol(
+    root: root,
+    kind: kind,
+    degrees: kept,
+    bass: bass,
+    kindText: kindText,
+    offset: offset,
+    chordShape: _parseMusicXmlFrame(h.findElements('frame').firstOrNull),
+    placement: placement,
+    visible: visible,
+  );
+}
+
+bool _sameDegrees(List<ChordDegree> a, List<ChordDegree> b) {
+  if (a.length != b.length) return false;
+  final rest = [...b];
+  for (final d in a) {
+    if (!rest.remove(d)) return false;
+  }
+  return true;
+}
+
+/// A MusicXML `<frame>` (chord diagram) as a [ChordShape]. MusicXML numbers
+/// strings from the highest (1); [ChordShape] lists them from the lowest.
+/// A string with no `<frame-note>` is muted.
+ChordShape? _parseMusicXmlFrame(XmlElement? frame) {
+  if (frame == null) return null;
+  final strings = _asInt(_childText(frame, 'frame-strings')) ?? 6;
+  if (strings < 1 || strings > 12) return null;
+  final frets = List<int?>.filled(strings, null);
+  final fingers = List<int?>.filled(strings, null);
+  final barreStarts = <int, int>{}; // fret -> index
+  final barres = <ChordBarre>[];
+  for (final n in frame.findElements('frame-note')) {
+    final string = _asInt(_childText(n, 'string'));
+    final fret = _asInt(_childText(n, 'fret'));
+    if (string == null || fret == null || string < 1 || string > strings) {
+      continue;
+    }
+    final index = strings - string;
+    frets[index] = fret;
+    final finger = _asInt(_childText(n, 'fingering'));
+    if (finger != null) fingers[index] = finger;
+    final barre = n.findElements('barre').firstOrNull?.getAttribute('type');
+    if (barre == 'start') {
+      barreStarts[fret] = index;
+    } else if (barre == 'stop' && barreStarts.containsKey(fret)) {
+      final a = barreStarts.remove(fret)!;
+      barres.add(
+        ChordBarre(
+          fret: fret,
+          firstString: math.min(a, index),
+          lastString: math.max(a, index),
+          finger: finger,
+        ),
+      );
+    }
+  }
+  final first = _asInt(_childText(frame, 'first-fret'));
+  return ChordShape(
+    frets: frets,
+    fingers: fingers.any((f) => f != null) ? fingers : const [],
+    barres: barres,
+    baseFret: first != null && first > 1 ? first : null,
+  );
 }
 
 List<MusicalElement> _parseMusicXmlDirections(XmlElement directionElement) {

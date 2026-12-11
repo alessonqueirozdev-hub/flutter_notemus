@@ -4,6 +4,7 @@ import 'dart:async';
 
 import '../../core/barline.dart';
 import '../../core/breath.dart';
+import '../../core/chord_symbol.dart';
 import '../../core/chord.dart';
 import '../../core/clef.dart';
 import '../../core/duration.dart';

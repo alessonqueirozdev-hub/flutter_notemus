@@ -205,12 +205,57 @@ void _musicXmlMeasureContent(
     } else if (roll < 95) {
       _musicXmlBarline(b, r);
     } else {
-      b.write(
-        '<harmony><root><root-step>${pick(r, ['C', 'D', 'H'])}</root-step></root>'
-        '<kind>${pick(r, ['major', 'minor', 'dominant', ''])}</kind></harmony>',
-      );
+      _musicXmlHarmony(b, r, s);
     }
   }
+}
+
+/// A `<harmony>`: root, kind (with or without its text), degrees, a bass, a
+/// chord diagram and an offset, legal most of the time.
+void _musicXmlHarmony(StringBuffer b, math.Random r, _XmlPartState s) {
+  b.write('<harmony${r.nextInt(6) == 0 ? ' print-object="no"' : ''}>');
+  if (r.nextInt(10) > 0) {
+    b.write(
+      '<root><root-step>${pick(r, ['C', 'D', 'B', 'H', ''])}</root-step>'
+      '${r.nextBool() ? '<root-alter>${_v(r, [-1, 1, 0], [2, -2, 0.5], [99, 'x'])}</root-alter>' : ''}</root>',
+    );
+  }
+  final text = r.nextInt(3) == 0
+      ? ' text="${pick(r, ['m7', 'maj7', 'Δ', '7b9', '', 'weird', 'N.C.'])}"'
+      : '';
+  b.write(
+    '<kind$text>${pick(r, ['major', 'minor', 'dominant', 'half-diminished', 'suspended-fourth', 'none', 'other', 'bogus', ''])}</kind>',
+  );
+  if (r.nextInt(4) == 0) {
+    b.write('<bass><bass-step>${pick(r, ['E', 'G', 'Q'])}</bass-step></bass>');
+  }
+  for (var i = r.nextInt(3); i > 0; i--) {
+    b.write(
+      '<degree><degree-value>${_v(r, [9, 11, 13, 5, 7], [0, 1], [-3, 99999999999])}</degree-value>'
+      '<degree-alter>${_v(r, [-1, 0, 1], [2], [7, 'z'])}</degree-alter>'
+      '<degree-type>${pick(r, ['add', 'alter', 'subtract', 'x'])}</degree-type></degree>',
+    );
+  }
+  if (r.nextInt(5) == 0) {
+    b.write(
+      '<frame><frame-strings>${_v(r, [6, 4], [1, 12], [0, -1, 100000])}</frame-strings>'
+      '<frame-frets>4</frame-frets>',
+    );
+    for (var i = r.nextInt(7); i > 0; i--) {
+      b.write(
+        '<frame-note><string>${_v(r, [1, 2, 3, 6], [0, 7], [-1, 99])}</string>'
+        '<fret>${_v(r, [0, 1, 3], [24], [-5, 999999])}</fret>'
+        '${r.nextBool() ? '<barre type="${pick(r, ['start', 'stop'])}"/>' : ''}</frame-note>',
+      );
+    }
+    b.write('</frame>');
+  }
+  if (r.nextInt(4) == 0) {
+    b.write(
+      '<offset>${_v(r, [s.divisions, -s.divisions], [0], [999999999, -999999999])}</offset>',
+    );
+  }
+  b.write('</harmony>');
 }
 
 void _musicXmlNote(StringBuffer b, math.Random r, _XmlPartState s) {

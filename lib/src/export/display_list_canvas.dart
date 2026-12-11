@@ -1228,6 +1228,7 @@ String notemusElementKind(Object element) => switch (element) {
   core.Caesura() => 'caesura',
   core.TempoMark() => 'tempo',
   core.MetronomeMark() => 'tempo',
+  core.ChordSymbol() => 'chordSymbol',
   core.MusicText() => 'text',
   core.RepeatMark() => 'repeat',
   core.VoltaBracket() => 'volta',

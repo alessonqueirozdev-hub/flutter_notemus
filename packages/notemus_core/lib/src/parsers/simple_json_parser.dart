@@ -292,9 +292,145 @@ class SimpleJsonParser {
       case 'barline':
         return _parseBarline(json);
 
+      case 'chordSymbol':
+        return chordSymbolFromJson(json);
+
       default:
         return null;
     }
+  }
+
+  /// Reads a `chordSymbol` element (see `doc/json_schema.md`), the shape
+  /// `JsonMusicExporter.chordSymbolToJson` writes.
+  ///
+  /// The reading is lenient: a field that is absent, of the wrong type or
+  /// out of range is ignored, so documents written before a field existed,
+  /// or by hand, still read. The symbol is built from `root` (with `kind`,
+  /// `degrees`, `bass`, `kindText`), else from `noChord: true`, else from
+  /// `literal`, else by parsing `text`. Returns null when none is there.
+  static ChordSymbol? chordSymbolFromJson(Map<String, dynamic> json) {
+    final placement = switch (json['placement']) {
+      'below' => TextPlacement.below,
+      'inside' => TextPlacement.inside,
+      _ => TextPlacement.above,
+    };
+    final visible = json['visible'] is bool ? json['visible'] as bool : true;
+    final rawOffset = json['offset'];
+    final offset = rawOffset is num && rawOffset.isFinite && rawOffset >= 0
+        ? rawOffset.toDouble()
+        : null;
+    final shape = _chordShape(json['chordShape']);
+    final root = _chordStep(json['root']);
+    final kindName = json['kind'];
+    final kind = kindName is String ? ChordKind.fromMusicXml(kindName) : null;
+    final kindText = json['kindText'] is String
+        ? json['kindText'] as String
+        : null;
+    if (root != null) {
+      return ChordSymbol(
+        root: root,
+        kind: kind ?? (kindText == null ? ChordKind.major : ChordKind.other),
+        degrees: _chordDegrees(json['degrees']),
+        bass: _chordStep(json['bass']),
+        kindText: kindText,
+        offset: offset,
+        chordShape: shape,
+        placement: placement,
+        visible: visible,
+      );
+    }
+    if (json['noChord'] == true) {
+      return ChordSymbol(
+        kind: ChordKind.none,
+        kindText: kindText,
+        offset: offset,
+        chordShape: shape,
+        placement: placement,
+        visible: visible,
+      );
+    }
+    final literal = json['literal'];
+    if (literal is String) {
+      return ChordSymbol(
+        literal: literal,
+        offset: offset,
+        chordShape: shape,
+        placement: placement,
+        visible: visible,
+      );
+    }
+    final text = json['text'];
+    if (text is String && text.trim().isNotEmpty) {
+      return ChordSymbol.parse(
+        text,
+        offset: offset,
+        chordShape: shape,
+        placement: placement,
+        visible: visible,
+      );
+    }
+    return null;
+  }
+
+  /// `{"step": "F", "alter": 1}`, or null.
+  static ChordStep? _chordStep(Object? raw) {
+    if (raw is! Map) return null;
+    final step = raw['step'];
+    if (step is! String || step.length != 1 || !'ABCDEFG'.contains(step)) {
+      return null;
+    }
+    final alter = raw['alter'];
+    return ChordStep(step, alter is int && alter.abs() <= 2 ? alter : 0);
+  }
+
+  static List<ChordDegree> _chordDegrees(Object? raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final d in raw)
+        if (d is Map && d['value'] is int && (d['value'] as int).abs() <= 99)
+          ChordDegree(
+            d['value'] as int,
+            d['alter'] is int && (d['alter'] as int).abs() <= 2
+                ? d['alter'] as int
+                : 0,
+            switch (d['type']) {
+              'add' => ChordDegreeType.add,
+              'subtract' => ChordDegreeType.subtract,
+              _ => ChordDegreeType.alter,
+            },
+          ),
+    ];
+  }
+
+  /// A fretted diagram: `frets` (lowest string first, null = muted) and
+  /// the optional `fingers`, `barres`, `baseFret` and `name`.
+  static ChordShape? _chordShape(Object? raw) {
+    if (raw is! Map || raw['frets'] is! List) return null;
+    List<int?> numbers(Object? list) => list is List
+        ? [for (final f in list) f is int && f >= 0 && f <= 99 ? f : null]
+        : const [];
+    int? number(Object? v) => v is int && v.abs() <= 99 ? v : null;
+    final barres = raw['barres'];
+    return ChordShape(
+      name: raw['name'] is String ? raw['name'] as String : null,
+      frets: numbers(raw['frets']),
+      fingers: numbers(raw['fingers']),
+      barres: [
+        if (barres is List)
+          for (final b in barres)
+            if (b is Map &&
+                number(b['fret']) != null &&
+                number(b['firstString']) != null &&
+                number(b['lastString']) != null)
+              ChordBarre(
+                fret: number(b['fret'])!,
+                firstString: number(b['firstString'])!,
+                lastString: number(b['lastString'])!,
+                finger: number(b['finger']),
+              ),
+      ],
+      baseFret: number(raw['baseFret']),
+    );
   }
 
   static Clef? _parseClef(Map<String, dynamic> json) {

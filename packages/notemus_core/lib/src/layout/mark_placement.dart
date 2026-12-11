@@ -47,6 +47,11 @@ enum MarkKind {
 
   /// One syllable of a lyric.
   lyric,
+
+  /// A chord symbol (with its chord diagram, when one is drawn). Above the
+  /// expression text and below tempo and rehearsal marks; the symbols of a
+  /// system share one baseline where the room allows.
+  chordSymbol,
 }
 
 /// One mark to place: its ink box as it would be drawn with no offset, and,
@@ -270,7 +275,12 @@ class MarkPlacementMetrics {
     this.alignDynamics = true,
     this.lyricsBelowDynamics = true,
     this.maxNudge = 0.0,
+    this.alignChordSymbols = true,
   });
+
+  /// Whether the chord symbols above a staff share one baseline per system
+  /// (the lead-sheet convention) where the room allows.
+  final bool alignChordSymbols;
 
   /// How far a dynamic or a word with no clear place may slide sideways to
   /// find one (0 = never).
@@ -358,7 +368,8 @@ class MarkPlacer {
           (m) =>
               m.kind == MarkKind.text ||
               m.kind == MarkKind.tempo ||
-              m.kind == MarkKind.rehearsal,
+              m.kind == MarkKind.rehearsal ||
+              m.kind == MarkKind.chordSymbol,
         )
         .toList();
     final lyrics = belowMarks.where((m) => m.kind == MarkKind.lyric).toList();
@@ -390,15 +401,16 @@ class MarkPlacer {
     for (final kind in const [
       MarkKind.text,
       MarkKind.lyric,
+      MarkKind.chordSymbol,
       MarkKind.tempo,
       MarkKind.rehearsal,
     ]) {
-      _placeEach(
-        aboveMarks.where((m) => m.kind == kind).toList(),
-        profile,
-        MarkSide.above,
-        placedAbove,
-      );
+      final ofKind = aboveMarks.where((m) => m.kind == kind).toList();
+      if (kind == MarkKind.chordSymbol && metrics.alignChordSymbols) {
+        _placeChordLine(ofKind, profile, placedAbove);
+      } else {
+        _placeEach(ofKind, profile, MarkSide.above, placedAbove);
+      }
     }
 
     _resolveRemaining(placedBelow, MarkSide.below);
@@ -726,6 +738,34 @@ class MarkPlacer {
     for (final m in marks) {
       m.dy = _need(m, profile, side);
       _nudge(m, profile, side);
+      _commit(m, profile, placed);
+    }
+  }
+
+  /// Chord symbols above the staff: one line for the whole system, as far
+  /// out as the symbol that needs it most, so they read as a line (Gould:
+  /// chord symbols are aligned). When that line would run into the staff
+  /// above, each symbol is placed on its own instead.
+  void _placeChordLine(
+    List<FloatingMark> marks,
+    InkProfile profile,
+    List<FloatingMark> placed,
+  ) {
+    if (marks.isEmpty) return;
+    marks.sort((a, b) => a.box.left.compareTo(b.box.left));
+    var lo = 0.0;
+    var hi = double.infinity;
+    for (final m in marks) {
+      final range = _range(m, profile, MarkSide.above);
+      lo = math.max(lo, range.lo);
+      hi = math.min(hi, range.hi);
+    }
+    if (lo > hi) {
+      _placeEach(marks, profile, MarkSide.above, placed);
+      return;
+    }
+    for (final m in marks) {
+      m.dy = _dy(MarkSide.above, lo);
       _commit(m, profile, placed);
     }
   }
