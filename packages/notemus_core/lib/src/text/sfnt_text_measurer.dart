@@ -11,12 +11,12 @@ import 'text_shaper.dart';
 
 /// The text faces a score names, in order, ending in the generic `serif`:
 /// the same chain package:flutter_notemus attaches to every string it draws
-/// (`kMusicTextFontFallback`), which follows `engravingDefaults.textFontFamily`
-/// in the SMuFL reference metadata.
+/// (`kMusicTextFontFallback`): Edwin, the face it ships, then the faces of
+/// `engravingDefaults.textFontFamily` in the SMuFL reference metadata.
 const List<String> kNotemusTextFamilies = <String>[
+  'Edwin',
   'Academico',
   'Century Schoolbook',
-  'Edwin',
   'serif',
 ];
 
@@ -24,8 +24,8 @@ const List<String> kNotemusTextFamilies = <String>[
 ///
 /// ```dart
 /// final fonts = TextFontCollection()
-///   ..addBytes('Academico', File('Academico-Regular.otf').readAsBytesSync())
-///   ..addBytes('Academico', File('Academico-Italic.otf').readAsBytesSync());
+///   ..addBytes('Edwin', File('Edwin-Roman.otf').readAsBytesSync())
+///   ..addBytes('Edwin', File('Edwin-Italic.otf').readAsBytesSync());
 /// final engine = LayoutEngine(score, textMeasurer: SfntTextMeasurer(fonts));
 /// ```
 ///

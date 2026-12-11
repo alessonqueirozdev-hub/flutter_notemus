@@ -41,6 +41,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   onset columns 378 → 90; median CV 0.167 → 0.142; layout about 13 % slower
   on polyphonic music.
 
+### Changed — Edwin first
+
+- `kNotemusTextFamilies` starts with `Edwin`, the text face
+  package:flutter_notemus now ships and draws every string in.
+
 ### Added — chord symbols
 
 - `ChordSymbol`, a `MusicText` of `TextType.chord` (so code reading chord

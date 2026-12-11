@@ -88,15 +88,9 @@ class MusicScoreTheme {
   /// numbers, lyrics, tempo/expression marks, tuplet numerals, rehearsal marks,
   /// Gregorian syllables, Jianpu numerals.
   ///
-  /// **Why you may need this.** The package ships no text face at all: its
-  /// `pubspec.yaml` declares only the two music fonts (Bravura, Greciliae), and
-  /// the built-in chain `kMusicTextFontFallback` names four faces
-  /// (`Academico`, `Century Schoolbook`, `Edwin`, `serif`) that the HOST is
-  /// expected to provide. Measured on 2.7.1: a score rasterised headlessly with
-  /// only Bravura and Greciliae registered produced 16 solid `.notdef` boxes in
-  /// the CMN path, and registering a real face literally named `serif` produced
-  /// a byte-identical PNG — the terminal generic is not a resolution guarantee.
-  /// Naming your own bundled face here is the supported fix.
+  /// **Why you may need this.** The built-in chain `kMusicTextFontFallback`
+  /// draws every string in the Edwin this package ships (SIL OFL 1.1). Name
+  /// your own face here to use it instead, everywhere the package draws text.
   ///
   /// Setting the field is a DECLARATION; it does not install itself, because
   /// [MusicScoreTheme] has a `const` constructor and the headless export path

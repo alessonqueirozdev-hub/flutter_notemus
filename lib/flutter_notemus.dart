@@ -96,10 +96,11 @@ export 'src/rendering/lyric_layout.dart' show LyricLayout;
 export 'src/rendering/renderers/base_glyph_renderer.dart';
 // The text-font escape hatch. `MusicTextFont.use` is the ONLY way an embedding
 // app can name the face this package draws non-SMuFL strings with — the
-// built-in chain in `kMusicTextFontFallback` names four faces the package does
-// not ship, and the headless export path has no `Theme` ancestor to rescue it,
-// so without this a `ScoreRasterizer`/`PdfExporter` run on a bare host emits
-// `.notdef` boxes (measured: 16 in one CMN page).
+// built-in chain in `kMusicTextFontFallback` is compiled in (the bundled
+// Edwin, `kBundledTextFontFamily`, first), and the headless export path has no
+// `Theme` ancestor to change it. Before Edwin shipped, a
+// `ScoreRasterizer`/`PdfExporter` run on a bare host emitted `.notdef` boxes
+// (measured: 16 in one CMN page).
 //
 // It was reachable only through a convenience re-export buried in
 // `music_score_theme.dart` (`export '../rendering/text_font.dart' show

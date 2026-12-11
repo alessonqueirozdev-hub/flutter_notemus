@@ -35,6 +35,29 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   (median CV) 0.167 → 0.142. Layout is about 13 % slower on polyphonic music:
   the measuring pass asks the spacing law for every voice.
 
+### Added — a bundled text face (Edwin)
+
+- The package ships **Edwin** (SIL OFL 1.1, MuseScore's text face for
+  scores; regular, italic, bold, bold italic) in `assets/text/`, declared as
+  the `Edwin` font family. The text chain `kMusicTextFontFallback` now starts
+  with it, as `kBundledTextFontFamily` (`packages/flutter_notemus/Edwin`), so
+  every string is drawn in Edwin on every host, with no configuration,
+  instead of `.notdef` boxes on a host without `Academico`,
+  `Century Schoolbook` or `Edwin`. Those names follow it in the chain.
+  `MusicTextFont.use` / `MusicScoreTheme.textFontFamily` still override it.
+  Closes #28.
+- Behaviour change: an app on a host that has one of those faces installed
+  used to draw text in it and now draws it in the bundled Edwin. Call
+  `MusicTextFont.use('Academico')` (or any family) to keep a host face. The
+  bundled face goes first because a headless Flutter binary resolves only the
+  primary family, not `fontFamilyFallback` (measured; see
+  `lib/src/rendering/text_font.dart`).
+- The custom dynamic text style uses `kMusicTextFontFallback` instead of a
+  copy of the old four-name list, so it reaches the bundled face too.
+- Size: 495 KB of font files (340 KB gzipped) next to the 2.7 MB of music
+  fonts and metadata already shipped. Source, checksums and license in
+  `assets/text/README.md` and `THIRD_PARTY_LICENSES.md`.
+
 ### Added — chord symbols
 
 - Chord symbols are drawn: `ChordSymbol` (in `notemus_core`) is placed above

@@ -98,8 +98,11 @@ Future<void> loadNotemusFonts() async {
       final f = File(path);
       if (f.existsSync()) {
         final tb = await f.readAsBytes();
+        // kBundledTextFontFamily too: the chain's primary is the bundled
+        // Edwin, and the goldens keep this host face, not the bundled one.
         for (final family in const [
           kTextFontFamily,
+          kBundledTextFontFamily,
           'Academico',
           'Century Schoolbook',
           'Edwin',
