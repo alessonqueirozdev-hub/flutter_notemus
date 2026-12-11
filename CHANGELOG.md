@@ -6,6 +6,35 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — several voices on one staff
+
+- A voice forces its stems (odd voices up, even down) only in a passage where
+  another voice of the staff is present; elsewhere a note takes the ordinary
+  rule by staff position, whatever its voice number. An imported melody in
+  voice 1 no longer draws every unbeamed stem up. `NoteRenderer`,
+  `ChordRenderer`, `OrnamentRenderer`, `SlurRenderer` and the grand-staff
+  painter read the layout's decision (`LayoutEngine.stemDirections`,
+  `PositionedElement.stemDirection`); without one they keep the voice-number
+  rule.
+- Rests of a polyphonic passage move clear of the other voice by whole staff
+  spaces, a whole-bar rest of one voice is centred in its bar, and a rest
+  under a beam of its own voice steps out of the beam
+  (`LayoutEngine.restStaffPositions`; `RestRenderer.render` takes
+  `staffPosition`).
+- The voices of a bar are spaced on the union of their onsets: events at the
+  same instant share one column, a run under a long note of the other voice
+  gets its own room, a mid-measure clef gets its own column, and at a second
+  (or a unison of different values) the lower note moves one notehead to the
+  right. See `doc/engraving/voices.md` and the `notemus_core` changelog.
+- Measured with the engraving bench on the full corpus (570 files, exact
+  method), against `master` with the shortest-relative spacing law: collisions
+  per system 0.91 → 0.32 (Verovio 0.36); notehead/rest 1362 → 146 (Verovio
+  478), stem/rest 770 → 70 (27), beam/rest 99 → 9 (3), accidental/rest 196 →
+  1 (1), accidental/notehead 489 → 31 (8); onset columns drawn at or left of
+  the previous one 378 → 90 (Verovio 304); equal durations, unequal space
+  (median CV) 0.167 → 0.142. Layout is about 13 % slower on polyphonic music:
+  the measuring pass asks the spacing law for every voice.
+
 ### Added — a bundled text face (Edwin)
 
 - The package ships **Edwin** (SIL OFL 1.1, MuseScore's text face for

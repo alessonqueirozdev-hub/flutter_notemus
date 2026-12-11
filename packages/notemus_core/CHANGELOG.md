@@ -6,6 +6,41 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — several voices on one staff (doc/engraving/voices.md)
+
+- `LayoutEngine.stemDirections` / `stemDirectionOf` (new, identity-keyed,
+  ADR-005): `StemDirection.up`/`down` where another voice of the staff is
+  present during the note (a printed rest counts, an invisible `Space` does
+  not), `StemDirection.auto` (by staff position) elsewhere, widened to whole
+  beam groups. A `Voice.forcedStemDirection` against the parity rule is
+  honoured everywhere. `PositionedElement.stemDirection` carries it;
+  `ChordLayout.resolveStemDirection` and `resolveGeometry` take it as
+  `stemDirection`. The beam analysis forces a group's direction only in a
+  polyphonic passage.
+- `LayoutEngine.restStaffPositions` / `restStaffPositionOf` (new): a rest of
+  a polyphonic passage moves away from the other voices' noteheads, stems and
+  accidentals by whole staff spaces; a rest under a beam of its own voice
+  moves towards the notes until it clears the beam; a rest of a single-line
+  passage keeps the standard place whatever its voice. A voice whose bar is
+  one whole-bar rest has it centred in the bar.
+- `_layoutMultiVoiceMeasure` spaces a bar on the union of its voices' onsets
+  (each voice asks the unchanged spacing law for the room since its own
+  previous event; the column takes the largest), instead of interpolating
+  voices 2+ on voice 1's timeline. A mid-measure clef/key/meter takes its own
+  column and is applied in time order across voices. Seconds and unisons of
+  different values between voices move the lower note one notehead right
+  (the dotted upper note when only it is dotted), with the room reserved;
+  this replaces the post-layout `_resolveCrossVoiceCollisions`, which moved
+  the lower voice LEFT. Tuplet notes of a polyphonic bar are now registered
+  for beams and positions like a one-voice bar's.
+- Columns are aligned on the reading point the spacing law measures
+  (`_anchorOffset`); an event's accidental clears every voice's last ink; an
+  event after a `Space` is the gap's law distance after it.
+- Engraving bench, full corpus, with the shortest-relative law: rest
+  collisions with notes, stems, beams and accidentals 2 427 → 226; backward
+  onset columns 378 → 90; median CV 0.167 → 0.142; layout about 13 % slower
+  on polyphonic music.
+
 ### Changed — Edwin first
 
 - `kNotemusTextFamilies` starts with `Edwin`, the text face

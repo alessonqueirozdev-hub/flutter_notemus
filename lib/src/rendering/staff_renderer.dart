@@ -5,6 +5,7 @@
 import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import '../../core/core.dart'; // 🆕 Tipos do core
+import 'package:notemus_core/core/voice.dart' as voice_model show StemDirection;
 import '../layout/beam_grouper.dart';
 import '../layout/layout_engine.dart';
 import 'accidental_resolver.dart';
@@ -301,6 +302,14 @@ class StaffRenderer {
   /// renderer runs with no layout engine at all).
   BeamType? _beamOf(Note note) => _beams?[note] ?? note.beam;
 
+  /// `LayoutEngine.stemDirections`: the stem each note and chord takes, voice
+  /// forcing only where another voice is present.
+  Map<MusicalElement, voice_model.StemDirection>? _stemDirections;
+
+  /// `LayoutEngine.restStaffPositions`: where each rest of a polyphonic bar
+  /// is drawn.
+  Map<Rest, int>? _restStaffPositions;
+
   /// `LayoutEngine.aboveStaffLevels`: which row above the staff each floating
   /// mark was packed into, so two tempo directions stop being drawn on top of
   /// each other.
@@ -582,6 +591,15 @@ class StaffRenderer {
     _accidentalDecisions = layoutEngine?.accidentalDecisions ?? const {};
     _tupletBeams = layoutEngine?.tupletBeams;
     _beams = layoutEngine?.beams;
+    // The layout's stem and rest decisions (doc/engraving/voices.md): every
+    // renderer that derives a stem from a voice number asks these first.
+    _stemDirections = layoutEngine?.stemDirections;
+    _restStaffPositions = layoutEngine?.restStaffPositions;
+    final voice_model.StemDirection? Function(MusicalElement)? stemOf =
+        layoutEngine?.stemDirectionOf;
+    noteRenderer.stemDirectionOf = stemOf;
+    chordRenderer.stemDirectionOf = stemOf;
+    ornamentRenderer.stemDirectionOf = stemOf;
     // Stacking rows for marks above the staff. A direction has no horizontal
     // advance by design, so when two of them overlap the only way out is up.
     _aboveStaffLevels = layoutEngine?.aboveStaffLevels ?? const {};
@@ -762,7 +780,7 @@ class StaffRenderer {
         stemDirections: stemDirections,
         noteClefs: _noteClefs,
         crossStaffSlurBoundaries: crossStaffSlurBoundaries,
-      );
+      )..stemDirectionOf = layoutEngine?.stemDirectionOf;
 
       // ✅ Use SLURRENDERER PROFISSIONAL to the invés of the GroupRenderer
       if (shaped != null) {
@@ -946,6 +964,7 @@ class StaffRenderer {
             onset: positioned.onset,
             measureIndex: positioned.measureIndex,
             staffBaselineY: positioned.staffBaselineY,
+            stemDirection: _stemDirections?[element],
           ),
         );
       }
@@ -1865,6 +1884,7 @@ class StaffRenderer {
         element,
         basePosition,
         voiceNumber: positioned.voiceNumber,
+        staffPosition: _restStaffPositions?[element],
       );
     } else if (element is Barline) {
       if (renderBarlines) {

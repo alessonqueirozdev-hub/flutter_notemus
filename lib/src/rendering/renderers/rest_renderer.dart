@@ -65,9 +65,20 @@ class RestRenderer extends BaseGlyphRenderer {
   static int staffPositionFor(DurationType durationType, {int? voiceNumber}) =>
       RestGlyphs.staffPositionFor(durationType, voiceNumber: voiceNumber);
 
-  void render(Canvas canvas, Rest rest, Offset position, {int? voiceNumber}) {
+  /// Draws [rest] at [position].
+  ///
+  /// [staffPosition] is the layout's decision (`LayoutEngine.restStaffPositions`:
+  /// a rest of a polyphonic passage moved clear of the other voice and of its
+  /// own beam) and wins when given; without it the rest takes the standard
+  /// position for [voiceNumber].
+  void render(
+    Canvas canvas,
+    Rest rest,
+    Offset position, {
+    int? voiceNumber,
+    int? staffPosition,
+  }) {
     String glyphName;
-    int staffPosition;
 
     // Posicionamento according to Behind Bars (Gould, p. 109-110) and SMuFL:
     //
@@ -88,7 +99,7 @@ class RestRenderer extends BaseGlyphRenderer {
     //
     // Convenção: voices pares = for bottom, voices ímpares = for top (default)
     glyphName = glyphNameFor(rest.duration.type);
-    staffPosition = staffPositionFor(
+    staffPosition ??= staffPositionFor(
       rest.duration.type,
       voiceNumber: voiceNumber,
     );
