@@ -77,12 +77,12 @@ void main() {
     );
   });
 
-  test('the text chain names the bundled face before the generic serif', () {
+  test('the text chain starts with the bundled face', () {
     expect(kBundledTextFontFamily, 'packages/flutter_notemus/Edwin');
-    final i = kMusicTextFontFallback.indexOf(kBundledTextFontFamily);
-    expect(i, greaterThan(kMusicTextFontFallback.indexOf('Edwin')));
+    expect(kMusicTextFontFallback.first, kBundledTextFontFamily);
     expect(kMusicTextFontFallback.last, 'serif');
-    expect(i, kMusicTextFontFallback.length - 2);
+    final plain = const TextStyle(fontSize: 12).withMusicTextFallback();
+    expect(plain.fontFamily, kBundledTextFontFamily);
   });
 
   test('every character of the samples is in every Edwin face', () {
@@ -131,29 +131,40 @@ void main() {
     }
   });
 
-  test('MusicTextFont.use still overrides the bundled face', () async {
-    final host = const [
-      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-      '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
-      r'C:\Windows\Fonts\arial.ttf',
-      '/Library/Fonts/Arial.ttf',
-      '/System/Library/Fonts/Supplemental/Arial.ttf',
-    ].map(File.new).where((f) => f.existsSync()).firstOrNull;
-    if (host == null) {
-      markTestSkipped('no host face to inject');
-      return;
-    }
-    final loader = FontLoader('InjectedFace')
-      ..addFont(Future.value(ByteData.sublistView(host.readAsBytesSync())));
-    await loader.load();
-    const base = TextStyle(fontSize: 17);
-    final bundled = width('Allegro', base.withMusicTextFallback());
-    MusicTextFont.use('InjectedFace');
-    final injected = width('Allegro', base.withMusicTextFallback());
-    expect(injected, isNot(bundled));
-    expect(
-      injected,
-      width('Allegro', base.copyWith(fontFamily: 'InjectedFace')),
-    );
-  });
+  test(
+    'the bundled face beats a host Academico; MusicTextFont.use beats both',
+    () async {
+      final host = const [
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+        '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+        r'C:\Windows\Fonts\arial.ttf',
+        '/Library/Fonts/Arial.ttf',
+        '/System/Library/Fonts/Supplemental/Arial.ttf',
+      ].map(File.new).where((f) => f.existsSync()).firstOrNull;
+      if (host == null) {
+        markTestSkipped('no host face to inject');
+        return;
+      }
+      // The host face also stands in for a host 'Academico': the bundled face
+      // still wins over it.
+      for (final family in const ['InjectedFace', 'Academico']) {
+        final loader = FontLoader(family)
+          ..addFont(Future.value(ByteData.sublistView(host.readAsBytesSync())));
+        await loader.load();
+      }
+      const base = TextStyle(fontSize: 17);
+      final bundled = width('Allegro', base.withMusicTextFallback());
+      expect(
+        bundled,
+        width('Allegro', base.copyWith(fontFamily: 'EdwinDirect')),
+      );
+      MusicTextFont.use('InjectedFace');
+      final injected = width('Allegro', base.withMusicTextFallback());
+      expect(injected, isNot(bundled));
+      expect(
+        injected,
+        width('Allegro', base.copyWith(fontFamily: 'InjectedFace')),
+      );
+    },
+  );
 }

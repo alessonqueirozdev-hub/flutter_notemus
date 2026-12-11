@@ -87,9 +87,8 @@ class MusicScoreTheme {
   /// Gregorian syllables, Jianpu numerals.
   ///
   /// **Why you may need this.** The built-in chain `kMusicTextFontFallback`
-  /// takes the host's `Academico`, `Century Schoolbook` or `Edwin` when it has
-  /// one, and otherwise the Edwin this package ships (SIL OFL 1.1). Name your
-  /// own face here to use it instead, everywhere the package draws text.
+  /// draws every string in the Edwin this package ships (SIL OFL 1.1). Name
+  /// your own face here to use it instead, everywhere the package draws text.
   ///
   /// Setting the field is a DECLARATION; it does not install itself, because
   /// [MusicScoreTheme] has a `const` constructor and the headless export path

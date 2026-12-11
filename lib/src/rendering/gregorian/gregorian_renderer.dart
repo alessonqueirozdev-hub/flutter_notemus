@@ -40,10 +40,8 @@ class GregorianTheme {
   /// Text face for the chant syllables and word-internal hyphens.
   ///
   /// Null means "use the package text chain" — see
-  /// `lib/src/rendering/text_font.dart`: the host's `Academico`,
-  /// `Century Schoolbook` or `Edwin` when it has one, else the Edwin the
-  /// package ships. Name a face here, or inject one process-wide with
-  /// `MusicTextFont.use(...)`.
+  /// `lib/src/rendering/text_font.dart`: the Edwin the package ships. Name a
+  /// face here, or inject one process-wide with `MusicTextFont.use(...)`.
   final String? lyricTextFamily;
 
   const GregorianTheme({

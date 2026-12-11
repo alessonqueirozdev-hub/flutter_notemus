@@ -18,6 +18,7 @@ Source: https://github.com/musescore/MuseScore/tree/c66993b7c9674ad35a05a30b685b
 
 `pubspec.yaml` declares them as the `Edwin` family (regular, italic, bold,
 bold italic); a Flutter app registers it as `packages/flutter_notemus/Edwin`
-(`kBundledTextFontFamily`), which the text chain `kMusicTextFontFallback`
-names after the host's own `Academico`, `Century Schoolbook` and `Edwin`.
+(`kBundledTextFontFamily`), the first family of the text chain
+`kMusicTextFontFallback`: every string the package draws is in Edwin unless
+the app injects its own face with `MusicTextFont.use`.
 Only the font files come from MuseScore; no MuseScore code is used.
