@@ -201,5 +201,21 @@ accidentals, lyric overhang and all optical rules added on top, rests at 80 %,
 
 ## 7. Measured
 
-See the pull request for the engraving bench before and after (systems,
-spacing evenness, collisions, layout time).
+On the engraving bench's 570 files (`--method exact`), against master with
+the vertical spacing of #110:
+
+| | legacy law | this law | Verovio |
+|---|---:|---:|---:|
+| systems at the same page width | 7,114 | 5,166 | 4,460 |
+| systems / Verovio's, median file | 1.46× | 1.00× | 1 |
+| files ending on a one-measure system | 149 | 36 | – |
+| same duration, unequal space (median CV), single-voice files | 0.094 | 0.077 | 0.043 |
+| same duration, unequal space (median CV), all files | 0.147 | 0.167 | 0.124 |
+
+The CV over all files is held back by bars with several voices, which still
+go through the old voice layout (an event of voice 2 is interpolated between
+voice 1's onsets); see the pull request for the split, the collisions per
+pair and the layout time. 410 of the files carry 4,234 encoded system breaks,
+which the engine honours and Verovio (`breaks: auto`) does not: they alone
+force 4,644 systems. On the 160 files without them this law needs 287 systems
+against Verovio's 310.
