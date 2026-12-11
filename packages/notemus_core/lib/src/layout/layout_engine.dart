@@ -870,6 +870,8 @@ class LayoutEngine {
             (polyphonic.contains(element)
                 ? (forced ?? parity)
                 : StemDirection.auto);
+        // A single-line decision is the default (absent means auto).
+        if (direction == StemDirection.auto) continue;
         result[element] = direction;
         if (element is Chord) {
           for (final note in element.notes) {
@@ -1861,7 +1863,11 @@ class LayoutEngine {
           : null;
       if (direction == null || group.stemStartY.isNotEmpty) continue;
       for (final note in group.notes) {
-        _beamStemDirections[note] = direction;
+        // A note of a polyphonic passage already answers with its voice's
+        // direction, which its beam follows.
+        if (_passageStemOf(note) == StemDirection.auto) {
+          _beamStemDirections[note] = direction;
+        }
       }
     }
 
@@ -3142,18 +3148,10 @@ class LayoutEngine {
 
   /// [Space] has no ink: it reserves nothing either side.
   double _flowLeftExtent(MusicalElement element) =>
-      element is Space ? 0.0 : _flowExtents(element).left;
+      element is Space ? 0.0 : _leftExtent(element);
 
   double _flowRightExtent(MusicalElement element) =>
-      element is Space ? 0.0 : _flowExtents(element).right;
-
-  /// The extents of [element] for this layout run. The measuring pass and the
-  /// real pass ask for the same element under the same clef and bracket, so
-  /// one answer serves both.
-  ({double left, double right}) _flowExtents(MusicalElement element) {
-    final left = _leftExtent(element);
-    return (left: left, right: _getElementWidthSimple(element) - left);
-  }
+      element is Space ? 0.0 : _rightExtent(element);
 
   /// The spacing law between two events of one voice. An invisible [Space]
   /// still takes the time it lasts, so the event after it is spaced as after
