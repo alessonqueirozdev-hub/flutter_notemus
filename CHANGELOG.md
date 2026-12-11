@@ -35,14 +35,6 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   (median CV) 0.167 → 0.142. Layout is about 13 % slower on polyphonic music:
   the measuring pass asks the spacing law for every voice.
 
-### Added — pure-Dart text layout
-
-- `notemus_core` lays out text and SMuFL glyphs from the font files
-  (`TextShaper`, `SfntTextMeasurer`, `SfntGlyphMeasurer`), the first step of
-  rendering a score to SVG and PDF without Flutter (ADR-006). The Flutter
-  rendering path is unchanged. See the `notemus_core` changelog and
-  `doc/pure-dart-text.md`.
-
 ### Changed — horizontal spacing as compact and even as engraved music
 
 - A new default spacing law (`SpacingLaw.shortestRelative`): the distance
@@ -53,7 +45,8 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   little extra room instead of a fixed 5½ spaces; tuplets follow the same
   law at their sounding duration. Rules and sources:
   `doc/engraving/horizontal-spacing.md`. On the engraving bench's 570
-  files: __BENCH_SUMMARY__
+  files, 7,114 systems become 5,166 (Verovio: 4,460), and pieces that end
+  with a lone measure drop from 149 to 36.
 - The line breaker is retuned for the new law (natural spacing is the
   ideal) and no longer ends a piece with a lone measure when it can avoid
   it.
@@ -68,6 +61,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   `SpacingModel` are exported from `package:flutter_notemus`.
 - `LayoutEngine.spacingReference` and `tupletSlotWidths`; see the
   `notemus_core` changelog.
+
+### Added — pure-Dart text layout
+
+- `notemus_core` lays out text and SMuFL glyphs from the font files
+  (`TextShaper`, `SfntTextMeasurer`, `SfntGlyphMeasurer`), the first step of
+  rendering a score to SVG and PDF without Flutter (ADR-006). The Flutter
+  rendering path is unchanged. See the `notemus_core` changelog and
+  `doc/pure-dart-text.md`.
 
 ### Changed — vertical spacing follows the ink
 
@@ -335,6 +336,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   model → `**kern` → model keeps 99.65 % of the items of the 570-file
   engraving-bench corpus; Verovio 6.4.1 renders all 570 of the exported
   files without an error. See the `notemus_core` changelog for details.
+
 ### Added — MuseScore files (`.mscx`, `.mscz`)
 
 - `MuseScoreParser` (from `notemus_core`) imports MuseScore 3 and 4 files,
@@ -547,6 +549,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   commands of a notation editor over a `Score`, undo/redo, change
   notifications per measure), `EditSelection`, `NoteInputState` and
   `ScoreTime`. See `doc/EDITING.md`.
+
 ### Added — MEI export (#31)
 
 - **`MeiExporter.scoreToMei` / `staffToMei`** (also `MEIParser.scoreToMei` /
