@@ -111,13 +111,22 @@ void main() {
       reason: 'the interval carrying the triplet must WIDEN, not stay put',
     );
     for (var i = 1; i < alone.length; i++) {
+      // The shortest-relative law measures every distance against the
+      // shortest value of the SYSTEM, so the piano's triplet quavers make
+      // the choir's crotchets a little wider (never narrower) — and all of
+      // them equally wide.
       expect(
         withPiano[i],
-        closeTo(alone[i], 2.0),
+        greaterThanOrEqualTo(alone[i] - 2),
         reason:
             'beat ${i + 1} was squeezed from ${alone[i]} to '
             '${withPiano[i]} px to make room for a passage on another '
             'staff. alone=$alone withPiano=$withPiano',
+      );
+      expect(
+        withPiano[i],
+        closeTo(withPiano[1], 2.0),
+        reason: 'equal crotchets got unequal space: $withPiano',
       );
     }
   });

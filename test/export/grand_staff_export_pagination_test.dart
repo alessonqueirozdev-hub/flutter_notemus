@@ -237,8 +237,9 @@ void main() {
 
         // Measured: the content edge (brace pad + element + trailing air)
         // lands at 418.39. It was 718.39 before the line breaker learned to
-        // squeeze a system; the bar still cannot fit 200 px.
-        expect(contentWidth, greaterThan(requestedWidth * 2));
+        // squeeze a system, and about 396 with the shortest-relative spacing
+        // law; the bar still cannot fit 200 px.
+        expect(contentWidth, greaterThan(requestedWidth * 1.5));
 
         final layout = ScoreRasterizer.layoutGroup(
           group: group,

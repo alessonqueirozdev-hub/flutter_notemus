@@ -39,6 +39,7 @@ import 'core/core.dart'; // Musical model types live in core/
 import 'src/interaction/score_hit_tester.dart';
 import 'src/interaction/score_taps.dart';
 import 'src/layout/layout_engine.dart';
+import 'src/layout/spacing/spacing.dart' show SpacingPreferences;
 import 'src/playback/playback_plan.dart';
 import 'src/widgets/grand_staff.dart';
 import 'src/widgets/playhead_layer.dart';
@@ -81,6 +82,8 @@ export 'midi.dart';
 // Public API exports
 export 'src/theme/music_score_theme.dart';
 export 'src/layout/layout_engine.dart';
+export 'src/layout/spacing/spacing.dart'
+    show SpacingPreferences, SpacingLaw, SpacingModel;
 export 'src/smufl/smufl_metadata_loader.dart';
 export 'src/rendering/staff_coordinate_system.dart';
 export 'src/rendering/staff_renderer.dart';
@@ -235,6 +238,10 @@ class MusicScore extends StatefulWidget {
   /// `MusicScoreTheme.playheadColor`.
   final ValueListenable<PlaybackPosition?>? playbackPosition;
 
+  /// Horizontal spacing. Null is [SpacingPreferences.normal];
+  /// [SpacingPreferences.legacy] keeps the spacing of the 3.x releases.
+  final SpacingPreferences? spacingPreferences;
+
   const MusicScore({
     super.key,
     required this.staff,
@@ -248,6 +255,7 @@ class MusicScore extends StatefulWidget {
     this.onNoteTap,
     this.onMeasureTap,
     this.playbackPosition,
+    this.spacingPreferences,
   });
 
   factory MusicScore.fromJson({
@@ -496,6 +504,7 @@ class _MusicScoreState extends State<MusicScore> {
       staffStructure: _staffStructureFingerprint(widget.staff),
       viewportWidthTicks: _quantize(viewportWidth, 2.0),
       staffSpaceTicks: _quantize(effectiveStaffSpace, 100.0),
+      spacingIdentity: identityHashCode(widget.spacingPreferences),
     );
 
     final cached = _layoutCache[key];
@@ -508,6 +517,7 @@ class _MusicScoreState extends State<MusicScore> {
       availableWidth: viewportWidth,
       staffSpace: effectiveStaffSpace,
       metadata: _metadata,
+      spacingPreferences: widget.spacingPreferences,
     );
     final layoutResult = layoutEngine.layoutWithSignature();
     final snapshot = _LayoutSnapshot(
@@ -919,12 +929,14 @@ class _LayoutCacheKey {
   final int staffStructure;
   final int viewportWidthTicks;
   final int staffSpaceTicks;
+  final int spacingIdentity;
 
   const _LayoutCacheKey({
     required this.staffIdentity,
     required this.staffStructure,
     required this.viewportWidthTicks,
     required this.staffSpaceTicks,
+    required this.spacingIdentity,
   });
 
   @override
@@ -933,7 +945,8 @@ class _LayoutCacheKey {
       other.staffIdentity == staffIdentity &&
       other.staffStructure == staffStructure &&
       other.viewportWidthTicks == viewportWidthTicks &&
-      other.staffSpaceTicks == staffSpaceTicks;
+      other.staffSpaceTicks == staffSpaceTicks &&
+      other.spacingIdentity == spacingIdentity;
 
   @override
   int get hashCode => Object.hash(
@@ -941,6 +954,7 @@ class _LayoutCacheKey {
     staffStructure,
     viewportWidthTicks,
     staffSpaceTicks,
+    spacingIdentity,
   );
 }
 

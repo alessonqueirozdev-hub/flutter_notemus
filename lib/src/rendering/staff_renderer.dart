@@ -311,6 +311,9 @@ class StaffRenderer {
   /// engine, in which case the grid falls back to the per-group scale.
   Map<Tuplet, double>? _tupletContextFloor;
 
+  /// `LayoutEngine.tupletSlotWidths`: the slots each tuplet was laid out with.
+  Map<Tuplet, List<double>>? _tupletSlotWidths;
+
   void renderStaff(
     Canvas canvas,
     List<PositionedElement> elements,
@@ -576,6 +579,7 @@ class StaffRenderer {
     _aboveStaffLevelHeight = layoutEngine?.aboveStaffLevelHeight ?? 0.0;
     _elementLeftExtent = layoutEngine?.elementLeftExtent;
     _tupletContextFloor = layoutEngine?.tupletContextFloor;
+    _tupletSlotWidths = layoutEngine?.tupletSlotWidths;
 
     // Coletar notes that are in advanced beam groups
     if (layoutEngine != null) {
@@ -1787,6 +1791,7 @@ class StaffRenderer {
         beamTypes: _tupletBeams,
         leftExtent: _elementLeftExtent,
         contextSmallestLeafSpaces: _tupletContextFloor?[element],
+        slotWidths: _tupletSlotWidths,
       );
     } else if (element is RepeatMark) {
       symbolAndTextRenderer.renderRepeatMark(canvas, element, basePosition);

@@ -136,8 +136,11 @@ void main() {
     final system = layout.systemOf(1)!;
     final extent = layout.staffExtent(system)!;
     final events = layout.eventsOf(1);
-    // Between two notes, on the top line, far from both noteheads.
-    final x = (events[1].x + events[2].x) / 2;
+    // Between two notes, on the top line, clear of both notes' boxes: a
+    // note's box runs from its origin past its head (plus the tap
+    // tolerance), so the free white is nearer the second note than the
+    // midpoint once crotchets are spaced as tightly as engraved music.
+    final x = events[1].x + (events[2].x - events[1].x) * 0.7;
     state.handleTap(Offset(x, extent.top), ctrl: false, shift: false);
     final range = controller.selection as RangeSelection;
     expect(range.firstMeasure, 1);
