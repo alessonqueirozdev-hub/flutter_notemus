@@ -134,6 +134,8 @@ export 'src/text/text_shaper.dart'
 // the pure-Dart SVG and PDF writers that serialize a display list. See
 // doc/adr/ADR-006-vector-output-through-a-display-list.md.
 export 'src/vector/display_list.dart';
+export 'src/vector/notation_canvas.dart'
+    show NotationCanvas, DisplayListBuilder;
 export 'src/vector/font/font_subsetter.dart' show FontSubset;
 export 'src/vector/font/sfnt_font.dart'
     show SfntFont, GlyphOutline, FontFormatException, SyntheticStyle;

@@ -6,6 +6,20 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — the export recorder draws on the core canvas
+
+- `DisplayListCanvas` is now a `dart:ui` front end over the core's
+  `DisplayListBuilder`: it converts Flutter values and forwards, and the
+  recording state (transforms, clips, element scopes and ids, warnings) lives
+  in the core. `DisplayListCanvas.builder` exposes it. The corpus records a
+  byte-identical display list, and recording takes the same time. Step 2 of
+  the pure-Dart road in ADR-006; no painter moved, on-screen painting is
+  untouched.
+- An internal `FlutterNotationCanvas` draws a core `NotationCanvas` on a
+  `dart:ui` canvas (glyphs and text through `paintTextPainter`, so recorders
+  and ink trackers under it still see them): what a painter moved to the
+  core will draw on on screen.
+
 ### Added — pure-Dart text layout
 
 - `notemus_core` lays out text and SMuFL glyphs from the font files
