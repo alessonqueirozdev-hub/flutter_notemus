@@ -394,7 +394,66 @@ extension NoteEntryCommands on EditSession {
       if (next.isNotEmpty && _selection is ElementSelection) {
         _selection = ElementSelection(next);
       }
+      _transposeChordSymbols(ctx, change);
     });
+  }
+
+  /// Transposing a passage (a range selection) carries its chord symbols
+  /// along: roots and basses are moved and spelled by the same rule as the
+  /// notes. A single selected note moving does not touch the symbol over it.
+  void _transposeChordSymbols(
+    EditContext ctx,
+    Pitch Function(Pitch pitch, int keyCount) change,
+  ) {
+    final sel = _selection;
+    if (sel is! RangeSelection) return;
+    ChordStep? move(ChordStep? s, int key) {
+      if (s == null) return null;
+      final p = change(
+        Pitch(step: s.step, octave: 4, alter: s.alter.toDouble()),
+        key,
+      );
+      return ChordStep(p.step, p.alter.round());
+    }
+
+    final done = Set<MusicalElement>.identity();
+    for (var staff = sel.firstStaff; staff <= sel.lastStaff; staff++) {
+      if (staff >= staves.length) break;
+      for (var m = sel.firstMeasure; m <= sel.lastMeasure; m++) {
+        if (m >= staves[staff].measures.length) break;
+        final key = keyAt(staff, m);
+        final voices = {1, ...ctx.voicesIn(staff, m)};
+        for (final v in voices) {
+          final mv = v == 1
+              ? ctx.baseOf(staff, m)
+              : ctx.voiceForWrite(staff, m, v);
+          for (var i = 0; i < mv.others.length; i++) {
+            final o = mv.others[i];
+            final e = o.element;
+            if (e is! ChordSymbol || !done.add(e)) continue;
+            if (m == sel.start.measure && o.anchor < sel.start.offset) {
+              continue;
+            }
+            if (m == sel.end.measure && !(o.anchor < sel.end.offset)) continue;
+            if (e.root == null && e.bass == null) continue;
+            final moved = ChordSymbol(
+              root: move(e.root, key),
+              kind: e.kind,
+              degrees: e.degrees,
+              bass: move(e.bass, key),
+              kindText: e.kindText,
+              offset: e.offset,
+              placement: e.placement,
+              fontFamily: e.fontFamily,
+              fontSize: e.fontSize,
+              visible: e.visible,
+            );
+            mv.others[i] = AnchoredElement(moved, o.anchor);
+            mv.dirty = true;
+          }
+        }
+      }
+    }
   }
 
   /// Moves the targeted notes by [semitones] (↑/↓), spelled with sharps going

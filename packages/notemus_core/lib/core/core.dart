@@ -52,6 +52,7 @@ export 'volta_bracket.dart';
 
 // === TEXT AND ANNOTATIONS ===
 export 'text.dart'; // includes Syllable, Verse (MEI <syl>/<verse>)
+export 'chord_symbol.dart'; // ChordSymbol, ChordKind, ChordStep, ChordDegree
 
 // === ADVANCED TECHNIQUES ===
 export 'octave.dart';

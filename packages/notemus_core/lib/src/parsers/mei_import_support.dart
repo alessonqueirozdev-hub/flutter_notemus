@@ -219,6 +219,11 @@ class _MeiImportExtras {
       // The event the control starts on, in this staff.
       XmlElement? target;
       XmlElement? layer;
+      // With @tstamp: where the control stands and where the event it is
+      // put before starts (the end of the layer when none follows), in
+      // whole notes from the start of the bar.
+      double? at;
+      double? eventOnset;
       final startId = _ref(control.getAttribute('startid'));
       if (startId != null) {
         target = byId[startId];
@@ -237,7 +242,10 @@ class _MeiImportExtras {
                 .where((l) => _asInt(l.getAttribute('n')) == layerN)
                 .firstOrNull ??
             layers.first;
-        target = _eventAt(layer, (tstamp - 1) / unit);
+        at = (tstamp - 1) / unit;
+        final found = _eventAt(layer, at);
+        target = found.event;
+        eventOnset = found.onset;
       }
 
       if (_ornamentNames.contains(name)) {
@@ -247,8 +255,16 @@ class _MeiImportExtras {
         continue;
       }
 
-      final element = _controlElement(control);
+      var element = _controlElement(control);
       if (element == null) continue;
+      // A chord symbol in the middle of a note stands before the next
+      // event and says where it belongs.
+      if (element is ChordSymbol &&
+          at != null &&
+          eventOnset != null &&
+          (at - eventOnset).abs() > 1e-6) {
+        element = element.copyWith(offset: at);
+      }
       if (target != null) {
         // A control on a chord tone stands in front of the chord.
         final parent = target.parent;
@@ -287,8 +303,9 @@ class _MeiImportExtras {
   };
 
   /// The first event of [layer] whose onset (in whole notes) is at or after
-  /// [onset], or null when the layer ends before it.
-  XmlElement? _eventAt(XmlElement layer, double onset) {
+  /// [onset] (null when the layer ends before it), and that event's onset
+  /// (or the layer's end).
+  ({XmlElement? event, double onset}) _eventAt(XmlElement layer, double onset) {
     XmlElement? found;
     var cursor = 0.0;
     bool walk(XmlElement parent, double scale) {
@@ -326,7 +343,7 @@ class _MeiImportExtras {
     }
 
     walk(layer, 1.0);
-    return found;
+    return (event: found, onset: cursor);
   }
 
   static double _durationValue(XmlElement event) {
@@ -432,7 +449,7 @@ class _MeiImportExtras {
         if (control.getAttribute('type') == 'analysis') {
           return HarmonicLabel(symbol: text);
         }
-        return MusicText(text: text, type: TextType.chord, placement: place);
+        return ChordSymbol.parse(text, placement: place);
     }
     return null;
   }

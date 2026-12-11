@@ -204,7 +204,12 @@ class DeferredMarks {
     if (barlines.isNotEmpty) {
       final gap = staffSpace * 0.3;
       for (final m in marks) {
-        if (m.kind == core.MarkKind.hairpin || m.kind == core.MarkKind.lyric) {
+        // A chord symbol belongs to its beat: the layout keeps the room it
+        // needs before the barline, and moving it would put it over the
+        // neighbouring chord instead.
+        if (m.kind == core.MarkKind.hairpin ||
+            m.kind == core.MarkKind.lyric ||
+            m.kind == core.MarkKind.chordSymbol) {
           continue;
         }
         final box = m.box;

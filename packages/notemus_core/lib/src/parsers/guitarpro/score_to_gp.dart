@@ -442,6 +442,9 @@ class _SongBuilder {
         }
       } else if (e is MusicText) {
         if (e.type == TextType.chord) {
+          // A ChordSymbol is chord text: its name is its canonical spelling
+          // and its diagram the chordShape. Guitar Pro places a chord on a
+          // beat, so an offset inside the beat is not kept.
           chord = _chord(e, track);
         } else if (e.type != TextType.rehearsal) {
           text = text == null ? e.text : '$text ${e.text}';

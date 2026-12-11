@@ -650,8 +650,14 @@ void main() {
       final e = _flat(
         _staff('"Am7/G"a "^above"b "_below"c "<left"d "@3,4 free"e "^Fine"f'),
       );
-      expect(e.whereType<HarmonicLabel>().single.symbol, 'Am7/G');
-      final texts = e.whereType<MusicText>().toList();
+      final chord = e.whereType<ChordSymbol>().single;
+      expect(chord.text, 'Am7/G');
+      expect(chord.kind, ChordKind.minorSeventh);
+      expect(chord.bass, const ChordStep('G'));
+      final texts = e
+          .whereType<MusicText>()
+          .where((t) => t is! ChordSymbol)
+          .toList();
       expect(texts.map((t) => (t.text, t.placement)), [
         ('above', TextPlacement.above),
         ('below', TextPlacement.below),

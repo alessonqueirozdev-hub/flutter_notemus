@@ -686,6 +686,9 @@ enum DlCategory {
   ornament,
   bracket,
   other,
+
+  /// A chord symbol and its chord diagram.
+  chordSymbol,
 }
 
 /// One drawn item of a [DisplayList], resolved for consumers.
@@ -741,6 +744,7 @@ DlCategory classifyCommand(DisplayList list, DlCommand c) {
     i = list.elements[i].parent;
   }
   final kind = kinds.isEmpty ? '' : kinds.first;
+  if (kinds.contains('chordSymbol')) return DlCategory.chordSymbol;
   if (c is DlGlyph) {
     final byName = _glyphCategory(c.name);
     switch (kind) {

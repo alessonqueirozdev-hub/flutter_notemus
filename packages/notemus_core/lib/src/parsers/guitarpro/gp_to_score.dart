@@ -795,7 +795,12 @@ class _GpScoreBuilder {
     if (beat.pickStroke == 2) ArticulationType.downBow,
   ];
 
-  MusicText _chordText(GpChord chord, GpTrack track) {
+  /// A beat's chord as a [ChordSymbol]. Guitar Pro keeps the chord's name
+  /// as text (its root, type and extension fields are only the chord
+  /// dialog's settings, and this reader does not keep them), so the
+  /// structure is read from the name; a name that is not a chord symbol
+  /// stays as literal text.
+  ChordSymbol _chordText(GpChord chord, GpTrack track) {
     final strings = track.tuning.length;
     ChordShape? shape;
     if (chord.frets.isNotEmpty && chord.frets.any((f) => f != null)) {
@@ -806,7 +811,7 @@ class _GpScoreBuilder {
       ];
       shape = ChordShape(name: _text(chord.name), frets: frets);
     }
-    return MusicText(text: chord.name, type: TextType.chord, chordShape: shape);
+    return ChordSymbol.parse(chord.name, chordShape: shape);
   }
 
   Note _graceNote(

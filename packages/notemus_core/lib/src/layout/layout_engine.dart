@@ -15,6 +15,7 @@ import '../smufl/glyph_metrics.dart';
 import '../utils/lru_cache.dart';
 import 'beam_grouper.dart';
 import 'chord_geometry.dart';
+import 'chord_symbol_typesetter.dart';
 import 'measure_validator.dart';
 import 'onset_grid.dart';
 import 'spacing/spacing.dart' as spacing;
@@ -2644,6 +2645,7 @@ class LayoutEngine {
     List<PositionedElement> positionedElements,
     bool isFirstInSystem,
   ) {
+    _noteChordRuns(measure);
     // Handle MultiVoiceMeasure: layout each voice independently.
     if (measure is MultiVoiceMeasure) {
       // The voices start at the cursor without reserving what their first
@@ -2739,6 +2741,7 @@ class LayoutEngine {
     // the inter-note spacing inside the staff.
     final pendingFloating = <MusicalElement>[];
     MusicalElement? previousRhythmic;
+    var lastRhythmicX = 0.0;
 
     for (int i = 0; i < body.length; i++) {
       final element = body[i];
@@ -2804,6 +2807,7 @@ class LayoutEngine {
       }
       pendingFloating.clear();
 
+      lastRhythmicX = cursor.currentX;
       cursor.addElement(element, positionedElements, onset: onset);
       _registerTupletGeometry(element, cursor, onset);
       cursor.advance(_rightExtent(element));
@@ -2815,6 +2819,13 @@ class LayoutEngine {
           element is Tuplet) {
         _lastRhythmic = element;
       }
+    }
+
+    // The chord symbols over the bar's last event end before the barline.
+    if (previousRhythmic != null) {
+      final need =
+          lastRhythmicX + _chordRunWidth(previousRhythmic) - staffSpace * 0.4;
+      if (cursor.currentX < need) cursor.advance(need - cursor.currentX);
     }
 
     for (final floating in pendingFloating) {
@@ -3803,10 +3814,99 @@ class LayoutEngine {
       spacing *= _spacingScale;
     }
 
+    final chordFloor = _chordSymbolFloor(currentElement, previousElement);
+    if (spacing < chordFloor) spacing = chordFloor;
+
     // Never let compression (or an ultra-short duration) push two noteheads
     // into each other.
     final minimum = _minimumInterNoteGap(currentElement, previousElement);
     return spacing < minimum ? minimum : spacing;
+  }
+
+  /// The visible chord symbol written before each event, at its onset.
+  final Map<MusicalElement, ChordSymbol> _chordOver =
+      Map<MusicalElement, ChordSymbol>.identity();
+
+  /// Every visible chord symbol written before each event: the one at its
+  /// onset and those standing later in it (a chord change in the middle of
+  /// a long note). Filled bar by bar as the bars are laid out
+  /// ([_noteChordRuns]), so a dry run over one bar costs one bar.
+  final Map<MusicalElement, List<ChordSymbol>> _chordRuns =
+      Map<MusicalElement, List<ChordSymbol>>.identity();
+
+  final Set<Measure> _chordRunsScanned = Set<Measure>.identity();
+
+  void _noteChordRuns(Measure m) {
+    if (!_chordRunsScanned.add(m)) return;
+    void scan(List<MusicalElement> elements) {
+      List<ChordSymbol>? pending;
+      for (final e in elements) {
+        if (e is ChordSymbol) {
+          if (e.visible && e.placement != TextPlacement.below) {
+            (pending ??= <ChordSymbol>[]).add(e);
+          }
+        } else if (pending != null &&
+            (e is Note ||
+                e is Chord ||
+                e is Rest ||
+                e is Tuplet ||
+                e is Space)) {
+          _chordRuns[e] = pending;
+          for (final c in pending) {
+            if (c.offset == null) _chordOver[e] = c;
+          }
+          pending = null;
+        }
+      }
+    }
+
+    scan(m.elements);
+    if (m is MultiVoiceMeasure) {
+      for (final v in m.voices) {
+        scan(v.elements);
+      }
+    }
+  }
+
+  /// Least gap after [previous]'s right edge when it and [current] both
+  /// carry a chord symbol (or [previous] carries one later in its duration):
+  /// room for the first symbol, since chord symbols are read left to right on
+  /// one line and must not run into each other (a lead sheet with a chord per
+  /// beat). Zero otherwise.
+  double _chordSymbolFloor(MusicalElement current, MusicalElement? previous) {
+    if (previous == null) return 0.0;
+    final run = _chordRuns[previous];
+    if (run == null ||
+        (_chordOver[current] == null && !run.any((c) => c.offset != null))) {
+      return 0.0;
+    }
+    return _chordRunWidth(previous) - _rightExtent(previous);
+  }
+
+  /// Room the chord symbols over [element] need after its x: their widths
+  /// one after the other, with the gap between them and after the last.
+  double _chordRunWidth(MusicalElement element) {
+    final run = _chordRuns[element];
+    if (run == null) return 0.0;
+    var width = 0.0;
+    for (final c in run) {
+      width += _chordSymbolWidth(c) + staffSpace * 0.8;
+    }
+    return width;
+  }
+
+  /// Width of [symbol] as the renderer sets it in the default style: the
+  /// root and quality at 1.6 staff spaces, the extension at 70 %.
+  double _chordSymbolWidth(ChordSymbol symbol) {
+    final size = symbol.fontSize ?? staffSpace * 1.6;
+    var width = 0.0;
+    for (final run in ChordSymbolTypesetter.runs(symbol)) {
+      final s = run.superscript ? size * 0.7 : size;
+      width += run.glyph != null
+          ? s * 0.6
+          : _measuredTextWidth(run.text, s, false, fontWeight: 500);
+    }
+    return width;
   }
 
   // ---------------------------------------------------------------------------
@@ -3903,6 +4003,8 @@ class LayoutEngine {
         if (needed > gap) gap = needed;
       }
     }
+    final chordFloor = _chordSymbolFloor(current, previous);
+    if (gap < chordFloor) gap = chordFloor;
     return gap < floor ? floor : gap;
   }
 
@@ -4657,6 +4759,9 @@ class LayoutEngine {
     if (element is Dynamic) {
       return _dynamicAbove(element) ? staffSpace * 2.0 : staffSpace * 4.5;
     }
+    if (element is ChordSymbol && element.placement == TextPlacement.below) {
+      return element.visible ? staffSpace * 5.6 : staffSpace * 2.0;
+    }
     if (element is Rest) return staffSpace * 2.2;
     return staffSpace * 2.0;
   }
@@ -4813,6 +4918,14 @@ class LayoutEngine {
       return _tupletVerticalReach(element, positioned.position.dy).above;
     }
     if (element is MusicText && !element.visible) return staffSpace * 2.0;
+    if (element is ChordSymbol) {
+      // Baseline 2.2 staff spaces over the top line, capitals about 1.4
+      // above it; a chord diagram adds its own height on top.
+      final stack = (aboveStaffLevels[element] ?? 0) * aboveStaffLevelHeight;
+      if (element.placement == TextPlacement.below) return staffSpace * 2.0;
+      final diagram = element.chordShape != null ? staffSpace * 5.5 : 0.0;
+      return staffSpace * 5.6 + diagram + stack;
+    }
     if (element is MusicText) {
       final stack = (aboveStaffLevels[element] ?? 0) * aboveStaffLevelHeight;
       switch (element.type) {

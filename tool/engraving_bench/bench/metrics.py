@@ -61,6 +61,19 @@ PAIRS = (
     ("slur", "text"),
     ("text", "clefkey"),
     ("text", "barline"),
+    # Chord symbols (Verovio `harm`, flutter_notemus `ChordSymbol`): a layer of
+    # their own, so the lead-sheet line can be judged apart from the text.
+    ("harmony", "notehead"),
+    ("harmony", "stem"),
+    ("harmony", "beam"),
+    ("harmony", "accidental"),
+    ("harmony", "rest"),
+    ("harmony", "articulation"),
+    ("harmony", "dynamic"),
+    ("harmony", "slur"),
+    ("harmony", "text"),
+    ("harmony", "clefkey"),
+    ("harmony", "barline"),
 )
 
 # A collision is a connected region of overlapping ink of at least this many

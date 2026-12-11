@@ -17,8 +17,9 @@ import 'parser_support.dart' show repeatTypeFromText;
 /// orders them), split with `*^` into one subspine per voice of a bar and
 /// joined again with `*v` when the voices end; `*voiceN` names a subspine
 /// whose model voice is not its position. Each staff that has them gets a
-/// `**dynam` spine (dynamics and hairpins), one `**text` spine per verse
-/// and a `**harm` spine (chord labels). Clefs, keys, meters, tempo, octave
+/// `**dynam` spine (dynamics and hairpins), one `**text` spine per verse,
+/// a `**harm` spine (analysis labels) and a `**mxhm` spine (chord
+/// symbols). Clefs, keys, meters, tempo, octave
 /// marks and endings are tandem interpretations; text directions are
 /// `!LO:TX` layout comments; the staff grouping is `!!!system-decoration`
 /// with `*part`/`*staff`; the header goes to reference records.
@@ -103,6 +104,7 @@ class _StaffSpines {
   bool dynam = false;
   int verses = 0;
   bool harm = false;
+  bool mxhm = false;
 }
 
 /// A column of one bar's layout.
@@ -111,7 +113,7 @@ class _Column {
 
   final int staff;
 
-  /// 'kern', 'dynam', 'text' or 'harm'.
+  /// 'kern', 'dynam', 'text', 'harm' or 'mxhm'.
   final String kind;
 
   /// Subspine (voice slot) of a kern column, 0-based.
@@ -371,6 +373,7 @@ class _KernWriter {
     if (e is HarmonicLabel && (e.symbol ?? '').isNotEmpty) {
       spines[staff].harm = true;
     }
+    if (e is ChordSymbol) spines[staff].mxhm = true;
     final note = e is Chord ? e.notes.firstOrNull : (e is Note ? e : null);
     final verses = note?.syllables?.length ?? 0;
     if (verses > spines[staff].verses) spines[staff].verses = verses;
@@ -406,6 +409,7 @@ class _KernWriter {
         columns.add(_Column(s, 'text', verse: v));
       }
       if (spines[s].harm) columns.add(_Column(s, 'harm'));
+      if (spines[s].mxhm) columns.add(_Column(s, 'mxhm'));
     }
     return columns;
   }
@@ -467,6 +471,7 @@ class _KernWriter {
           'kern' => '**kern',
           'dynam' => '**dynam',
           'text' => '**text',
+          'mxhm' => '**mxhm',
           _ => '**harm',
         },
       ),
@@ -966,6 +971,25 @@ class _KernWriter {
     for (final (_, _, item) in paddings) {
       item.row = graceRows[item.time] ?? 0;
     }
+    // A chord symbol with an offset is written at that moment, on the
+    // record of whatever else starts then (another staff's note, a padding
+    // rest), with a null token in its own **kern spine: the importer reads
+    // that back as the offset. A record needs an onset to have a time in
+    // Humdrum, so a change where nothing in the score starts (inside a
+    // note of a lone staff) cannot be written; it stays with the note it
+    // is written before and loses its offset.
+    final chordAt = Map<MusicalElement, HumRational>.identity();
+    for (var s = 0; s < staves.length; s++) {
+      for (final bar in voices[s][m]) {
+        for (final item in bar.items) {
+          final e = item.element;
+          if (e is! ChordSymbol) continue;
+          final t = _offsetTime(e.offset);
+          if (t == null || t >= length || !times.contains(t)) continue;
+          chordAt[e] = t;
+        }
+      }
+    }
     final sorted = times.toList()..sort();
     // Slots: (time, row). The end slot is (length, 1 << 20).
     const endRow = 1 << 20;
@@ -1000,6 +1024,13 @@ class _KernWriter {
               ]);
               pending.clear();
             }
+          } else if (chordAt[item.element] case final t?) {
+            (before[key(t, graceRows[t] ?? 0)] ??= []).add((
+              s,
+              v,
+              item.element,
+              false,
+            ));
           } else {
             pending.add(item.element);
           }
@@ -1269,6 +1300,10 @@ class _KernWriter {
           if (symbol != null && symbol.isNotEmpty && hc >= 0) {
             (harm[hc] ??= []).add(kernRecordText(symbol).replaceAll(' ', '_'));
           }
+        case ChordSymbol():
+          final mc = _annotationColumn(s, 'mxhm');
+          final token = _mxhmToken(e);
+          if (token != null && mc >= 0) (harm[mc] ??= []).add(token);
         case MusicText():
           if (e.text.trim().isNotEmpty) {
             final place = e.placement == TextPlacement.below ? 'b' : 'a';
@@ -1421,6 +1456,44 @@ class _KernWriter {
   }
 
   final Map<int, bool> _closeEndingAfter = {};
+
+  /// [offset] (whole notes) as an exact time, for the note values and
+  /// tuplets music uses; null for none or anything finer.
+  static HumRational? _offsetTime(double? offset) {
+    if (offset == null || offset.isNaN || offset < 0 || offset > 64) {
+      return null;
+    }
+    const den = (1 << 10) * 3 * 3 * 5 * 7;
+    final n = (offset * den).round();
+    if ((n / den - offset).abs() > 1e-9) return null;
+    return HumRational(n, den);
+  }
+
+  /// A chord symbol as a `**mxhm` token: its text with the Humdrum `-` for
+  /// a flat root or bass ("B-7/F"), the spelling the importer reads. An
+  /// alteration right after the root goes in parentheses ("C(b5)"), or it
+  /// would read as the root's accidental. Null for text no data token can
+  /// hold.
+  String? _mxhmToken(ChordSymbol e) {
+    final root = e.root;
+    String text;
+    if (root == null) {
+      text = e.text; // N.C. or a literal
+    } else {
+      String step(ChordStep p) =>
+          p.step + (p.alter > 0 ? '#' * p.alter : '-' * -p.alter);
+      var suffix = e.suffix;
+      if (suffix.startsWith(RegExp('[b#♭♯]'))) suffix = '($suffix)';
+      final bass = e.bass;
+      text = '${step(root)}$suffix${bass == null ? '' : '/${step(bass)}'}';
+    }
+    final token = kernRecordText(text.trim()).replaceAll(' ', '_');
+    if (token.isEmpty || token == '.' || '*!='.contains(token[0])) {
+      _warn('The chord symbol "$text" has no **mxhm spelling; dropped.');
+      return null;
+    }
+    return token;
+  }
 
   String _sectionName(int index) {
     var n = index;

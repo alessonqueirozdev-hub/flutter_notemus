@@ -2150,7 +2150,11 @@ class _Scanner {
           TextPlacement.inside,
         );
       default:
-        element = HarmonicLabel(symbol: text);
+        // A quoted string without a placement prefix is a chord symbol
+        // (ABC 2.1, 4.18). Several before one note each become their own
+        // symbol over that note; text that is not a chord ("Intro") is kept
+        // as a literal symbol.
+        element = ChordSymbol.parse(text);
     }
     v.container.add(_Element(element));
   }

@@ -128,8 +128,11 @@ class _MsAnnotation {
   _MsAnnotation(this.voice, this.onset, this.element, this.sequence);
 
   int voice;
-  final MsTime onset;
-  final MusicalElement element;
+
+  /// Moved, with [element], when a chord symbol inside a note is attached
+  /// to that note (see `_placeChordSymbols`).
+  MsTime onset;
+  MusicalElement element;
   final int sequence;
 }
 
@@ -1242,8 +1245,7 @@ class _MsReader {
           model = MusicText(text: text, type: TextType.rehearsal);
         }
       case 'Harmony':
-        final text = _harmonyText(element);
-        if (text != null) model = MusicText(text: text, type: TextType.chord);
+        model = _harmonyOf(element);
       case 'BarLine':
         if (onset >= measure.length) measure.hasClosingBarline = true;
         final subtype = _childText(element, 'subtype');
@@ -1421,6 +1423,87 @@ class _MsReader {
       text: words.isEmpty ? null : words,
       showMetronome: metronome != null,
     );
+  }
+
+  /// A `<Harmony>` as a [ChordSymbol].
+  ///
+  /// The root and bass are tonal pitch classes; `name` is the text MuseScore
+  /// prints after the root ("m7", "7(b9,#11)", "sus4"), read with
+  /// [ChordSymbol.parse]. A Harmony with no root holds its whole text in
+  /// `name` (N.C., "Intro"). Roman-numeral and Nashville harmonies
+  /// (`harmonyType` 1 and 2) are not chord symbols and stay chord text.
+  MusicText? _harmonyOf(XmlElement element) {
+    final text = _harmonyText(element);
+    if (text == null) return null;
+    final harmonyType = _childText(element, 'harmonyType')?.trim();
+    if (harmonyType != null && harmonyType != '0') {
+      return MusicText(text: text, type: TextType.chord);
+    }
+    final info = element.findElements('harmonyInfo').firstOrNull ?? element;
+    ChordStep? step(String? tpcText) {
+      final tpc = int.tryParse(tpcText?.trim() ?? '');
+      if (tpc == null || tpc < -1 || tpc > 33) return null;
+      final s = museScoreTpcSpelling(tpc);
+      return ChordStep(s.step, s.alter);
+    }
+
+    final root = step(_childText(info, 'root'));
+    final bass = step(_childText(info, 'base') ?? _childText(info, 'bass'));
+    final name = _childText(info, 'name')?.trim() ?? '';
+    final placement = _childText(element, 'placement')?.trim() == 'below'
+        ? TextPlacement.below
+        : TextPlacement.above;
+    final visible = _childText(element, 'visible')?.trim() != '0';
+    if (root == null) {
+      final symbol = ChordSymbol.parse(
+        name.isEmpty ? text : name,
+        placement: placement,
+        visible: visible,
+      );
+      return bass == null || symbol.root == null
+          ? symbol
+          : symbol.copyWith(bass: bass);
+    }
+    // The quality is read after a stand-in root: the real one comes from
+    // its pitch class. A name that starts with an accidental ("b5") is an
+    // alteration of the root's chord, not part of the root's spelling, so
+    // it is bracketed to keep the reader from taking it as one.
+    final accidentalFirst =
+        name.isNotEmpty && 'b#\u266d\u266f'.contains(name[0]);
+    var symbol = ChordSymbol.parse(
+      'C${accidentalFirst ? '($name)' : name}',
+      placement: placement,
+      visible: visible,
+    );
+    symbol = symbol.copyWith(
+      root: root,
+      bass: bass,
+      kindText: symbol.kindText != null && accidentalFirst ? name : null,
+    );
+    return symbol;
+  }
+
+  /// Chord symbols MuseScore places at a tick where their voice has no
+  /// chord or rest (a `<location>` into a long note): each is attached to
+  /// the note it falls in, before it, and keeps its own place as
+  /// [ChordSymbol.offset].
+  void _placeChordSymbols(_MsMeasure measure) {
+    for (final a in measure.annotations) {
+      final symbol = a.element;
+      if (symbol is! ChordSymbol) continue;
+      final events = [
+        for (final e in measure.events)
+          if (e.voice == a.voice && !e.isGrace) e,
+      ];
+      if (events.any((e) => e.onset == a.onset)) continue;
+      for (final e in events) {
+        if (e.onset < a.onset && a.onset < e.onset + e.length) {
+          a.element = symbol.copyWith(offset: a.onset.value);
+          a.onset = e.onset;
+          break;
+        }
+      }
+    }
   }
 
   String? _harmonyText(XmlElement element) {
@@ -2052,6 +2135,7 @@ class _MsReader {
     for (final a in measure.annotations) {
       if (!voices.contains(a.voice)) a.voice = lowest;
     }
+    _placeChordSymbols(measure);
     final annotations = List<_MsAnnotation>.of(measure.annotations)
       ..sort((a, b) {
         final t = a.onset.compareTo(b.onset);

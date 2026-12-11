@@ -407,10 +407,7 @@ void main() {
         DynamicType.p,
         DynamicType.crescendo,
       ]);
-      expect(voice.whereType<HarmonicLabel>().map((h) => h.symbol), [
-        'C',
-        'G7',
-      ]);
+      expect(voice.whereType<ChordSymbol>().map((h) => h.text), ['C', 'G7']);
       final notes = _events(voice).cast<Note>();
       expect(notes.map((n) => n.syllables!.single.type), [
         SyllableType.initial,

@@ -5,6 +5,8 @@
 import 'package:flutter/material.dart';
 
 import '../rendering/text_font.dart';
+import 'package:notemus_core/notemus_core.dart' show ChordSymbolStyle;
+
 import 'mark_placement_style.dart';
 import 'tablature_style.dart';
 
@@ -108,6 +110,10 @@ class MusicScoreTheme {
   /// around the staff, and how much room they keep from the notes.
   final MarkPlacementStyle markPlacement;
 
+  /// How chord symbols are spelled and set (standard, jazz or classic signs,
+  /// superscripts, chord diagrams). [chordTextStyle] gives their font.
+  final ChordSymbolStyle chordSymbols;
+
   const MusicScoreTheme({
     // Cores básicas
     this.staffLineColor = Colors.black,
@@ -167,6 +173,7 @@ class MusicScoreTheme {
     this.textFontPackage,
     this.tablature = const TablatureStyle(),
     this.markPlacement = const MarkPlacementStyle(),
+    this.chordSymbols = const ChordSymbolStyle(),
   });
 
   /// Installs [textFontFamily] as the primary of the package-wide text chain.
@@ -291,6 +298,7 @@ class MusicScoreTheme {
     String? textFontPackage,
     TablatureStyle? tablature,
     MarkPlacementStyle? markPlacement,
+    ChordSymbolStyle? chordSymbols,
   }) {
     return MusicScoreTheme(
       staffLineColor: staffLineColor ?? this.staffLineColor,
@@ -332,6 +340,7 @@ class MusicScoreTheme {
       textFontPackage: textFontPackage ?? this.textFontPackage,
       tablature: tablature ?? this.tablature,
       markPlacement: markPlacement ?? this.markPlacement,
+      chordSymbols: chordSymbols ?? this.chordSymbols,
     );
   }
 }
