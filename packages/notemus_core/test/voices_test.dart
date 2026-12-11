@@ -452,6 +452,80 @@ void main() {
     });
   });
 
+  group('the spacing law across voices', () {
+    test('an event after an invisible gap is spaced by the gap\'s length', () {
+      // Voice 2 enters a sixteenth late (a <forward>): its first note is a
+      // sixteenth's law distance after the downbeat, as in a bar of
+      // sixteenths, not a notehead plus that distance.
+      final run = [
+        for (var i = 0; i < 3; i++) n('A', 4, DurationType.sixteenth, voice: 2),
+      ];
+      final quarter = n('D', 5, DurationType.quarter, voice: 1);
+      final elements = laidOut([
+        twoVoices(
+          [quarter, n('E', 5, DurationType.quarter, voice: 1)],
+          [
+            Space(duration: const Duration(DurationType.sixteenth)),
+            ...run,
+            n('A', 4, DurationType.quarter, voice: 2),
+          ],
+          beats: 2,
+        ),
+      ]).layout();
+      double x(MusicalElement e) =>
+          elements.firstWhere((p) => identical(p.element, e)).position.dx;
+      final entry = x(run[0]) - x(quarter);
+      final step = x(run[1]) - x(run[0]);
+      expect(entry, closeTo(step, 0.5));
+    });
+
+    test('a rest shares its column by its left edge, as it is read', () {
+      final rest = Rest(duration: const Duration(DurationType.quarter));
+      final note = n('C', 5, DurationType.quarter, voice: 1);
+      final elements = laidOut([
+        twoVoices(
+          [n('D', 5, DurationType.quarter, voice: 1), note],
+          [n('G', 4, DurationType.quarter, voice: 2), rest],
+          beats: 2,
+        ),
+      ]).layout();
+      double x(MusicalElement e) =>
+          elements.firstWhere((p) => identical(p.element, e)).position.dx;
+      // The rest is drawn centred on its origin: its left edge is the
+      // column's X, where the notehead starts.
+      expect(x(rest) - 1.08 * ss / 2, closeTo(x(note), 0.01));
+    });
+
+    test("an accidental clears the other voice's previous note", () {
+      // Voice 1's previous note is a whole beat back; voice 2 has a
+      // thirty-second right before the beat. The double flat of voice 1's
+      // next note must clear that thirty-second, not only voice 1's own note.
+      final flat = Note(
+        pitch: const Pitch(step: 'B', octave: 4, alter: -2),
+        duration: const Duration(DurationType.quarter),
+        voice: 1,
+      );
+      final last = n('A', 4, DurationType.thirtySecond, voice: 2);
+      final elements = laidOut([
+        twoVoices(
+          [n('D', 5, DurationType.quarter, voice: 1), flat],
+          [
+            n('G', 4, DurationType.eighth, voice: 2, dots: 1),
+            n('G', 4, DurationType.thirtySecond, voice: 2),
+            last,
+            n('G', 4, DurationType.quarter, voice: 2),
+          ],
+          beats: 2,
+        ),
+      ]).layout();
+      double x(MusicalElement e) =>
+          elements.firstWhere((p) => identical(p.element, e)).position.dx;
+      // A double flat is about 1.65 spaces wide and stands 0.3 spaces off its
+      // head: its left edge must be past the thirty-second's head.
+      expect(x(flat) - 1.95 * ss, greaterThanOrEqualTo(x(last) + head));
+    });
+  });
+
   group('rule 5: a mid-measure clef gets its own column', () {
     test('a clef and meter a voice opens with are the opening block', () {
       // A hand-built voice that starts with its clef and meter: they are the

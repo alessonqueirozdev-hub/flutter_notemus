@@ -42,6 +42,32 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   rendering path is unchanged. See the `notemus_core` changelog and
   `doc/pure-dart-text.md`.
 
+### Changed — horizontal spacing as compact and even as engraved music
+
+- A new default spacing law (`SpacingLaw.shortestRelative`): the distance
+  from one note to the next grows with its duration relative to the
+  shortest value in the system (√2 per doubling), and accidentals, dots,
+  grace notes and lyrics only add room where the duration's own space
+  cannot hold them, so equal durations get equal space. Barlines take a
+  little extra room instead of a fixed 5½ spaces; tuplets follow the same
+  law at their sounding duration. Rules and sources:
+  `doc/engraving/horizontal-spacing.md`. On the engraving bench's 570
+  files: __BENCH_SUMMARY__
+- The line breaker is retuned for the new law (natural spacing is the
+  ideal) and no longer ends a piece with a lone measure when it can avoid
+  it.
+- Almost every rendering moves; the pixel goldens are re-recorded.
+
+### Added — choose the spacing
+
+- `spacingPreferences` on `MusicScore`, `GrandStaff`, `ScoreView`,
+  `PagedScoreView`, `ScorePages`, `GrandStaffPainter` and `LayoutEngine`.
+  `SpacingPreferences.legacy` keeps the spacing and line breaking of the
+  3.x releases bit for bit. `SpacingPreferences`, `SpacingLaw` and
+  `SpacingModel` are exported from `package:flutter_notemus`.
+- `LayoutEngine.spacingReference` and `tupletSlotWidths`; see the
+  `notemus_core` changelog.
+
 ### Changed — vertical spacing follows the ink
 
 - The distance between the staves of a system, and between systems, is no

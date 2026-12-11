@@ -144,6 +144,90 @@ class IntelligentSpacingEngine {
     return spacing;
   }
 
+  /// Shortest reference value the [SpacingLaw.shortestRelative] law accepts,
+  /// in whole notes: a 1/32. A shorter value (a run of 64ths, a 2048th)
+  /// is spaced as if the 32nd were the shortest, so one ornamental run does
+  /// not spread a whole system; the ink floors keep its notes apart.
+  static const double minimumReference = 1.0 / 32.0;
+
+  /// Longest reference value, in whole notes: a half note. A system of
+  /// whole notes is spaced as if halves were present.
+  static const double maximumReference = 1.0 / 2.0;
+
+  /// [shortest] clamped to [minimumReference]..[maximumReference]; a
+  /// non-positive or non-finite value means "no rhythm here" and gives the
+  /// quarter.
+  static double clampReference(double shortest) {
+    if (!shortest.isFinite || shortest <= 0) return DurationType.quarter.value;
+    if (shortest < minimumReference) return minimumReference;
+    if (shortest > maximumReference) return maximumReference;
+    return shortest;
+  }
+
+  /// **The [SpacingLaw.shortestRelative] law.** Distance, in staff spaces,
+  /// from the onset of an event lasting [duration] (whole notes) to the
+  /// onset of the next, in a system whose shortest value is [reference].
+  ///
+  /// ```text
+  /// s       = clampReference(reference)
+  /// space_s = quarterSpace * shortestHalvingRatio ^ log2(quarter / s)
+  /// D(d)    = space_s * shape(d / s)          // shape = sqrt by default
+  /// ```
+  ///
+  /// The shortest value of the system gets `space_s`; every longer value
+  /// grows from it by the [SpacingModel] (√2 per doubling with the default
+  /// square root). The distance is a pure function of the duration within a
+  /// system, so equal durations get equal space (Gould, Behind Bars p.40);
+  /// callers widen it only where ink would otherwise collide.
+  double lawDistance(double duration, double reference) {
+    if (duration <= 0) return 0.0;
+    final s = clampReference(reference);
+    final shortestSpace =
+        preferences.quarterSpace *
+        pow(
+          preferences.shortestHalvingRatio,
+          log(DurationType.quarter.value / s) / ln2,
+        );
+    final shape = _shapeCalculator.calculateSpace(duration, s);
+    return shortestSpace * (shape > 0 ? shape : 0.0);
+  }
+
+  /// How [lawDistance] scales with the reference: the distance of a fixed
+  /// duration is proportional to `reference ^ -referenceExponent`. Exact for
+  /// [SpacingModel.squareRoot] (`0.5 + log2(shortestHalvingRatio)`), an
+  /// approximation for the other models. A line breaker that measured a
+  /// measure at one reference uses it to predict the width at another.
+  double get referenceExponent {
+    final beta = -log(preferences.shortestHalvingRatio) / ln2;
+    final value = 0.5 - beta;
+    return value > 0 ? value : 0.0;
+  }
+
+  /// Stem-direction optical correction for the [SpacingLaw.shortestRelative]
+  /// law, in pixels: the stem rules of [OpticalCompensator] only (see
+  /// [OpticalCompensator.calculateStemCompensation]). `0.0` when optical
+  /// spacing is disabled or a direction is unknown.
+  double stemOpticalAdjustment({
+    required bool? previousStemUp,
+    required bool? currentStemUp,
+    required bool previousIsRest,
+    required bool currentIsNote,
+    required double staffSpace,
+  }) {
+    if (!preferences.enableOpticalSpacing) return 0.0;
+    final compensator = _compensatorFor(staffSpace);
+    return compensator.calculateStemCompensation(
+      OpticalContext(
+        type: previousIsRest ? SymbolType.rest : SymbolType.note,
+        stemUp: previousIsRest ? null : previousStemUp,
+      ),
+      OpticalContext(
+        type: currentIsNote ? SymbolType.note : SymbolType.rest,
+        stemUp: currentIsNote ? currentStemUp : null,
+      ),
+    );
+  }
+
   /// The dimensionless spacing factor of [duration], normalised so that a
   /// quarter note yields `1.0` under [SpacingModel.squareRoot].
   ///

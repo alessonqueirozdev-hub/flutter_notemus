@@ -290,6 +290,15 @@ class LayoutCursor {
   /// than natural spacing (see [LayoutEngine.spacingScale]).
   final double trailingSpaceScale;
 
+  /// Space a barline leaves before the next measure, in pixels, when the
+  /// engine's spacing law sets it; null for [LayoutEngine.barlineTrailingSpace]
+  /// times [trailingSpaceScale].
+  final double? barlineTrailingSpacePx;
+
+  double get _barlineTrailing =>
+      barlineTrailingSpacePx ??
+      LayoutEngine.barlineTrailingSpace * staffSpace * trailingSpaceScale;
+
   /// Displacement resolved for the element most recently passed to
   /// [addElement], so [activeOctaveShift] answers for the same point the
   /// caller just placed.
@@ -308,6 +317,7 @@ class LayoutCursor {
     this.chordGeometry,
     this.trailingSpaceScale = 1.0,
     this.stemDirectionOf,
+    this.barlineTrailingSpacePx,
   }) : _currentX = systemMargin,
        _currentY =
            staffSpace *
@@ -362,9 +372,7 @@ class LayoutCursor {
         staffBaselineY: _currentY,
       ),
     );
-    advance(
-      LayoutEngine.barlineTrailingSpace * staffSpace * trailingSpaceScale,
-    );
+    advance(_barlineTrailing);
   }
 
   /// Adds double barline final (end of the peça)
@@ -382,9 +390,7 @@ class LayoutCursor {
         staffBaselineY: _currentY,
       ),
     );
-    advance(
-      LayoutEngine.barlineTrailingSpace * staffSpace * trailingSpaceScale,
-    );
+    advance(_barlineTrailing);
   }
 
   void endMeasure() {
@@ -524,6 +530,80 @@ class LayoutEngine {
   // System de Intelligent spacing
   late final spacing.IntelligentSpacingEngine _spacingEngine;
   late final spacing.SpacingPreferences _spacingPreferences;
+
+  /// The spacing preferences this engine lays out with.
+  spacing.SpacingPreferences get spacingPreferences => _spacingPreferences;
+
+  /// Whether the engine uses [spacing.SpacingLaw.shortestRelative].
+  bool get _relativeLaw => !_spacingPreferences.isLegacy;
+
+  /// Shortest value, in whole notes, the [spacing.SpacingLaw.shortestRelative]
+  /// law measures every distance against (see
+  /// `IntelligentSpacingEngine.lawDistance`).
+  ///
+  /// `GrandStaffPainter` passes the shortest value of the whole SYSTEM,
+  /// across every staff, so equal durations get equal space on the whole
+  /// line and the staves agree. Null makes the engine take the shortest
+  /// value of its own [staff] (see [shortestDurationIn]). Ignored by the
+  /// legacy law.
+  final double? spacingReference;
+
+  /// The reference in force for this layout pass, clamped.
+  late final double effectiveSpacingReference =
+      spacing.IntelligentSpacingEngine.clampReference(
+        spacingReference ?? shortestDurationIn(staff.measures),
+      );
+
+  /// Shortest sounding value, in whole notes, of the rhythmic events of
+  /// [measures] (notes, chords, rests and tuplet children at their sounding
+  /// length, in every voice; grace notes do not count). `double.infinity`
+  /// when there is none.
+  static double shortestDurationIn(Iterable<Measure> measures) {
+    var shortest = double.infinity;
+    void walk(Iterable<MusicalElement> elements, double scale) {
+      for (final element in elements) {
+        double? value;
+        if (element is Note) {
+          if (element.isGraceNote) continue;
+          value = element.duration.absoluteValue;
+        } else if (element is Chord) {
+          if (element.isGraceChord) continue;
+          value = element.duration.absoluteValue;
+        } else if (element is Rest) {
+          value = element.duration.absoluteValue;
+        } else if (element is Tuplet) {
+          walk(element.elements, scale * element.ratio.modifier);
+          continue;
+        }
+        if (value == null || value <= 0) continue;
+        value *= scale;
+        if (value < shortest) shortest = value;
+      }
+    }
+
+    for (final measure in measures) {
+      walk(measure.elements, 1.0);
+      if (measure is MultiVoiceMeasure) {
+        for (final voice in measure.sortedVoices) {
+          walk(voice.elements, 1.0);
+        }
+      }
+    }
+    return shortest;
+  }
+
+  /// Slot widths of every tuplet laid out by the last pass, as drawn
+  /// (identity-keyed). `TupletRenderer` draws from these so the drawing and
+  /// the layout cannot disagree, whatever spacing scale the bar was laid out
+  /// at. Empty under the legacy law, whose grid the renderer re-derives.
+  Map<Tuplet, List<double>> get tupletSlotWidths =>
+      Map.unmodifiable(_tupletSlotWidths);
+  final Map<Tuplet, List<double>> _tupletSlotWidths =
+      Map<Tuplet, List<double>>.identity();
+
+  /// Last rhythmic event of the measure being laid out (the lead voice's in a
+  /// polyphonic bar): the measure-end gap is measured from it.
+  MusicalElement? _lastRhythmic;
 
   // System de Beaming Avançado
   late final BeamAnalyzer _beamAnalyzer;
@@ -1045,15 +1125,114 @@ class LayoutEngine {
   /// can hand [elementLeftExtent] to `TupletRenderer` and get the identical
   /// numbers. A grid queried without the left-extent callback in one place and
   /// with it in another is the divergence M-10 and M-11 are made of.
-  List<double> _tupletSlots(Tuplet tuplet) => TupletGrid.slotWidths(
-    tuplet,
-    staffSpace,
-    leftExtent: _leftExtent,
-    noteheadAdvanceSpaces: noteheadBlackWidth,
-    // The legibility scale is a property of the MEASURE, not of one
-    // bracket — see [tupletContextFloor].
-    contextSmallestLeafSpaces: tupletContextFloor[tuplet],
-  );
+  List<double> _tupletSlots(Tuplet tuplet) {
+    if (!_relativeLaw) {
+      return TupletGrid.slotWidths(
+        tuplet,
+        staffSpace,
+        leftExtent: _leftExtent,
+        noteheadAdvanceSpaces: noteheadBlackWidth,
+        // The legibility scale is a property of the MEASURE, not of one
+        // bracket — see [tupletContextFloor].
+        contextSmallestLeafSpaces: tupletContextFloor[tuplet],
+      );
+    }
+    // The real pass publishes the slots it placed the tuplet with; every
+    // later question (re-anchoring after justification, the renderer) gets
+    // exactly those.
+    if (!_measuring) {
+      final published = _tupletSlotWidths[tuplet];
+      if (published != null) return published;
+    }
+    return _lawTupletSlots(tuplet, 1.0);
+  }
+
+  /// [TupletGrid.slotWidths] on the shortest-relative law: each leaf at its
+  /// sounding duration (times [durationScale], the ratios of the groups
+  /// around a nested one), the spacing scale applied, the narrowest leaf of
+  /// the MEASURE lifted to a legible notehead plus clearance with every other
+  /// leaf in proportion (M-08 / M-31), and the clearance in front of an
+  /// accidental.
+  List<double> _lawTupletSlots(Tuplet tuplet, double durationScale) {
+    final clearance = _clearanceSpaces;
+    final contextMin = _tupletLawContext[tuplet];
+    return TupletGrid.slotWidths(
+      tuplet,
+      staffSpace,
+      leftExtent: _leftExtent,
+      noteheadAdvanceSpaces: noteheadBlackWidth,
+      slotLaw: _tupletSlotLaw,
+      durationScale: durationScale,
+      airSpaces: clearance,
+      legibleSpaces: noteheadBlackWidth + clearance,
+      contextSmallestLawSpaces: contextMin == null
+          ? null
+          : contextMin * _spacingScale,
+    );
+  }
+
+  double _tupletSlotLaw(double sounding) =>
+      _spacingEngine.lawDistance(sounding, effectiveSpacingReference) *
+      _spacingScale;
+
+  /// Per tuplet (nested ones too), the smallest unscaled law slot of any
+  /// tuplet leaf in its measure, in staff spaces.
+  late final Map<Tuplet, double> _tupletLawContext = _resolveTupletLawContext();
+
+  Map<Tuplet, double> _resolveTupletLawContext() {
+    final result = Map<Tuplet, double>.identity();
+    if (!_relativeLaw) return result;
+    double law(double sounding) =>
+        _spacingEngine.lawDistance(sounding, effectiveSpacingReference);
+    void collect(List<MusicalElement> elements, List<Tuplet> into) {
+      for (final element in elements) {
+        if (element is! Tuplet) continue;
+        into.add(element);
+        collect(element.elements, into);
+      }
+    }
+
+    for (final measure in staff.measures) {
+      final top = <Tuplet>[];
+      for (final element in measure.elements) {
+        if (element is Tuplet) top.add(element);
+      }
+      if (measure is MultiVoiceMeasure) {
+        for (final voice in measure.sortedVoices) {
+          for (final element in voice.elements) {
+            if (element is Tuplet) top.add(element);
+          }
+        }
+      }
+      if (top.isEmpty) continue;
+      var smallest = double.infinity;
+      for (final tuplet in top) {
+        final own = TupletGrid.smallestLawLeafSpaces(tuplet, law);
+        if (own < smallest) smallest = own;
+      }
+      if (!smallest.isFinite) continue;
+      for (final tuplet in top) {
+        final all = <Tuplet>[tuplet];
+        collect(tuplet.elements, all);
+        for (final t in all) {
+          result[t] = smallest;
+        }
+      }
+    }
+    return result;
+  }
+
+  /// The white space, in staff spaces, the law keeps between two events'
+  /// ink: [spacing.SpacingPreferences.noteClearance] at natural spacing,
+  /// shrinking with a squeezed system's scale down to
+  /// [spacing.SpacingPreferences.minGap] (Gould: tight spacing may bring
+  /// notes closer than is comfortable, never into contact).
+  double get _clearanceSpaces {
+    final prefs = _spacingPreferences;
+    final scaled =
+        prefs.noteClearance * (_spacingScale < 1.0 ? _spacingScale : 1.0);
+    return scaled > prefs.minGap ? scaled : prefs.minGap;
+  }
 
   /// Horizontal compression applied to the rhythmic spacing of the measure
   /// currently being laid out.
@@ -1340,6 +1519,7 @@ class LayoutEngine {
     spacing.SpacingPreferences? spacingPreferences,
     TextMeasurer? textMeasurer,
     this.spacingScale = 1.0,
+    this.spacingReference,
   }) : assert(spacingScale > 0, 'spacingScale must be positive'),
        textMeasurer = textMeasurer ?? const ApproximateTextMeasurer() {
     _spacingScale = spacingScale;
@@ -1589,6 +1769,7 @@ class LayoutEngine {
     _chordGeometryCache.clear();
     _voicePrepCache.clear();
     _multiVoicePlans.clear();
+    _tupletSlotWidths.clear();
     _widthClef = null;
     _widthOctaveShift = 0;
     _octaveTimeline = _buildOctaveTimeline();
@@ -1605,6 +1786,9 @@ class LayoutEngine {
       chordGeometry: _resolveChordGeometry,
       trailingSpaceScale: _paddingScale,
       stemDirectionOf: _cursorStemOf,
+      barlineTrailingSpacePx: _relativeLaw
+          ? _spacingPreferences.barlineSpaceAfter * staffSpace
+          : null,
     );
 
     final List<PositionedElement> positionedElements = [];
@@ -1758,6 +1942,7 @@ class LayoutEngine {
       }
 
       _measureOnsetBase = onsetCursor;
+      _lastRhythmic = null;
       _layoutMeasureCursor(
         measure,
         cursor,
@@ -1790,19 +1975,23 @@ class LayoutEngine {
       // add barline apropriada SOMENTE if:
       // 1. Next measure not começar with a
       // 2. Current measure not terminar with a
+      final endGap = _measureEndGap(
+        measure,
+        endsWithBarline: currentMeasureEndsWithBarline,
+      );
       if (!nextMeasureStartsWithBarline && !currentMeasureEndsWithBarline) {
         if (isLast && !continuesAfter) {
           // Double barline Final
-          cursor.advance(measureEndPadding * staffSpace * _paddingScale);
+          cursor.advance(endGap);
           cursor.addDoubleBarline(positionedElements, onset: onsetCursor);
         } else {
           // BARLINE NORMAL between measures
-          cursor.advance(measureEndPadding * staffSpace * _paddingScale);
+          cursor.advance(endGap);
           cursor.addBarline(positionedElements, onset: onsetCursor);
         }
       } else {
         // Measure ends with barline Or next começa with barline - only add padding
-        cursor.advance(measureEndPadding * staffSpace * _paddingScale);
+        cursor.advance(endGap);
       }
 
       cursor.endMeasure();
@@ -2707,6 +2896,9 @@ class LayoutEngine {
       octaveTimeline: _octaveTimeline,
       chordGeometry: _resolveChordGeometry,
       stemDirectionOf: _cursorStemOf,
+      barlineTrailingSpacePx: _relativeLaw
+          ? _spacingPreferences.barlineSpaceAfter * staffSpace
+          : null,
     );
     // The probe must resolve the same bracket span and the same chord geometry
     // the real pass will, or a chord under an 8va would be MEASURED with one
@@ -2714,13 +2906,20 @@ class LayoutEngine {
     probe.currentMeasureIndex = measureIndex;
     final scrap = <PositionedElement>[];
     final savedScale = _spacingScale;
+    final savedLast = _lastRhythmic;
     try {
       _spacingScale = spacingScale;
       _measuring = true;
+      _lastRhythmic = null;
       _layoutMeasureCursor(measure, probe, scrap, isFirstInSystem);
+      // The measure-end gap belongs to the measure's width as well.
+      if (_relativeLaw) {
+        probe.advance(_lawEndGap(_lastRhythmic));
+      }
     } finally {
       _measuring = false;
       _spacingScale = savedScale;
+      _lastRhythmic = savedLast;
     }
 
     final width = probe.currentX;
@@ -2938,8 +3137,20 @@ class LayoutEngine {
           if (item.kind == _kindFlow) flow.add(item.element);
         }
       }
+      // Columns are aligned on the point the eye reads (the left edge of a
+      // rest, the leftmost head of a chord: [_anchorOffset]), which is also
+      // what the spacing law measures between; [columnX] is that point.
       double? columnX;
       var visible = false;
+      // The right edge of the ink every voice has placed so far.
+      double? inkRight;
+      for (var v = 0; v < voices.length; v++) {
+        final p = prev[v];
+        if (p == null || p is Space) continue;
+        final end = prevX[v] + _flowRightExtent(p);
+        if (inkRight == null || end > inkRight) inkRight = end;
+      }
+      final clearance = _clearanceSpaces * staffSpace;
       for (var v = 0; v < voices.length; v++) {
         final flow = flowOf[v];
         if (flow.isEmpty) continue;
@@ -2947,7 +3158,7 @@ class LayoutEngine {
         double x;
         MusicalElement? before = prev[v];
         if (before == null) {
-          x = floor + _flowLeftExtent(flow.first);
+          x = floor + _flowLeadIn(flow.first);
           before = flow.first;
           for (var i = 1; i < flow.length; i++) {
             x += _flowRightExtent(before!) + _flowSpacing(flow[i], before);
@@ -2960,7 +3171,16 @@ class LayoutEngine {
             before = element;
           }
         }
-        if (columnX == null || x > columnX) columnX = x;
+        final last = flow.last;
+        var r = x - _flowAnchor(last);
+        // What this event draws to its left (an accidental, half a rest) also
+        // clears the ink of the OTHER voices' last events, not only its own.
+        if (inkRight != null && last is! Space && !_isGraceElement(last)) {
+          final needed =
+              inkRight + clearance + _flowLeftExtent(last) - _flowAnchor(last);
+          if (needed > r) r = needed;
+        }
+        if (columnX == null || r > columnX) columnX = r;
       }
       if (columnX == null) continue;
       // Columns never fold back on each other: an instant only one voice
@@ -2984,7 +3204,7 @@ class LayoutEngine {
         // X of each flow item: the last one on the column, the ones before
         // it (grace notes, zero-length marks) backwards from it.
         final xs = List<double>.filled(flow.length, 0.0);
-        xs[flow.length - 1] = columnX + shift;
+        xs[flow.length - 1] = columnX + _flowAnchor(flow.last) + shift;
         for (var i = flow.length - 2; i >= 0; i--) {
           xs[i] =
               xs[i + 1] -
@@ -3146,6 +3366,16 @@ class LayoutEngine {
   static const int _kindSystem = 1;
   static const int _kindFloating = 2;
 
+  /// How far left of its origin [element] is read ([_anchorOffset]); 0 for
+  /// an invisible [Space].
+  double _flowAnchor(MusicalElement element) =>
+      element is Space ? 0.0 : _anchorOffset(element);
+
+  /// Room in front of a voice's first event with nothing before it: what the
+  /// one-voice layout reserves for a bar's first event ([_firstLeadIn]).
+  double _flowLeadIn(MusicalElement element) =>
+      element is Space ? 0.0 : _firstLeadIn(element);
+
   /// [Space] has no ink: it reserves nothing either side.
   double _flowLeftExtent(MusicalElement element) =>
       element is Space ? 0.0 : _leftExtent(element);
@@ -3157,10 +3387,15 @@ class LayoutEngine {
   /// still takes the time it lasts, so the event after it is spaced as after
   /// a rest of that length.
   double _flowSpacing(MusicalElement current, MusicalElement previous) {
-    return _flowSpacingUncached(current, previous);
-  }
-
-  double _flowSpacingUncached(MusicalElement current, MusicalElement previous) {
+    if (_relativeLaw && previous is Space && current is! Space) {
+      // An invisible gap is read like any event of its length: the next
+      // event's reading point is the law distance after the gap's onset,
+      // with nothing drawn before it to clear.
+      final distance =
+          _lawDistancePx(_getRhythmicValue(previous)) + _anchorOffset(current);
+      final left = _leftExtent(current);
+      return distance > left ? distance : left;
+    }
     final p = previous is Space
         ? (_spaceProxies[previous] ??= Rest(duration: previous.duration))
         : previous;
@@ -3325,6 +3560,19 @@ class LayoutEngine {
         positionedElements,
         isFirstInSystem,
       );
+      // The measure-end gap is measured from the first voice's last event.
+      final voices = measure.sortedVoices;
+      if (voices.isNotEmpty) {
+        for (final element in voices.first.elements.reversed) {
+          if (element is Note ||
+              element is Chord ||
+              element is Rest ||
+              element is Tuplet) {
+            _lastRhythmic = element;
+            break;
+          }
+        }
+      }
       return;
     }
 
@@ -3433,7 +3681,7 @@ class LayoutEngine {
         // width moved OUT of the trailing advance when it was reassigned to the
         // leading gap, and the first note is the one element that has no
         // leading gap.
-        cursor.advance(_leftExtent(element));
+        cursor.advance(_firstLeadIn(element));
       }
 
       for (final floating in pendingFloating) {
@@ -3446,6 +3694,12 @@ class LayoutEngine {
       cursor.advance(_rightExtent(element));
       onset += _getRhythmicValue(element);
       previousRhythmic = element;
+      if (element is Note ||
+          element is Chord ||
+          element is Rest ||
+          element is Tuplet) {
+        _lastRhythmic = element;
+      }
     }
 
     for (final floating in pendingFloating) {
@@ -3468,6 +3722,7 @@ class LayoutEngine {
   ) {
     if (element is! Tuplet) return;
     if (_measuring) return; // a dry run must not touch the position maps
+    if (_relativeLaw) _publishTupletSlots(element, 1.0);
     final clef = cursor.activeClef;
     if (clef == null) return;
     // `cursor.addElement` already ran for this tuplet, so the bracket span is
@@ -3480,6 +3735,21 @@ class LayoutEngine {
       cursor.currentY,
       cursor.activeOctaveShift,
     );
+  }
+
+  /// Publishes the slots [tuplet] is placed with, and those of every tuplet
+  /// nested in it (each on its sounding durations: [durationScale] is the
+  /// product of the ratios around it), into [tupletSlotWidths].
+  void _publishTupletSlots(Tuplet tuplet, double durationScale) {
+    final slots = durationScale == 1.0
+        ? _tupletSlots(tuplet)
+        : _lawTupletSlots(tuplet, durationScale);
+    _tupletSlotWidths[tuplet] = slots;
+    for (final child in tuplet.elements) {
+      if (child is Tuplet) {
+        _publishTupletSlots(child, durationScale * tuplet.ratio.modifier);
+      }
+    }
   }
 
   /// Re-anchors the X of every note inside [tuplet] (recursively) after the
@@ -3673,7 +3943,9 @@ class LayoutEngine {
     }
 
     // CORREÇÃO: Check if primeira note tem accidental EXPLÃƒÂCITO
-    if (musicalElements.isNotEmpty) {
+    // (The shortest-relative law reserves it through the first note's left
+    // extent already, so it is not counted twice.)
+    if (musicalElements.isNotEmpty && !_relativeLaw) {
       final firstMusicalElement = musicalElements.first;
 
       if (firstMusicalElement is Note &&
@@ -3796,6 +4068,23 @@ class LayoutEngine {
     return fallbacks[glyphName] ?? _accidentalSharpWidthFallback;
   }
 
+  /// Width, in staff spaces, of [note]'s accidental [glyph] as drawn: with
+  /// its cautionary parentheses or editorial brackets, which `NoteRenderer`
+  /// adds on the LEFT. The legacy law reserves the bare glyph (its wide
+  /// spacing hid the difference); the shortest-relative law reserves what is
+  /// drawn.
+  double _noteAccidentalWidth(Note note, String glyph) {
+    if (!_relativeLaw ||
+        note.accidentalParenthesis == AccidentalParenthesis.none) {
+      return _accidentalAdvanceWidth(glyph);
+    }
+    return ChordLayout.decoratedAccidentalWidthSpaces(
+      metadata!,
+      glyph,
+      note.accidentalParenthesis,
+    );
+  }
+
   /// Width an element occupies to the LEFT of its own origin, in pixels.
   ///
   /// An accidental is drawn BEFORE its notehead, so the space it needs belongs
@@ -3812,7 +4101,7 @@ class LayoutEngine {
       final glyph = _effectiveAccidentalGlyph(element);
       if (glyph == null) return 0.0;
       // SMuFL advises 0.25-0.3 staff spaces between accidental and notehead.
-      return (_accidentalAdvanceWidth(glyph) + 0.3) * staffSpace;
+      return (_noteAccidentalWidth(element, glyph) + 0.3) * staffSpace;
     }
     if (element is Rest) {
       // A rest is DRAWN CENTRED on its origin (`RestRenderer` passes
@@ -3934,7 +4223,7 @@ class LayoutEngine {
       final accGlyph = _effectiveAccidentalGlyph(element);
       if (accGlyph != null) {
         // SMuFL advises 0.25-0.3 staff spaces between accidental and notehead.
-        width += (_accidentalAdvanceWidth(accGlyph) + 0.3) * staffSpace;
+        width += (_noteAccidentalWidth(element, accGlyph) + 0.3) * staffSpace;
       }
       // Augmentation dots sit to the right of the notehead (DotRenderer: first
       // dot at centre + 1.0 SS, each further +0.6 SS), extending ~0.7 SS past
@@ -4325,6 +4614,7 @@ class LayoutEngine {
     MusicalElement currentElement,
     MusicalElement? previousElement,
   ) {
+    if (_relativeLaw) return _lawGap(currentElement, previousElement);
     const double baseSpacing = noteMinSpacing;
 
     Duration? durationOf(MusicalElement? e) {
@@ -4402,6 +4692,294 @@ class LayoutEngine {
     // into each other.
     final minimum = _minimumInterNoteGap(currentElement, previousElement);
     return spacing < minimum ? minimum : spacing;
+  }
+
+  // ---------------------------------------------------------------------------
+  // The shortest-relative law (SpacingLaw.shortestRelative).
+  // doc/engraving/horizontal-spacing.md has the rules and their sources.
+  // ---------------------------------------------------------------------------
+
+  static bool _isGraceElement(MusicalElement? e) =>
+      (e is Note && e.isGraceNote) || (e is Chord && e.isGraceChord);
+
+  /// Onset-to-onset distance, in pixels, the law gives an event of
+  /// [duration] whole notes in this pass (spacing scale included).
+  double _lawDistancePx(double duration) =>
+      _spacingEngine.lawDistance(duration, effectiveSpacingReference) *
+      staffSpace *
+      _spacingScale;
+
+  /// Gap to leave in front of [current] under the shortest-relative law, with
+  /// the cursor at the previous event's right extent.
+  ///
+  /// The distance from the previous onset to this one is the duration's law
+  /// distance ([_lawDistancePx], plus the stem optical correction). It is
+  /// widened ONLY when ink would otherwise come too close: this element's
+  /// accidental (or displaced head) against the previous note, a syllable
+  /// against the previous syllable. So equal durations get equal space, and
+  /// an accidental or a long syllable costs room only where it needs it
+  /// (Gould, Behind Bars p.40).
+  double _lawGap(MusicalElement current, MusicalElement? previous) {
+    final left = _leftExtent(current);
+    if (previous == null) return left;
+    final prefs = _spacingPreferences;
+    final clearance = _clearanceSpaces * staffSpace;
+
+    // After a barline, a repeat sign or anything else in the flow without a
+    // duration: the barline's own space.
+    final isRhythmicPrevious =
+        previous is Note ||
+        previous is Chord ||
+        previous is Rest ||
+        previous is Tuplet;
+    if (!isRhythmicPrevious) {
+      return prefs.barlineSpaceAfter * staffSpace + left;
+    }
+    // A barline (or bar repeat) written inside the measure: the measure-end
+    // gap, as for the engine's own barline.
+    if (current is Barline ||
+        (current is RepeatMark && _isBarRepeatMark(current))) {
+      return _lawEndGap(previous);
+    }
+
+    final previousRight = _rightExtent(previous);
+    final currentIsGrace = _isGraceElement(current);
+
+    // Ink floor: what this element draws to its left clears what the
+    // previous one draws to its right. An unbeamed flag hangs past the
+    // advance; it only matters when this element has ink of its own there.
+    var painted = previousRight;
+    if (left > 0) {
+      final flag = _flagOverhang(previous);
+      if (flag > painted) painted = flag;
+    }
+    var floor = painted - previousRight + left + clearance;
+
+    double gap;
+    if (_isGraceElement(previous)) {
+      // A grace note hugs the note it ornaments.
+      floor = left + clearance * 0.6;
+      gap = floor;
+    } else if (previous is Tuplet) {
+      // Its last slot already holds the last child's law distance.
+      gap = left;
+    } else {
+      var distance = _lawDistancePx(_getRhythmicValue(previous));
+      distance += _stemOptical(previous, current) * _spacingScale;
+      // The law spaces what the eye reads: the left edge of the leftmost
+      // notehead or of the rest glyph, not the layout origin (a rest is drawn
+      // centred on its origin, a stem-down chord's second may sit left of it).
+      distance += _anchorOffset(current) - _anchorOffset(previous);
+      if (currentIsGrace) {
+        // The grace note takes its room out of the previous note's distance,
+        // so the note it ornaments still lands where the law puts it.
+        distance -= _rightExtent(current) + clearance * 0.6;
+      }
+      gap = distance - previousRight;
+    }
+
+    // Lyrics: two neighbouring syllables, each centred on its notehead, keep
+    // [lyricClearance] apart. Only this step widens; the rest of the system
+    // keeps its spacing.
+    if (!currentIsGrace) {
+      final lyric = _lyricDistance(previous, current);
+      if (lyric > 0) {
+        final needed = lyric - previousRight;
+        if (needed > gap) gap = needed;
+      }
+    }
+    return gap < floor ? floor : gap;
+  }
+
+  /// How far left of its origin [element]'s reading point is, in pixels: the
+  /// left edge of a rest glyph (drawn centred) or of a notehead displaced to
+  /// the left in a chord. Accidentals do not count: the eye reads the head.
+  double _anchorOffset(MusicalElement element) {
+    if (element is Rest) return _leftExtent(element);
+    if (element is Chord) {
+      var left = 0.0;
+      for (final offset in _chordGeometryOf(element).clusterOffsets) {
+        if (-offset > left) left = -offset;
+      }
+      return left;
+    }
+    if (element is Tuplet) {
+      for (final inner in element.elements) {
+        if (inner is Note ||
+            inner is Chord ||
+            inner is Rest ||
+            inner is Tuplet) {
+          return _anchorOffset(inner);
+        }
+      }
+    }
+    return 0.0;
+  }
+
+  /// Least onset-to-onset distance, in pixels, the syllables of [previous]
+  /// and [current] need: half of each one's width (centred on the head) plus
+  /// [spacing.SpacingPreferences.lyricClearance]. 0 when either sings none.
+  double _lyricDistance(MusicalElement previous, MusicalElement current) {
+    final a = _widestSyllable(previous);
+    if (a <= 0) return 0.0;
+    final b = _widestSyllable(current);
+    if (b <= 0) {
+      // A melisma (or a rest) after a syllable: the syllable, centred on
+      // its own head, must not run under the next head.
+      if (current is! Note && current is! Chord && current is! Rest) {
+        return 0.0;
+      }
+      final head = noteheadBlackWidth * staffSpace;
+      return (head + a) / 2 +
+          _melismaClearance * staffSpace +
+          _anchorOffset(current) -
+          _anchorOffset(previous);
+    }
+    return (a + b) / 2 + _spacingPreferences.lyricClearance * staffSpace;
+  }
+
+  /// White space, in staff spaces, between a syllable and the next notehead
+  /// when that note sings no syllable of its own.
+  static const double _melismaClearance = 0.15;
+
+  /// Width of the widest syllable [element] carries (any verse), in pixels.
+  double _widestSyllable(MusicalElement? element) {
+    final syllables = element is Note
+        ? element.syllables
+        : (element is Chord
+              ? element.notes
+                    .map((n) => n.syllables)
+                    .firstWhere(
+                      (s) => s != null && s.isNotEmpty,
+                      orElse: () => null,
+                    )
+              : null);
+    if (syllables == null || syllables.isEmpty) return 0.0;
+    var widest = 0.0;
+    for (final syllable in syllables) {
+      final w = _syllableWidth(syllable);
+      if (w > widest) widest = w;
+    }
+    return widest;
+  }
+
+  /// Stem-direction optical correction (staff spaces * pixels), from
+  /// `IntelligentSpacingEngine.stemOpticalAdjustment`. Directions are those
+  /// an unbeamed single-voice note gets (below the middle line: up); beamed
+  /// notes and polyphonic voices are left alone, their stems are decided
+  /// with their group or voice.
+  double _stemOptical(MusicalElement previous, MusicalElement current) {
+    if (!_spacingPreferences.enableOpticalSpacing) return 0.0;
+    final currentIsNote = current is Note || current is Chord;
+    final previousIsRest = previous is Rest;
+    if (!currentIsNote) return 0.0;
+    final currentUp = _spacingStemUp(current);
+    if (currentUp == null) return 0.0;
+    final previousUp = previousIsRest ? null : _spacingStemUp(previous);
+    if (!previousIsRest && previousUp == null) return 0.0;
+    return _spacingEngine.stemOpticalAdjustment(
+      previousStemUp: previousUp,
+      currentStemUp: currentUp,
+      previousIsRest: previousIsRest,
+      currentIsNote: true,
+      staffSpace: staffSpace,
+    );
+  }
+
+  bool? _spacingStemUp(MusicalElement element) {
+    final Note? note = element is Note
+        ? element
+        : (element is Chord && element.notes.isNotEmpty
+              ? element.notes.first
+              : null);
+    if (note == null || note.isGraceNote) return null;
+    if (!note.duration.type.needsStem) return null;
+    if (note.voice != null && note.voice! > 1) return null;
+    if (beamOf(note) != null) return null;
+    final clef = _widthClef;
+    if (clef == null) return null;
+    if (element is Chord) {
+      var sum = 0;
+      for (final n in element.notes) {
+        sum += StaffPositionCalculator.calculate(n.pitch, clef);
+      }
+      return sum < 0;
+    }
+    return StaffPositionCalculator.calculate(note.pitch, clef) < 0;
+  }
+
+  /// Gap from the last event of a measure ([last], the cursor at its right
+  /// extent) to the barline, under the shortest-relative law: the last
+  /// event's law distance plus [spacing.SpacingPreferences.barlineAllowance]
+  /// is the distance to the next measure's first event, of which the
+  /// barline takes [spacing.SpacingPreferences.barlineSpaceAfter] on its
+  /// right. Never less than [spacing.SpacingPreferences.barlineSpaceBefore]
+  /// of white after the last ink.
+  double _lawEndGap(MusicalElement? last) {
+    final prefs = _spacingPreferences;
+    final before = prefs.barlineSpaceBefore * staffSpace;
+    if (last == null) return before;
+    final right = _rightExtent(last);
+    var painted = _flagOverhang(last) - right;
+    if (painted < 0) painted = 0;
+    final allowance =
+        (prefs.barlineAllowance - prefs.barlineSpaceAfter) * staffSpace;
+    double gap;
+    if (last is Tuplet) {
+      // The last slot holds the last child's distance already.
+      gap = allowance;
+    } else if (_isGraceElement(last)) {
+      gap = before;
+    } else {
+      gap =
+          _lawDistancePx(_getRhythmicValue(last)) -
+          right -
+          _anchorOffset(last) +
+          allowance;
+    }
+    var floor = before + painted;
+    // A syllable on the last note stays clear of the barline.
+    final syllable = _widestSyllable(last);
+    if (syllable > 0) {
+      final head = noteheadBlackWidth * staffSpace;
+      final needed =
+          (head + syllable) / 2 - right + _lyricBarlineClearance * staffSpace;
+      if (needed > floor) floor = needed;
+    }
+    return gap < floor ? floor : gap;
+  }
+
+  /// White space, in staff spaces, between a syllable and a barline.
+  static const double _lyricBarlineClearance = 0.25;
+
+  /// Space in front of the first event of a measure, after the barline's (or
+  /// the opening block's) own space: its accidental, and under the
+  /// shortest-relative law whatever its syllable hangs out to the left past
+  /// that space.
+  double _firstLeadIn(MusicalElement element) {
+    final left = _leftExtent(element);
+    if (!_relativeLaw) return left;
+    final syllable = _widestSyllable(element);
+    if (syllable <= 0) return left;
+    final head = noteheadBlackWidth * staffSpace;
+    final needed =
+        (syllable - head) / 2 +
+        (_lyricBarlineClearance - _spacingPreferences.barlineSpaceAfter) *
+            staffSpace;
+    return needed > left ? needed : left;
+  }
+
+  /// Space between the end of measure [measure] and its barline (or the
+  /// next measure, when the barline belongs to one of the measures' own
+  /// elements).
+  double _measureEndGap(Measure measure, {required bool endsWithBarline}) {
+    if (!_relativeLaw) {
+      return measureEndPadding * staffSpace * _paddingScale;
+    }
+    if (endsWithBarline) {
+      return _spacingPreferences.barlineSpaceAfter * staffSpace;
+    }
+    return _lawEndGap(_lastRhythmic);
   }
 
   /// Half of the width a note's widest lyric syllable sticks out past its

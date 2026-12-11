@@ -56,6 +56,8 @@ def _engine_summary(e: dict | None) -> dict:
     measures = reading.get("measures") or 0
     out["measures"] = measures
     out["systems"] = e.get("systems")
+    if e.get("lastSystemMeasures") is not None:
+        out["lastSystemMeasures"] = e["lastSystemMeasures"]
     if e.get("musicHeightSp") is not None:
         out["musicHeightSp"] = e["musicHeightSp"]
     if "layoutMs" in e:
