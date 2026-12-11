@@ -113,6 +113,22 @@ export 'src/layout/text_measurer.dart'
 export 'src/smufl/glyph_metrics.dart'
     show GlyphMetrics, GlyphBox, SmuflJsonGlyphMetrics;
 
+// Pure-Dart text: lines of text and SMuFL glyphs laid out from the font files
+// (cmap, hmtx, GSUB ligatures, GPOS/kern kerning), the way Flutter's engine
+// lays them out, and a TextMeasurer on top. Step 1 of the road to pure-Dart
+// rendering in ADR-006.
+export 'src/text/glyph_measurer.dart' show GlyphMeasure, SfntGlyphMeasurer;
+export 'src/text/sfnt_text_measurer.dart'
+    show SfntTextMeasurer, kNotemusTextFamilies;
+export 'src/text/text_fonts.dart' show TextFontCollection, TextFontFamily;
+export 'src/text/text_shaper.dart'
+    show
+        AdvanceScaling,
+        ShapedText,
+        ShapedTextGlyph,
+        TextLayoutStyle,
+        TextShaper;
+
 // Vector output: the display list a painter records (drawing commands with
 // glyph identity and an element map), the OpenType reader and subsetter, and
 // the pure-Dart SVG and PDF writers that serialize a display list. See
