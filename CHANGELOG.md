@@ -26,7 +26,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   gets its own room, a mid-measure clef gets its own column, and at a second
   (or a unison of different values) the lower note moves one notehead to the
   right. See `doc/engraving/voices.md` and the `notemus_core` changelog.
-@@NUMBERS@@
+- Measured with the engraving bench on the full corpus (570 files, exact
+  method), against `master` before this change: collisions per system 0.62 →
+  0.20 (Verovio 0.36); notehead/rest 1316 → 75 (Verovio 478), stem/rest 725 →
+  39 (27), beam/rest 98 → 0 (3), accidental/rest 192 → 12 (1),
+  accidental/notehead 376 → 9 (8); onset columns drawn at or left of the
+  previous one 323 → 108 (Verovio 304). Layout time per measure (median) +11 %:
+  the measuring pass now asks the spacing law for every voice.
 
 ### Changed — vertical spacing follows the ink
 

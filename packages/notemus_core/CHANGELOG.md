@@ -33,7 +33,9 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   this replaces the post-layout `_resolveCrossVoiceCollisions`, which moved
   the lower voice LEFT. Tuplet notes of a polyphonic bar are now registered
   for beams and positions like a one-voice bar's.
-@@NUMBERS@@
+- Engraving bench, full corpus: rest collisions with notes, stems, beams and
+  accidentals 2 331 → 126; backward onset columns 323 → 108; layout time per
+  measure (median) +11 %.
 
 ### Added — vertical spacing
 
