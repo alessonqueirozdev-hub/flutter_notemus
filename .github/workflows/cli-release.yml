@@ -55,6 +55,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # windows-latest image 20261207 no longer ships unzip in Git Bash, and
+      # subosito/flutter-action needs it to unpack the SDK.
+      - name: Install unzip (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip --no-progress -y
+
       # The workspace root is a Flutter package, so resolving notemus_cli
       # needs the Flutter SDK even though the CLI itself is pure Dart.
       - uses: subosito/flutter-action@v2
