@@ -297,7 +297,47 @@ class GrandStaffPainter extends CustomPainter {
   /// Extra room above staff [i] beyond a five-line staff's.
   double _extraAbove(int i) {
     final m = _tabMetrics[i];
-    return m == null ? 0.0 : math.max(0.0, m.above - staffSpace * 3.0);
+    final tab = m == null ? 0.0 : math.max(0.0, m.above - staffSpace * 3.0);
+    return tab + _chordSymbolRoom[i];
+  }
+
+  /// Room for the chord-symbol line over each staff that carries one, and
+  /// for the chord diagrams over it when they are drawn, with fixed spacing
+  /// ([VerticalSpacing.fixed]): a lead sheet's chord line sits over the
+  /// highest notes, and the fixed gap between staves and systems squeezed it
+  /// onto the staff above. Adaptive spacing measures the symbols' ink and
+  /// opens the gap by itself.
+  late final List<double> _chordSymbolRoom = [
+    for (final staff in _allStaves)
+      verticalSpacing.adaptive ? 0.0 : _chordRoomOf(staff),
+  ];
+
+  double _chordRoomOf(Staff staff) {
+    var symbols = false;
+    var diagrams = false;
+    void scan(Iterable<MusicalElement> elements) {
+      for (final e in elements) {
+        if (e is ChordSymbol &&
+            e.visible &&
+            e.placement != TextPlacement.below) {
+          symbols = true;
+          if (e.chordShape != null) diagrams = true;
+        }
+      }
+    }
+
+    for (final m in staff.measures) {
+      scan(m.elements);
+      if (m is MultiVoiceMeasure) {
+        for (final v in m.voices) {
+          scan(v.elements);
+        }
+      }
+      if (diagrams) break;
+    }
+    if (!symbols) return 0.0;
+    final showDiagrams = diagrams && theme.chordSymbols.showDiagrams;
+    return staffSpace * (showDiagrams ? 7.5 : 2.5);
   }
 
   /// Extra room below staff [i] beyond a five-line staff's.

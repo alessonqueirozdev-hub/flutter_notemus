@@ -456,6 +456,65 @@ extension MarkCommands on EditSession {
   }
 
   // ---------------------------------------------------------------------------
+  // Chord symbols
+  // ---------------------------------------------------------------------------
+
+  /// Writes [symbol] over each selected element (the start of a range on
+  /// each staff, or the last entered element), replacing the chord symbol
+  /// standing there. Null removes it.
+  void setChordSymbol(ChordSymbol? symbol) {
+    final anchors = _anchors();
+    if (anchors.isEmpty) return;
+    _transact(symbol == null ? 'Remove chord symbol' : 'Chord symbol', (ctx) {
+      for (final a in anchors) {
+        _replaceUntimedAt(ctx, a, (e) => e is ChordSymbol);
+        if (symbol != null) {
+          ctx.addUntimed(a.staff, a.measure, a.offset, symbol, voice: a.voice);
+        }
+      }
+    });
+  }
+
+  /// The chord symbol standing over [ref], or null.
+  ChordSymbol? chordSymbolAt(ElementRef ref) {
+    final mv = ref.voice == 1
+        ? _reader(ref.staff).base(ref.measure)
+        : _reader(ref.staff).voice(ref.measure, ref.voice, forWrite: false);
+    for (final o in mv.others) {
+      final e = o.element;
+      if (e is ChordSymbol && o.anchor == ref.offset) return e;
+    }
+    return null;
+  }
+
+  /// Types a chord symbol the way it is entered in every notation editor:
+  /// [text] ("F#m7b5/E", "N.C.") is read with [ChordSymbol.parse], written
+  /// over the selected note, chord or rest, and the selection moves on to
+  /// the next one, ready for the next symbol. An empty [text] only moves on.
+  ElementRef? enterChordSymbol(String text) {
+    final sel = _selection;
+    if (sel is! ElementSelection) return null;
+    final target = sel.primary;
+    final trimmed = text.trim();
+    return _transact('Chord symbol "$trimmed"', (ctx) {
+      if (trimmed.isNotEmpty) {
+        _replaceUntimedAt(ctx, target, (e) => e is ChordSymbol);
+        ctx.addUntimed(
+          target.staff,
+          target.measure,
+          target.offset,
+          ChordSymbol.parse(trimmed),
+          voice: target.voice,
+        );
+      }
+      final r = resolve(target) ?? target;
+      final following = nextElement(r);
+      _selection = ElementSelection.single(following ?? r);
+      return r;
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Lyrics
   // ---------------------------------------------------------------------------
 

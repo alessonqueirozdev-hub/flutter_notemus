@@ -833,12 +833,25 @@ class _KernReader {
         list.add(repeat);
         continue;
       }
+      final type =
+          TextType.values.asNameMap()[params['type']] ?? TextType.expression;
+      if (type == TextType.chord) {
+        // Files written before chord symbols had their own **mxhm spine
+        // carried them as layout text marked as chords.
+        list.add(
+          ChordSymbol.parse(
+            text,
+            placement: params.containsKey('b')
+                ? TextPlacement.below
+                : TextPlacement.above,
+          ),
+        );
+        continue;
+      }
       list.add(
         MusicText(
           text: text,
-          type:
-              TextType.values.asNameMap()[params['type']] ??
-              TextType.expression,
+          type: type,
           placement: params.containsKey('b')
               ? TextPlacement.below
               : TextPlacement.above,
@@ -1026,7 +1039,12 @@ class _KernReader {
       } else if (ex == '**text' || ex == '**silbe') {
         final verse = _verseOf(target, f.track);
         (lyrics[target] ??= []).add((verse, token));
-      } else if (ex == '**mxhm' || ex == '**harm') {
+      } else if (ex == '**mxhm') {
+        // Chord symbols ("Cm7", "B-7/F"); **harm is Roman-numeral analysis.
+        (harmony[target] ??= []).addAll(
+          _mxhmChords(kernRecordTextDecode(token)),
+        );
+      } else if (ex == '**harm') {
         (harmony[target] ??= []).add(
           HarmonicLabel(symbol: kernRecordTextDecode(token)),
         );
@@ -1035,10 +1053,32 @@ class _KernReader {
     // Dynamics and chord labels belong to the voice of the staff's first
     // subspine, at this moment: before its event here, or after what it
     // has so far.
+    final chordsPlaced =
+        <
+          ({
+            _MeasureDraft measure,
+            List<MusicalElement> list,
+            int start,
+            int end,
+            HumRational filled,
+          })
+        >[];
     void place(int track, List<MusicalElement> list) {
       final staff = staves[track]!;
       final voice = _firstSubspineVoice(record, columns, track) ?? 1;
-      _measureOf(staff, record).voice(voice).addAll(list);
+      final m = _measureOf(staff, record);
+      final target = m.voice(voice);
+      final start = target.length;
+      target.addAll(list);
+      if (list.any((e) => e is ChordSymbol)) {
+        chordsPlaced.add((
+          measure: m,
+          list: target,
+          start: start,
+          end: target.length,
+          filled: m.filled[voice] ?? HumRational.zero,
+        ));
+      }
     }
 
     pendingDynamics.forEach(place);
@@ -1055,6 +1095,21 @@ class _KernReader {
       final staff = staves[f.track]!;
       final column = columns[c];
       _addEvent(staff, record, column, f, event);
+    }
+
+    // A chord symbol on a record where its voice starts nothing (a change
+    // in the middle of a held note) waits for the voice's next event, and
+    // says how far into the bar it belongs.
+    for (final placed in chordsPlaced) {
+      final onset = record.time - placed.measure.start;
+      final startsHere =
+          placed.filled == onset && placed.list.skip(placed.end).any(_isEvent);
+      if (startsHere) continue;
+      final list = placed.list;
+      for (var i = placed.start; i < placed.end && i < list.length; i++) {
+        final e = list[i];
+        if (e is ChordSymbol) list[i] = e.copyWith(offset: onset.toDouble());
+      }
     }
 
     // Annotations on a record where the staff starts nothing wait for its
@@ -1074,6 +1129,43 @@ class _KernReader {
         _attachSyllable(staff.firstEventThisRecord!, verse, token, staff);
       }
     });
+  }
+
+  /// A `**mxhm` token as a chord symbol. The token is chord-symbol text
+  /// ("C", "Cm7", "F#m7b5/E") with the Humdrum spelling of a flat, a `-`
+  /// after the root or bass letter ("B-7", "C/B-"), which `b` may replace;
+  /// converters from MusicXML may instead write the root and the `<kind>`
+  /// value ("C major-seventh", "B- dominant"). `_` stands for a space.
+  /// Two chord symbols at one moment share a cell, separated by a space
+  /// ("C F#m6"); a cell whose words are not each a chord with a root is one
+  /// symbol ("C major-seventh").
+  static List<ChordSymbol> _mxhmChords(String token) {
+    final words = token.trim().split(RegExp(r'\s+'));
+    if (words.length > 1) {
+      final each = [for (final w in words) _mxhmChord(w)];
+      if (each.every((c) => c.root != null && c.kind != ChordKind.other)) {
+        return each;
+      }
+    }
+    return [_mxhmChord(token)];
+  }
+
+  static ChordSymbol _mxhmChord(String token) {
+    String flats(Match m) => '${m[1]}${'b' * m[2]!.length}';
+    final text = token
+        .replaceAll('_', ' ')
+        .trim()
+        .replaceFirstMapped(RegExp(r'^([A-G])(-+)'), flats)
+        .replaceFirstMapped(RegExp(r'/([A-G])(-+)$'), (m) => '/${flats(m)}');
+    final symbol = ChordSymbol.parse(text);
+    final quality = symbol.kindText;
+    if (symbol.kind == ChordKind.other && quality != null) {
+      final kind = ChordKind.fromMusicXml(quality);
+      if (kind != null) {
+        return ChordSymbol(root: symbol.root, kind: kind, bass: symbol.bass);
+      }
+    }
+    return symbol;
   }
 
   /// The text spines of each **kern track, left to right: verse order.

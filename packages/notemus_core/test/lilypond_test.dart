@@ -187,11 +187,11 @@ void main() {
       final score = _ly(_fixture('chords.ly'));
       expect(score.allStaves, hasLength(2));
       final upper = score.allStaves[0].measures;
-      expect(_voice(upper[0]).whereType<HarmonicLabel>().map((h) => h.symbol), [
+      expect(_voice(upper[0]).whereType<ChordSymbol>().map((h) => h.text), [
         'C',
         'Fmaj7',
       ]);
-      expect(_voice(upper[2]).whereType<HarmonicLabel>().map((h) => h.symbol), [
+      expect(_voice(upper[2]).whereType<ChordSymbol>().map((h) => h.text), [
         'Dm7',
         'G7/B',
       ]);

@@ -145,9 +145,63 @@ class JsonMusicExporter {
         ],
       };
     }
+    if (element is ChordSymbol) return chordSymbolToJson(element);
     // Anything the importer cannot read back is omitted rather than written as
     // a shape that would silently vanish on re-import.
     return null;
+  }
+
+  /// A [ChordSymbol] as a `chordSymbol` element (see `doc/json_schema.md`):
+  /// its structure, not only its text, so a round trip keeps the kind,
+  /// degrees and bass exactly. `text` is the ASCII spelling, for readers
+  /// that only print it; `SimpleJsonParser.chordSymbolFromJson` reads it
+  /// only when the structured fields are absent. Defaults are omitted.
+  static Map<String, dynamic> chordSymbolToJson(ChordSymbol symbol) {
+    Map<String, dynamic> step(ChordStep s) => <String, dynamic>{
+      'step': s.step,
+      if (s.alter != 0) 'alter': s.alter,
+    };
+    final shape = symbol.chordShape;
+    return <String, dynamic>{
+      'type': 'chordSymbol',
+      'text': symbol.text,
+      if (symbol.root != null) 'root': step(symbol.root!),
+      if (symbol.root != null) 'kind': symbol.kind.musicXml,
+      if (symbol.degrees.isNotEmpty)
+        'degrees': [
+          for (final d in symbol.degrees)
+            <String, dynamic>{
+              'value': d.value,
+              if (d.alter != 0) 'alter': d.alter,
+              'type': d.type.name,
+            },
+        ],
+      if (symbol.bass != null) 'bass': step(symbol.bass!),
+      if (symbol.kindText != null) 'kindText': symbol.kindText,
+      if (symbol.isNoChord) 'noChord': true,
+      if (symbol.literal != null) 'literal': symbol.literal,
+      if (symbol.offset != null) 'offset': symbol.offset,
+      if (symbol.placement != TextPlacement.above)
+        'placement': symbol.placement.name,
+      if (!symbol.visible) 'visible': false,
+      if (shape != null)
+        'chordShape': <String, dynamic>{
+          if (shape.name != null) 'name': shape.name,
+          'frets': shape.frets,
+          if (shape.fingers.isNotEmpty) 'fingers': shape.fingers,
+          if (shape.barres.isNotEmpty)
+            'barres': [
+              for (final b in shape.barres)
+                <String, dynamic>{
+                  'fret': b.fret,
+                  'firstString': b.firstString,
+                  'lastString': b.lastString,
+                  if (b.finger != null) 'finger': b.finger,
+                },
+            ],
+          if (shape.baseFret != null) 'baseFret': shape.baseFret,
+        },
+    };
   }
 
   static Map<String, dynamic> _note(Note note) => <String, dynamic>{

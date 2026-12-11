@@ -103,6 +103,55 @@ shorthand `"duration": "quarter"`.
 }
 ```
 
+### Chord Symbol
+
+A chord symbol of a lead sheet ("Cmaj7", "F#m7b5/E", "N.C."), written in the
+element list immediately before the note, chord or rest it stands over.
+
+```json
+{
+  "type": "chordSymbol",
+  "text": "G7(b9,#11)/B",
+  "root": { "step": "G", "alter": 0 },
+  "kind": "dominant",
+  "degrees": [
+    { "value": 9, "alter": -1, "type": "alter" },
+    { "value": 11, "alter": 1, "type": "alter" }
+  ],
+  "bass": { "step": "B" },
+  "kindText": "7alt",
+  "offset": 0.5,
+  "placement": "above",
+  "visible": true,
+  "chordShape": {
+    "name": "G7",
+    "frets": [3, 2, 0, 0, 0, 1],
+    "fingers": [3, 2, null, null, null, 1],
+    "barres": [{ "fret": 1, "firstString": 0, "lastString": 5, "finger": 1 }],
+    "baseFret": 1
+  }
+}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `root` | The root: `step` `A`-`G`, `alter` in semitones (-2..2, default 0). |
+| `kind` | The quality, as a MusicXML `<kind>` value: `major`, `minor`, `dominant`, `major-seventh`, `minor-seventh`, `half-diminished`, `diminished-seventh`, `suspended-fourth`, `power`, `other`... Default `major`. |
+| `degrees` | Added, altered or omitted degrees in written order. `alter` counts from the major or perfect interval (b7 is `{"value": 7, "alter": -1}`); `type` is `add`, `alter` (default) or `subtract`. |
+| `bass` | The bass of a slash chord, same shape as `root`. |
+| `kindText` | The source's own spelling of the quality, printed instead of the house spelling of `kind`. |
+| `offset` | Where the symbol stands, in whole notes from the start of the measure, when that is not the start of the note it is written before (a chord change in the middle of a long note). |
+| `noChord` | `true` for the "no chord" mark (N.C.); then there is no `root`. |
+| `literal` | Text that is not a chord symbol ("Intro"), printed as it is; no `root`. |
+| `placement` | `above` (default), `below` or `inside`. |
+| `visible` | Default `true`. |
+| `chordShape` | An optional fretted diagram: `frets` lists one entry per string from the lowest string up (`null` muted, `0` open); `fingers` uses the same order; `barres` count strings from 0 at the lowest; `baseFret` is the fret on the top row (omitted: chosen from the frets). |
+| `text` | The ASCII spelling, written for readers that only print the symbol. It is read only when `root`, `noChord` and `literal` are all absent, and is then parsed as a chord symbol. |
+
+Every field but `type` is optional, and a field that is malformed is
+ignored, so older documents and hand-written ones still read:
+`{"type": "chordSymbol", "text": "Am7/G"}` is enough.
+
 ### Clef
 
 ```json
