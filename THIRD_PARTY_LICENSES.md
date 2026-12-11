@@ -9,6 +9,18 @@ Copyright (c) 2013-2024 Steinberg Media Technologies GmbH.
 License text and FAQ:
 - https://scripts.sil.org/OFL
 
+## Edwin Font
+
+The Edwin text face (`assets/text/Edwin-*.otf`) included in this package is
+licensed under the SIL Open Font License, Version 1.1, with Reserved Font Name
+"Edwin". The files are unmodified, taken from
+https://github.com/musescore/MuseScore/tree/c66993b7c9674ad35a05a30b685b04edb3471c07/fonts/edwin
+(Edwin 0.54; adapted by MuseScore Limited from URW++'s C059). The license is
+in `assets/text/OFL.txt` and the font log in `assets/text/FONTLOG.txt`;
+source, sizes and checksums in `assets/text/README.md`.
+
+Copyright (c) 2021, MuseScore Limited.
+
 ## SMuFL Standard
 
 The Standard Music Font Layout (SMuFL) specification is maintained by the W3C Music Notation Community Group and is available under the W3C Community Final Specification Agreement.

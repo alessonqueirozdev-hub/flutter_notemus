@@ -182,14 +182,11 @@ class _ThemingExampleState extends State<ThemingExample> {
         const ExampleSectionCard(
           title: 'Text faces are a separate hatch',
           description:
-              'This package ships two fonts and both are music fonts — no text '
-              'face at all. On a host that provides none of Academico, Century '
-              'Schoolbook, Edwin or serif, every string renders as a .notdef '
-              'box, and the generic serif family does NOT rescue it (measured: '
-              'a headless binary with a face registered as serif produced a '
-              'byte-identical PNG). MusicTextFont.use is the supported answer '
-              'and reaches every string the package draws. Shipping a face is '
-              'tracked as issue #28.',
+              'Besides its music fonts, this package ships one text face, '
+              'Edwin (SIL OFL 1.1), and draws every string in it on every host. '
+              'MusicTextFont.use swaps in another face — one the app bundles or '
+              'one the host has, such as Academico — and reaches every string '
+              'the package draws.',
           accentColor: _accent,
           child: ShowcaseCodeBlock(
             text: "import 'package:flutter_notemus/flutter_notemus.dart';\n"

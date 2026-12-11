@@ -6,6 +6,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — Edwin first
+
+- `kNotemusTextFamilies` starts with `Edwin`, the text face
+  package:flutter_notemus now ships and draws every string in.
+
 ### Added — chord symbols
 
 - `ChordSymbol`, a `MusicText` of `TextType.chord` (so code reading chord
