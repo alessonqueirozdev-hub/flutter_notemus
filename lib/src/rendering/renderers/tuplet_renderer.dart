@@ -91,6 +91,7 @@ class TupletRenderer extends BaseGlyphRenderer {
     Map<Note, BeamType>? beamTypes,
     TupletLeftExtent? leftExtent,
     double? contextSmallestLeafSpaces,
+    Map<Tuplet, List<double>>? slotWidths,
   }) {
     _drawnBeamLines.clear();
     double currentX = basePosition.dx;
@@ -101,15 +102,19 @@ class TupletRenderer extends BaseGlyphRenderer {
     // The grid used to be a flat `staffSpace * 2.5` per child, duplicated here
     // and in the engine. A quarter and an eighth inside one triplet received
     // exactly the same 30.00 px.
-    final slots = TupletGrid.slotWidths(
-      tuplet,
-      coordinates.staffSpace,
-      leftExtent: leftExtent,
-      noteheadAdvanceSpaces:
-          metadata.getGlyphAdvanceWidth('noteheadBlack') ??
-          TupletGrid.defaultNoteheadAdvanceSpaces,
-      contextSmallestLeafSpaces: contextSmallestLeafSpaces,
-    );
+    // [slotWidths] is `LayoutEngine.tupletSlotWidths`: the slots the layout
+    // placed this tuplet with. Drawn from directly when present.
+    final slots =
+        slotWidths?[tuplet] ??
+        TupletGrid.slotWidths(
+          tuplet,
+          coordinates.staffSpace,
+          leftExtent: leftExtent,
+          noteheadAdvanceSpaces:
+              metadata.getGlyphAdvanceWidth('noteheadBlack') ??
+              TupletGrid.defaultNoteheadAdvanceSpaces,
+          contextSmallestLeafSpaces: contextSmallestLeafSpaces,
+        );
 
     final elements = tuplet.elements;
     final plan = TupletBeamPlan.of(elements);
@@ -270,6 +275,7 @@ class TupletRenderer extends BaseGlyphRenderer {
           accidentalDecisions: accidentalDecisions,
           beamTypes: beamTypes,
           leftExtent: leftExtent,
+          slotWidths: slotWidths,
         );
         final innerWidth = slots[index];
         allPositions.add(Offset(currentX + innerWidth / 2, basePosition.dy));

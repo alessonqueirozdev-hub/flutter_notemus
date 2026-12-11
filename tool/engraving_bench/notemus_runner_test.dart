@@ -879,6 +879,10 @@ class _Bench {
     metadata: metadata,
     theme: themeFor(layer),
     availableWidth: width,
+    // BENCH_SPACING=legacy measures the 3.x spacing law.
+    spacingPreferences: Platform.environment['BENCH_SPACING'] == 'legacy'
+        ? SpacingPreferences.legacy
+        : null,
     verticalSpacing: config['verticalSpacing'] == 'fixed'
         ? const core.VerticalSpacing.fixed()
         : null,
@@ -983,6 +987,10 @@ class _Bench {
       'verticalSpacing': t.verticalSpacingMs,
     };
     result['systems'] = painter.systemCount;
+    if (painter.systemCount > 0) {
+      final last = painter.systemRanges.last;
+      result['lastSystemMeasures'] = last.end - last.start + 1;
+    }
     result['pages'] = pageCount(painter);
     result['musicHeightSp'] = musicHeight(painter);
     // Part (staff group) and staff within it of every score-wide staff.

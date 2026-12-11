@@ -109,6 +109,10 @@ export 'src/layout/page_planner.dart'
     show PagePlan, PagePlanner, PlannedPage, SystemExtent;
 export 'src/layout/system_breaker.dart'
     show MeasureSpan, SystemBreaker, SystemBreakerOptions, SystemLine;
+// Horizontal spacing: the rhythmic law and its preferences
+// (doc/engraving/horizontal-spacing.md).
+export 'src/layout/spacing/spacing.dart'
+    show SpacingPreferences, SpacingLaw, SpacingModel, IntelligentSpacingEngine;
 export 'src/layout/vertical_spacing.dart' show VerticalSpacing, VerticalContour;
 export 'src/layout/text_measurer.dart'
     show TextMeasurer, ApproximateTextMeasurer;

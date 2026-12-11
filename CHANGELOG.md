@@ -22,6 +22,33 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - The engraving bench has a twelfth layer, `harmony`, for chord symbols
   (Verovio's `harm`).
 
+### Changed — horizontal spacing as compact and even as engraved music
+
+- A new default spacing law (`SpacingLaw.shortestRelative`): the distance
+  from one note to the next grows with its duration relative to the
+  shortest value in the system (√2 per doubling), and accidentals, dots,
+  grace notes and lyrics only add room where the duration's own space
+  cannot hold them, so equal durations get equal space. Barlines take a
+  little extra room instead of a fixed 5½ spaces; tuplets follow the same
+  law at their sounding duration. Rules and sources:
+  `doc/engraving/horizontal-spacing.md`. On the engraving bench's 570
+  files, 7,114 systems become 5,166 (Verovio: 4,460), and pieces that end
+  with a lone measure drop from 149 to 36.
+- The line breaker is retuned for the new law (natural spacing is the
+  ideal) and no longer ends a piece with a lone measure when it can avoid
+  it.
+- Almost every rendering moves; the pixel goldens are re-recorded.
+
+### Added — choose the spacing
+
+- `spacingPreferences` on `MusicScore`, `GrandStaff`, `ScoreView`,
+  `PagedScoreView`, `ScorePages`, `GrandStaffPainter` and `LayoutEngine`.
+  `SpacingPreferences.legacy` keeps the spacing and line breaking of the
+  3.x releases bit for bit. `SpacingPreferences`, `SpacingLaw` and
+  `SpacingModel` are exported from `package:flutter_notemus`.
+- `LayoutEngine.spacingReference` and `tupletSlotWidths`; see the
+  `notemus_core` changelog.
+
 ### Added — pure-Dart text layout
 
 - `notemus_core` lays out text and SMuFL glyphs from the font files
@@ -296,6 +323,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   model → `**kern` → model keeps 99.65 % of the items of the 570-file
   engraving-bench corpus; Verovio 6.4.1 renders all 570 of the exported
   files without an error. See the `notemus_core` changelog for details.
+
 ### Added — MuseScore files (`.mscx`, `.mscz`)
 
 - `MuseScoreParser` (from `notemus_core`) imports MuseScore 3 and 4 files,
@@ -508,6 +536,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   commands of a notation editor over a `Score`, undo/redo, change
   notifications per measure), `EditSelection`, `NoteInputState` and
   `ScoreTime`. See `doc/EDITING.md`.
+
 ### Added — MEI export (#31)
 
 - **`MeiExporter.scoreToMei` / `staffToMei`** (also `MEIParser.scoreToMei` /

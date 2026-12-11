@@ -44,13 +44,18 @@ void main() {
     await metadata.load();
   });
 
-  LayoutEngine engineFor(Staff staff, {double width = 900, double ss = 12}) =>
-      LayoutEngine(
-        staff,
-        availableWidth: width,
-        staffSpace: ss,
-        metadata: metadata,
-      );
+  LayoutEngine engineFor(
+    Staff staff, {
+    double width = 900,
+    double ss = 12,
+    SpacingPreferences? spacing,
+  }) => LayoutEngine(
+    staff,
+    availableWidth: width,
+    staffSpace: ss,
+    metadata: metadata,
+    spacingPreferences: spacing,
+  );
 
   // ------------------------------------------------------------------ N-11 --
   group('N-11 — a measure opens clef, key, meter, whatever the source order', () {
@@ -307,9 +312,16 @@ void main() {
       // the opening clef and meter and the final double barline) — measured
       // 3801 / 7601 / 15201 / 30401, which is exactly `9.5 * bars + 1` at all
       // four sizes.
+      // Pinned to the legacy spacing law: the count depends on how many
+      // bars a system holds (each system restates the clef), and the point
+      // here is that the output per bar is constant, not the spacing.
       final counts = <int, int>{
         for (final bars in sizes)
-          bars: engineFor(big(bars), width: 1000).layout().length,
+          bars: engineFor(
+            big(bars),
+            width: 1000,
+            spacing: SpacingPreferences.legacy,
+          ).layout().length,
       };
       for (final bars in sizes) {
         expect(
@@ -450,10 +462,15 @@ void main() {
   group('N-05 / F-27 — an accidental claims the space BEFORE its note', () {
     test('the gap grows in front, not behind', () {
       // Measured before: gap before +6.30 px, gap after +15.55 px.
-      final a = _n('C', 4);
-      final b = _n('E', 4, alter: 1.0);
-      final c = _n('G', 4);
-      final d = _n('B', 4);
+      //
+      // Semiquavers: the shortest-relative law gives an accidental room only
+      // where the duration's own space cannot hold it, and a crotchet's space
+      // holds a sharp. A semiquaver's does not.
+      const d16 = DurationType.sixteenth;
+      final a = _n('C', 4, d: d16);
+      final b = _n('E', 4, d: d16, alter: 1.0);
+      final c = _n('G', 4, d: d16);
+      final d = _n('B', 4, d: d16);
       final engine = engineFor(
         Staff(
           measures: [

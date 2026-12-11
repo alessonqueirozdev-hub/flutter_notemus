@@ -172,10 +172,12 @@ void main() {
               '${entry.$2} drove ${(-clearance).toStringAsFixed(2)} '
               'px into the previous notehead.',
         );
+        // The shortest-relative law keeps the same clearance inside a tuplet
+        // as between any two notes: `SpacingPreferences.noteClearance`.
         expect(
           clearance / 12.0,
-          closeTo(0.25, 1e-6),
-          reason: 'the grid gives exactly the package own minGap of air.',
+          closeTo(SpacingPreferences.normal.noteClearance, 1e-6),
+          reason: 'the grid gives exactly the package own note clearance.',
         );
       });
     }
