@@ -33,9 +33,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   this replaces the post-layout `_resolveCrossVoiceCollisions`, which moved
   the lower voice LEFT. Tuplet notes of a polyphonic bar are now registered
   for beams and positions like a one-voice bar's.
-- Engraving bench, full corpus: rest collisions with notes, stems, beams and
-  accidentals 2 331 → 126; backward onset columns 323 → 108; layout time per
-  measure (median) +11 %.
+- Columns are aligned on the reading point the spacing law measures
+  (`_anchorOffset`); an event's accidental clears every voice's last ink; an
+  event after a `Space` is the gap's law distance after it.
+- Engraving bench, full corpus, with the shortest-relative law: rest
+  collisions with notes, stems, beams and accidentals 2 427 → 226; backward
+  onset columns 378 → 90; median CV 0.167 → 0.142; layout about 13 % slower
+  on polyphonic music.
 
 ### Added — pure-Dart text layout (ADR-006, step 1)
 

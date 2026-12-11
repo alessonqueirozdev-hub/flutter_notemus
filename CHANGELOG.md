@@ -27,12 +27,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   (or a unison of different values) the lower note moves one notehead to the
   right. See `doc/engraving/voices.md` and the `notemus_core` changelog.
 - Measured with the engraving bench on the full corpus (570 files, exact
-  method), against `master` before this change: collisions per system 0.62 →
-  0.20 (Verovio 0.36); notehead/rest 1316 → 75 (Verovio 478), stem/rest 725 →
-  39 (27), beam/rest 98 → 0 (3), accidental/rest 192 → 12 (1),
-  accidental/notehead 376 → 9 (8); onset columns drawn at or left of the
-  previous one 323 → 108 (Verovio 304). Layout time per measure (median) +11 %:
-  the measuring pass now asks the spacing law for every voice.
+  method), against `master` with the shortest-relative spacing law: collisions
+  per system 0.91 → 0.32 (Verovio 0.36); notehead/rest 1362 → 146 (Verovio
+  478), stem/rest 770 → 70 (27), beam/rest 99 → 9 (3), accidental/rest 196 →
+  1 (1), accidental/notehead 489 → 31 (8); onset columns drawn at or left of
+  the previous one 378 → 90 (Verovio 304); equal durations, unequal space
+  (median CV) 0.167 → 0.142. Layout is about 13 % slower on polyphonic music:
+  the measuring pass asks the spacing law for every voice.
 
 ### Added — pure-Dart text layout
 

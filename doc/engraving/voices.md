@@ -124,8 +124,19 @@ point interpolated between another voice's columns. A column never comes
 back to the left of the previous one: it stays at least half a notehead
 after it.
 
-An invisible gap takes the time it lasts: the event after it is spaced as
-after a rest of the same length.
+- A column is aligned on the point the eye reads, the one the spacing law
+  measures between (doc/engraving/horizontal-spacing.md): the left edge of a
+  rest (drawn centred on its origin), the leftmost head of a chord. A rest
+  sharing a column with a note of another voice starts where the notehead
+  starts.
+- What an event draws to its left (an accidental, half a rest) clears the ink
+  of every voice's last event, not only its own voice's: a voice whose
+  previous note is a whole beat back still keeps its accidental off the other
+  voice's note just before the column.
+- An invisible gap takes the time it lasts: the event after it is placed the
+  law distance of the gap's length after the gap's onset.
+- A voice's first event with nothing before it reserves what a bar's first
+  event does in a one-voice bar (its accidental, a syllable's overhang).
 
 Tuplets are still placed as one block on their own inner grid; an event of
 another voice inside a tuplet's span keeps its own spacing and is not aligned
