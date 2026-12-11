@@ -6,6 +6,29 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — pure-Dart text layout (ADR-006, step 1)
+
+- `TextShaper.shape` lays out one line of text from the font files, with no
+  Flutter: `cmap`, GSUB ligatures (`ccmp`, `locl`, `rlig`, `clig`, `liga`),
+  GPOS pair kerning (or the legacy `kern` table), per-character fallback
+  along a family chain, letter and word spacing, and the line metrics
+  Flutter's engine reports (ascent, descent and line gap from `hhea`, or
+  `OS/2` with `USE_TYPO_METRICS`; with a `height` multiplier half the gap
+  joins each side and the sum is scaled to `fontSize * height`; the line
+  height is rounded to a whole pixel). `ShapedText` gives `width`, `height`,
+  `alphabeticBaseline`, the glyphs and the x of every character.
+- `AdvanceScaling.freeType` reproduces how FreeType scales advances (Flutter
+  on Linux and Android: the size truncated to 1/64 px); `exact` is the font's
+  own design.
+- `SfntTextMeasurer`, a `TextMeasurer` over a `TextFontCollection` (faces by
+  family, matched by weight and slant with the CSS rules Flutter uses), for
+  `LayoutEngine(textMeasurer: ...)` on a server or in a CLI.
+- `SfntGlyphMeasurer.measure`: a SMuFL glyph's width, height and baseline as
+  the painters' one-character `TextPainter` reports them, and its exact ink
+  box (curve extrema).
+- Measured against `TextPainter` (package:flutter_notemus,
+  `test/text/sfnt_text_parity_test.dart`): see `doc/pure-dart-text.md`.
+
 ### Added — vertical spacing
 
 - `VerticalSpacing`: least distances between staves (grand staff, bracketed
