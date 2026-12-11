@@ -49,6 +49,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # windows-latest image 20261207 no longer ships unzip in Git Bash, and
+      # subosito/flutter-action needs it to unpack the SDK.
+      - name: Install unzip (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip --no-progress -y
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -106,6 +113,13 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+
+      # windows-latest image 20261207 no longer ships unzip in Git Bash, and
+      # subosito/flutter-action needs it to unpack the SDK.
+      - name: Install unzip (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip --no-progress -y
 
       - uses: subosito/flutter-action@v2
         with:
