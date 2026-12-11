@@ -128,12 +128,7 @@ class DynamicRenderer extends BaseGlyphRenderer {
           fontSize: glyphSize * 0.4,
           fontStyle: FontStyle.italic,
           color: theme.dynamicColor ?? theme.noteheadColor,
-          fontFamilyFallback: const [
-            'Academico',
-            'Century Schoolbook',
-            'Edwin',
-            'serif',
-          ],
+          fontFamilyFallback: kMusicTextFontFallback,
         );
 
     final textPainter = TextPainter(

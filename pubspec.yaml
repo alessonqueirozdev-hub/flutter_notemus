@@ -91,3 +91,16 @@ flutter:
     - family: Greciliae
       fonts:
         - asset: assets/gregorian/greciliae.ttf
+    # Edwin (SIL OFL 1.1), the text face every string falls back to when the
+    # host provides none of the faces named before it in
+    # kMusicTextFontFallback. Registered as 'packages/flutter_notemus/Edwin'.
+    - family: Edwin
+      fonts:
+        - asset: assets/text/Edwin-Roman.otf
+        - asset: assets/text/Edwin-Italic.otf
+          style: italic
+        - asset: assets/text/Edwin-Bold.otf
+          weight: 700
+        - asset: assets/text/Edwin-BdIta.otf
+          weight: 700
+          style: italic

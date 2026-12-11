@@ -6,6 +6,23 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — a bundled text face (Edwin)
+
+- The package ships **Edwin** (SIL OFL 1.1, MuseScore's text face for
+  scores; regular, italic, bold, bold italic) in `assets/text/`, declared as
+  the `Edwin` font family. The text chain `kMusicTextFontFallback` now names
+  it, as `kBundledTextFontFamily` (`packages/flutter_notemus/Edwin`), after
+  the host's `Academico`, `Century Schoolbook` and `Edwin` and before
+  `serif`: a host with none of those draws every string in Edwin instead of
+  `.notdef` boxes, with no configuration. A host face named earlier still
+  wins, and `MusicTextFont.use` / `MusicScoreTheme.textFontFamily` still
+  override both. Closes #28.
+- The custom dynamic text style uses `kMusicTextFontFallback` instead of a
+  copy of the old four-name list, so it reaches the bundled face too.
+- Size: 495 KB of font files (340 KB gzipped) next to the 2.7 MB of music
+  fonts and metadata already shipped. Source, checksums and license in
+  `assets/text/README.md` and `THIRD_PARTY_LICENSES.md`.
+
 ### Changed — vertical spacing follows the ink
 
 - The distance between the staves of a system, and between systems, is no
