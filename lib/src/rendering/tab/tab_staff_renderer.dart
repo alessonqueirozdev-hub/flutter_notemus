@@ -256,15 +256,17 @@ class TabStaffRenderer {
     }
 
     void addTuplet(Tuplet t, double x, PositionedElement pe, double onset) {
-      final slots = TupletGrid.slotWidths(
-        t,
-        staffSpace,
-        leftExtent: engine?.elementLeftExtent,
-        noteheadAdvanceSpaces:
-            metadata.getGlyphAdvanceWidth('noteheadBlack') ??
-            TupletGrid.defaultNoteheadAdvanceSpaces,
-        contextSmallestLeafSpaces: engine?.tupletContextFloor[t],
-      );
+      final slots =
+          engine?.tupletSlotWidths[t] ??
+          TupletGrid.slotWidths(
+            t,
+            staffSpace,
+            leftExtent: engine?.elementLeftExtent,
+            noteheadAdvanceSpaces:
+                metadata.getGlyphAdvanceWidth('noteheadBlack') ??
+                TupletGrid.defaultNoteheadAdvanceSpaces,
+            contextSmallestLeafSpaces: engine?.tupletContextFloor[t],
+          );
       var cx = x;
       var at = onset;
       for (var i = 0; i < t.elements.length; i++) {

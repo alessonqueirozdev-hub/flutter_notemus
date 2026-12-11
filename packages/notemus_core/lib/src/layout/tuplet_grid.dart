@@ -155,15 +155,52 @@ class TupletGrid {
   /// [contextSmallestLeafSpaces] widens step 2 from THIS group to a whole
   /// context — see [smallestRawLeafSpaces] for what it is and why the group
   /// alone is the wrong denominator.
+  ///
+  /// [slotLaw], when given, replaces steps 1 and 2: each leaf's slot is
+  /// `slotLaw(soundingDuration)` staff spaces, where the sounding duration is
+  /// the written value times the ratio of this group and of every group
+  /// around it ([durationScale] carries the outer ratios into a nested
+  /// call). That is how `LayoutEngine` puts a tuplet on the SAME
+  /// shortest-relative law as the notes around it, so a triplet quaver gets
+  /// the distance its real duration deserves. Step 3 still applies, with
+  /// [airSpaces] of white in front of the next child's ink.
   static List<double> slotWidths(
     Tuplet tuplet,
     double staffSpace, {
     TupletLeftExtent? leftExtent,
     double noteheadAdvanceSpaces = defaultNoteheadAdvanceSpaces,
     double? contextSmallestLeafSpaces,
+    double Function(double soundingDuration)? slotLaw,
+    double durationScale = 1.0,
+    double airSpaces = slotAirSpaces,
+    double legibleSpaces = 0.0,
+    double? contextSmallestLawSpaces,
   }) {
     final elements = tuplet.elements;
     if (elements.isEmpty) return const <double>[];
+    if (slotLaw != null) {
+      // The legibility floor as ONE scale over the context (see
+      // [smallestRawLeafSpaces] for why per child or per group is wrong):
+      // the narrowest leaf lands on [legibleSpaces], every other keeps its
+      // proportion to it.
+      final smallest =
+          contextSmallestLawSpaces ??
+          smallestLawLeafSpaces(tuplet, slotLaw, durationScale: durationScale);
+      final legibility =
+          smallest.isFinite && smallest > 0 && smallest < legibleSpaces
+          ? legibleSpaces / smallest
+          : 1.0;
+      return _lawSlotWidths(
+        tuplet,
+        staffSpace,
+        leftExtent: leftExtent,
+        noteheadAdvanceSpaces: noteheadAdvanceSpaces,
+        slotLaw: slotLaw,
+        durationScale: durationScale,
+        airSpaces: airSpaces,
+        legibility: legibility,
+      );
+    }
 
     // Step 1: the raw law, in staff spaces, plus the smallest raw LEAF slot.
     // Nested tuplets are excluded from the minimum: they already carry their
@@ -221,6 +258,85 @@ class TupletGrid {
       result[i] = spaces * staffSpace;
     }
     return result;
+  }
+
+  /// [slotWidths] with a [slotLaw]: each leaf from the law at its sounding
+  /// duration, a nested group as the sum of its own slots, every slot
+  /// widened only where the next child's ink would come closer than
+  /// [airSpaces].
+  static List<double> _lawSlotWidths(
+    Tuplet tuplet,
+    double staffSpace, {
+    required TupletLeftExtent? leftExtent,
+    required double noteheadAdvanceSpaces,
+    required double Function(double soundingDuration) slotLaw,
+    required double durationScale,
+    required double airSpaces,
+    required double legibility,
+  }) {
+    final elements = tuplet.elements;
+    final ratio = tuplet.ratio.modifier * durationScale;
+    final result = List<double>.filled(elements.length, 0.0);
+    for (var i = 0; i < elements.length; i++) {
+      final child = elements[i];
+      double spaces;
+      if (child is Tuplet) {
+        final inner = _lawSlotWidths(
+          child,
+          staffSpace,
+          leftExtent: leftExtent,
+          noteheadAdvanceSpaces: noteheadAdvanceSpaces,
+          slotLaw: slotLaw,
+          durationScale: ratio,
+          airSpaces: airSpaces,
+          legibility: legibility,
+        );
+        spaces = inner.fold<double>(0.0, (a, b) => a + b) / staffSpace;
+      } else {
+        final duration = _durationOf(child);
+        final isGrace = child is Note && child.isGraceNote;
+        spaces = duration == null || isGrace
+            ? noteheadAdvanceSpaces + airSpaces
+            : slotLaw(duration.absoluteValue * ratio) * legibility;
+      }
+      if (leftExtent != null && i + 1 < elements.length) {
+        final ahead = leftExtent(elements[i + 1]) / staffSpace;
+        final needed = ahead + noteheadAdvanceSpaces + airSpaces;
+        if (spaces < needed) spaces = needed;
+      }
+      result[i] = spaces * staffSpace;
+    }
+    return result;
+  }
+
+  /// The smallest slot [slotLaw] gives any leaf under [tuplet] (nested
+  /// groups included, at their sounding durations), in staff spaces: the
+  /// denominator of the legibility scale of [slotWidths] with a law, which a
+  /// caller can take over a whole measure and pass back as
+  /// `contextSmallestLawSpaces`.
+  static double smallestLawLeafSpaces(
+    Tuplet tuplet,
+    double Function(double soundingDuration) slotLaw, {
+    double durationScale = 1.0,
+  }) {
+    var smallest = double.infinity;
+    void walk(Tuplet group, double scale) {
+      final ratio = group.ratio.modifier * scale;
+      for (final child in group.elements) {
+        if (child is Tuplet) {
+          walk(child, ratio);
+          continue;
+        }
+        if (child is Note && child.isGraceNote) continue;
+        final duration = _durationOf(child);
+        if (duration == null) continue;
+        final raw = slotLaw(duration.absoluteValue * ratio);
+        if (raw < smallest) smallest = raw;
+      }
+    }
+
+    walk(tuplet, durationScale);
+    return smallest;
   }
 
   /// The smallest RAW slot, in staff spaces, of any leaf under [tuplet] —

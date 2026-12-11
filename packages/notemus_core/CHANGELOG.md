@@ -6,6 +6,42 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — shortest-relative horizontal spacing
+
+- `LayoutEngine` spaces with `SpacingLaw.shortestRelative` by default:
+  `IntelligentSpacingEngine.lawDistance(duration, reference)` gives the
+  onset-to-onset distance in a system whose shortest value is `reference`
+  (`quarterSpace * shortestHalvingRatio ^ log2(quarter / reference) *
+  sqrt(duration / reference)`), widened only where an accidental, a
+  displaced head, a flag or a lyric syllable would otherwise come closer
+  than `noteClearance` / `lyricClearance`. Rests are spaced like notes, and
+  the distance is measured between the points the eye reads (the left edge
+  of a notehead or of a rest glyph). Only the stem rules of the optical
+  compensation apply (`OpticalCompensator.calculateStemCompensation`).
+- A measure ends `barlineAllowance` beyond its last event's own distance,
+  with `barlineSpaceAfter` after the barline and at least
+  `barlineSpaceBefore` before it (3 and 2.5 spaces before). A syllable
+  stays clear of the barline on both sides.
+- Tuplets: `TupletGrid.slotWidths(slotLaw:)` places a tuplet's notes on the
+  same law at their sounding duration; the engine publishes the slots it
+  used in `LayoutEngine.tupletSlotWidths` for the renderers.
+
+### Added
+
+- `SpacingLaw`, `SpacingPreferences.legacy` (the previous law, bit for bit)
+  and the law's constants on `SpacingPreferences` (`quarterSpace`,
+  `shortestHalvingRatio`, `noteClearance`, `lyricClearance`,
+  `barlineSpaceAfter`, `barlineAllowance`, `barlineSpaceBefore`).
+  `SpacingPreferences`, `SpacingLaw`, `SpacingModel` and
+  `IntelligentSpacingEngine` are exported from `package:notemus_core`.
+- `LayoutEngine(spacingReference:)`, `effectiveSpacingReference`,
+  `shortestDurationIn` and `spacingPreferences`.
+- `MeasureSpan.shortest` / `reference` and
+  `SystemBreakerOptions.referenceExponent`: the breaker predicts a
+  measure's width in each candidate system from that system's shortest
+  value (`SystemBreaker.elasticOf`). `SystemBreakerOptions.shortLastPenalty`
+  keeps a piece from ending with a lone measure.
+
 ### Added — pure-Dart text layout (ADR-006, step 1)
 
 - `TextShaper.shape` lays out one line of text from the font files, with no
@@ -271,6 +307,7 @@ its MEI) on the 570 files of the engraving bench (before: `master` 93fbedf):
 - `tool/kern_round_trip.dart` measures the round trip over a directory;
   `tool/verovio_check.py` also checks `.krn` files and runs each file in its
   own process, so a crash inside Verovio fails one file, not the run.
+
 ### Added — MuseScore import and export
 
 - `MuseScoreParser` reads MuseScore files: `.mscx` (XML) and `.mscz` (the
@@ -424,6 +461,7 @@ its MEI) on the 570 files of the engraving bench (before: `master` 93fbedf):
   restores the original objects.
 - `ScoreTime` (exact fractions of a whole note, tuplets included),
   `DurationMath` and `PitchMath`.
+
 ### Added — MEI export (#31)
 
 - **`MeiExporter.scoreToMei` / `staffToMei`** (also `MEIParser.scoreToMei` /
