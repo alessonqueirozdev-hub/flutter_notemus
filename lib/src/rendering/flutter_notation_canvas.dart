@@ -38,14 +38,20 @@ class FlutterNotationCanvas implements core.NotationCanvas {
   /// The canvas drawn on.
   final Canvas canvas;
 
-  /// One-glyph painters by family, size, code point and colour, most recently
-  /// used last.
-  final Map<(String, double, int, int), TextPainter> _glyphs = {};
+  /// One-glyph painters and their baselines by family, size, code point and
+  /// colour, most recently used last. Process-wide, like
+  /// `PerformanceOptimizer`'s glyph cache: the same glyphs are drawn by every
+  /// painter and every frame.
+  static final Map<(String, double, int, int), (TextPainter, double)> _glyphs =
+      {};
   static const int _maxGlyphs = 256;
 
+  /// Number of glyph painters in the cache.
+  static int get glyphCacheSize => _glyphs.length;
+
   /// Releases the cached glyph painters.
-  void dispose() {
-    for (final p in _glyphs.values) {
+  static void clearGlyphCache() {
+    for (final (p, _) in _glyphs.values) {
       p.dispose();
     }
     _glyphs.clear();
@@ -135,9 +141,9 @@ class FlutterNotationCanvas implements core.NotationCanvas {
     required int color,
   }) {
     final key = (fontFamily, fontSize, codepoint, color);
-    var painter = _glyphs.remove(key);
-    if (painter == null) {
-      painter = TextPainter(
+    var entry = _glyphs.remove(key);
+    if (entry == null) {
+      final painter = TextPainter(
         text: TextSpan(
           text: String.fromCharCode(codepoint),
           style: TextStyle(
@@ -150,13 +156,20 @@ class FlutterNotationCanvas implements core.NotationCanvas {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
+      entry = (painter, _baselineOf(painter));
       if (_glyphs.length >= _maxGlyphs) {
         final oldest = _glyphs.keys.first;
-        _glyphs.remove(oldest)!.dispose();
+        _glyphs.remove(oldest)!.$1.dispose();
       }
     }
-    _glyphs[key] = painter;
-    _paintAtBaseline(painter, origin, glyphName: name);
+    _glyphs[key] = entry;
+    final (painter, baseline) = entry;
+    paintTextPainter(
+      canvas,
+      painter,
+      Offset(origin.dx, origin.dy - baseline),
+      glyphName: name,
+    );
   }
 
   @override
@@ -193,23 +206,20 @@ class FlutterNotationCanvas implements core.NotationCanvas {
     painter.dispose();
   }
 
-  void _paintAtBaseline(
-    TextPainter painter,
-    core.Offset2D origin, {
-    String? glyphName,
-  }) {
-    // The first line's baseline, as a recorder reads it back
-    // (`computeDistanceToActualBaseline` can differ from it by a fraction).
+  void _paintAtBaseline(TextPainter painter, core.Offset2D origin) =>
+      paintTextPainter(
+        canvas,
+        painter,
+        Offset(origin.dx, origin.dy - _baselineOf(painter)),
+      );
+
+  /// The first line's baseline, as a recorder reads it back
+  /// (`computeDistanceToActualBaseline` can differ from it by a fraction).
+  static double _baselineOf(TextPainter painter) {
     final lines = painter.computeLineMetrics();
-    final baseline = lines.isNotEmpty
+    return lines.isNotEmpty
         ? lines.first.baseline
         : painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
-    paintTextPainter(
-      canvas,
-      painter,
-      Offset(origin.dx, origin.dy - baseline),
-      glyphName: glyphName,
-    );
   }
 
   static FontWeight _weight(int w) =>

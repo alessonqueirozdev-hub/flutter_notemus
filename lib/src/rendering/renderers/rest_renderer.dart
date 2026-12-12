@@ -8,7 +8,11 @@
 // ✅ Elimina method _drawGlyph duplicado (30 lines)
 
 import 'package:flutter/widgets.dart';
-import '../../../core/core.dart'; // 🆕 Tipos do core
+import 'package:notemus_core/notemus_core.dart' as core;
+
+import '../../../core/core.dart';
+import '../flutter_music_font_face.dart';
+import '../flutter_notation_canvas.dart';
 import '../../layout/collision_detector.dart'; // CORREÇÃO: Import collision detector
 import '../../smufl/smufl_metadata_loader.dart';
 import '../../theme/music_score_theme.dart';
@@ -65,7 +69,16 @@ class RestRenderer extends BaseGlyphRenderer {
   static int staffPositionFor(DurationType durationType, {int? voiceNumber}) =>
       RestGlyphs.staffPositionFor(durationType, voiceNumber: voiceNumber);
 
-  /// Draws [rest] at [position].
+  late final core.RestPainter _painter = core.RestPainter(
+    face: FlutterMusicFontFace.of(metadata),
+    staffSpace: coordinates.staffSpace,
+    glyphSize: glyphSize,
+    color: theme.restColor.toARGB32(),
+  );
+
+  /// Draws [rest] at [position]: the core's [core.RestPainter], with every
+  /// glyph registered with the collision detector as before, then the
+  /// rest's ornaments.
   ///
   /// [staffPosition] is the layout's decision (`LayoutEngine.restStaffPositions`:
   /// a rest of a polyphonic passage moved clear of the other voice and of its
@@ -78,76 +91,35 @@ class RestRenderer extends BaseGlyphRenderer {
     int? voiceNumber,
     int? staffPosition,
   }) {
-    String glyphName;
-
-    // Posicionamento according to Behind Bars (Gould, p. 109-110) and SMuFL:
-    //
-    // A correção de baseline in drawGlyphWithBBox posiciona o SMuFL Y=0 exatamente
-    // in restY (= toPixelY(staffPosition)). By isso:
-    //
-    //   restWhole: top of the glifo in Y=0, corpo descends → restY = line from which hangs
-    //     Voice 1: hangs of the line \1  → staffPos = +2  (toPixelY(2) = baseline − ss)
-    //     Voice 2: hangs of the line \1  → staffPos = −2  (toPixelY(−2) = baseline + ss)
-    //
-    //   restHalf: base of the glifo in Y=0, corpo rises → restY = line on/about a qual sits
-    //     Voice 1: sits na line \1  → staffPos =  0  (toPixelY(0)  = baseline)
-    //     Voice 2: sits na line \1  → staffPos = −4  (toPixelY(−4) = baseline + 2ss)
-    //
-    //   PaUsess curtas (quarter, 8th…): glifo centred in Y=0
-    //     Voice 1: centre of the staff   → staffPos =  0
-    //     Voice 2: lower half → staffPos = −4 (2 spaces below centre)
-    //
-    // Convenção: voices pares = for bottom, voices ímpares = for top (default)
-    glyphName = glyphNameFor(rest.duration.type);
-    staffPosition ??= staffPositionFor(
-      rest.duration.type,
+    final restPosition = _painter.paint(
+      notationCanvasOf(canvas),
+      rest,
+      core.Offset2D(position.dx, position.dy),
+      staffMiddleY: coordinates.staffBaseline.dy,
       voiceNumber: voiceNumber,
+      staffPosition: staffPosition,
+      onGlyph: (placed, requested) => registerPlacedGlyph(
+        placed,
+        requested,
+        requested == 'augmentationDot'
+            ? const GlyphDrawOptions()
+            : GlyphDrawOptions.restDefault,
+      ),
     );
 
-    final restY =
-        coordinates.staffBaseline.dy -
-        (staffPosition * coordinates.staffSpace * 0.5);
-
-    final restPosition = Offset(position.dx, restY);
-
-    // MELHORIA: Use drawGlyphWithBBox inherited de BaseGlyphRenderer
-    // Isso automaticamente applies o ajuste de bounding box SMuFL
-    drawGlyphWithBBox(
-      canvas,
-      glyphName: glyphName,
-      position: restPosition,
-      color: theme.restColor,
-      options: GlyphDrawOptions.restDefault,
-    );
-
-    // Augmentation dot(s): to the right of the rest, in the space above its
-    // body (one half-space up), spaced apart for multiple dots.
-    if (rest.duration.dots > 0) {
-      final advance =
-          (metadata.getGlyphAdvanceWidth(glyphName) ?? 1.0) *
-          coordinates.staffSpace;
-      var dotX = position.dx + advance + coordinates.staffSpace * 0.25;
-      final dotY = restY - coordinates.staffSpace * 0.5;
-      for (var d = 0; d < rest.duration.dots; d++) {
-        drawGlyphWithBBox(
-          canvas,
-          glyphName: 'augmentationDot',
-          position: Offset(dotX, dotY),
-          color: theme.restColor,
-          options: const GlyphDrawOptions(),
-        );
-        dotX += coordinates.staffSpace * 0.45;
-      }
-    }
-
-    // renderizar ornaments if presentes
+    // Ornaments of the rest, still drawn by the Flutter ornament renderer.
     if (rest.ornaments.isNotEmpty) {
       final placeholderNote = Note(
-        pitch: Pitch(step: 'B', octave: 4), // Posição central da pauta
+        pitch: Pitch(step: 'B', octave: 4), // middle of the staff
         duration: rest.duration,
         ornaments: rest.ornaments,
       );
-      ornamentRenderer.renderForNote(canvas, placeholderNote, restPosition, 0);
+      ornamentRenderer.renderForNote(
+        canvas,
+        placeholderNote,
+        Offset(restPosition.dx, restPosition.dy),
+        0,
+      );
     }
   }
 }
