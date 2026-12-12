@@ -9,6 +9,7 @@ import '../../theme/music_score_theme.dart';
 import 'base_glyph_renderer.dart';
 import '../staff_position_calculator.dart';
 import '../../export/display_list_canvas.dart';
+import '../stem_decision.dart';
 
 class OrnamentRenderer extends BaseGlyphRenderer {
   final MusicScoreTheme theme;
@@ -22,6 +23,10 @@ class OrnamentRenderer extends BaseGlyphRenderer {
     required this.staffLineThickness,
     super.collisionDetector, // CORREÇÃO: Passar collision detector para BaseGlyphRenderer
   });
+
+  /// The layout's stem decision for an element (`LayoutEngine.stemDirectionOf`),
+  /// set by `StaffRenderer`; it wins over the voice number when it answers.
+  StemDirection? Function(MusicalElement element)? stemDirectionOf;
 
   void renderForNote(
     Canvas canvas,
@@ -186,7 +191,11 @@ class OrnamentRenderer extends BaseGlyphRenderer {
           mainNoteStemUp: stemUp,
         );
       } else {
-        final effectiveVoice = voiceNumber ?? chord.voice;
+        final effectiveVoice = stemVoiceFor(
+          stemDirectionOf?.call(chord),
+          voiceNumber,
+          chord.voice,
+        );
         final ornamentAbove = _isChordOrnamentAbove(ornament, effectiveVoice);
         final referenceY = ornamentAbove ? highestY : lowestY;
         final referenceStaffPosition = ornamentAbove ? highestPos : lowestPos;
@@ -219,7 +228,11 @@ class OrnamentRenderer extends BaseGlyphRenderer {
     if (ornament.type == OrnamentType.fermata) return true;
     if (ornament.type == OrnamentType.fermataBelow) return false;
 
-    final effectiveVoice = voiceNumber ?? note.voice;
+    final effectiveVoice = stemVoiceFor(
+      stemDirectionOf?.call(note),
+      voiceNumber,
+      note.voice,
+    );
     if (effectiveVoice == null) {
       return ornament.above;
     }
@@ -401,7 +414,11 @@ class OrnamentRenderer extends BaseGlyphRenderer {
     if (note.pitch.accidentalType != null) {
       baseX += coordinates.staffSpace * 0.8;
     }
-    final effectiveVoice = voiceNumber ?? note.voice;
+    final effectiveVoice = stemVoiceFor(
+      stemDirectionOf?.call(note),
+      voiceNumber,
+      note.voice,
+    );
     if (effectiveVoice != null &&
         effectiveVoice.isEven &&
         !ornamentAbove &&
@@ -412,7 +429,11 @@ class OrnamentRenderer extends BaseGlyphRenderer {
   }
 
   bool _resolveStemUp(Note note, int staffPosition, int? voiceNumber) {
-    final effectiveVoice = voiceNumber ?? note.voice;
+    final effectiveVoice = stemVoiceFor(
+      stemDirectionOf?.call(note),
+      voiceNumber,
+      note.voice,
+    );
     if (effectiveVoice != null) {
       return effectiveVoice.isOdd;
     }

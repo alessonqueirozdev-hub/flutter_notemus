@@ -20,6 +20,7 @@ import '../staff_position_calculator.dart';
 import 'chord_renderer.dart';
 import 'group_renderer.dart';
 import '../../export/display_list_canvas.dart';
+import '../stem_decision.dart';
 
 /// Draws slurs and ties, including the ones broken by a system (line) break.
 ///
@@ -84,6 +85,11 @@ class SlurRenderer {
   /// beam group decides it for all of its notes). Notes absent from the map
   /// fall back to the voice/position rule.
   final Map<Note, bool> stemDirections;
+
+  /// The layout's stem decision for an element (`LayoutEngine.stemDirectionOf`),
+  /// set by `StaffRenderer`; consulted where a note is known without its
+  /// positioned element.
+  StemDirection? Function(MusicalElement element)? stemDirectionOf;
 
   /// Clef in force at each note, when the caller tracked it. A staff can
   /// change clef, so the clef at the end of the pass is not every note's.
@@ -339,7 +345,7 @@ class SlurRenderer {
   ) {
     final first = positions[group.first];
     final last = positions[group.last];
-    final voice = first.voiceNumber ?? last.voiceNumber;
+    final voice = _stemVoiceOf(first) ?? _stemVoiceOf(last);
     if (voice != null) {
       return voice.isOdd;
     }
@@ -515,7 +521,7 @@ class SlurRenderer {
         final tieAbove = _tieAbove(
           pair.start,
           column,
-          startElement.voiceNumber,
+          _stemVoiceOf(startElement),
         );
         final outer = _isOuterTie(pair.start, column, tieAbove);
         final (startPoint, endPoint) = outer
@@ -931,9 +937,8 @@ class SlurRenderer {
 
       // Only one note is available, so the side comes from its voice or, in a
       // single voice, from its stem alone (a slur sits opposite the stem).
-      final above = positioned.voiceNumber != null
-          ? positioned.voiceNumber!.isOdd
-          : !probe.stemUp;
+      final stemVoice = _stemVoiceOf(positioned);
+      final above = stemVoice != null ? stemVoice.isOdd : !probe.stemUp;
       final note = _pickNoteFromElement(
         positioned,
         above: above,
@@ -1010,7 +1015,7 @@ class SlurRenderer {
         final tieAbove = _tieAbove(
           placement,
           placements,
-          positioned.voiceNumber,
+          _stemVoiceOf(positioned),
         );
 
         if (hangingStart) {
@@ -1189,7 +1194,12 @@ class SlurRenderer {
           staffPosition: staffPosition,
           stemUp:
               stemDirections[note] ??
-              _resolveStemUp(note, staffPosition, element.voiceNumber),
+              _resolveStemUp(
+                note,
+                staffPosition,
+                element.voiceNumber,
+                element.stemDirection,
+              ),
         ),
       );
       return placements;
@@ -1214,6 +1224,7 @@ class SlurRenderer {
           chord: chord,
           positions: positions,
           voiceNumber: element.voiceNumber,
+          stemDirection: element.stemDirection,
         );
     final noteheadBox = metadata
         .getGlyphInfo(chord.duration.type.glyphName)
@@ -1451,8 +1462,30 @@ class SlurRenderer {
   /// staff spaces: half the tie's end thickness plus white space.
   static const double _tieHeadGap = 0.17;
 
-  bool _resolveStemUp(Note note, int staffPosition, [int? voiceNumber]) {
-    final effectiveVoice = voiceNumber ?? note.voice;
+  /// The voice number whose parity decides [positioned]'s stem, after the
+  /// layout's decision (see [stemVoiceFor]); `null` in a single-line passage.
+  int? _stemVoiceOf(PositionedElement positioned) {
+    final element = positioned.element;
+    return stemVoiceFor(
+      positioned.stemDirection,
+      positioned.voiceNumber,
+      element is Note
+          ? element.voice
+          : (element is Chord ? element.voice : null),
+    );
+  }
+
+  bool _resolveStemUp(
+    Note note,
+    int staffPosition, [
+    int? voiceNumber,
+    StemDirection? decided,
+  ]) {
+    final effectiveVoice = stemVoiceFor(
+      decided ?? stemDirectionOf?.call(note),
+      voiceNumber,
+      note.voice,
+    );
     if (effectiveVoice != null) {
       return effectiveVoice.isOdd;
     }
