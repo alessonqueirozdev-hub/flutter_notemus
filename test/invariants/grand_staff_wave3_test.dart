@@ -174,10 +174,16 @@ void main() {
     ], availableWidth: 320);
 
     // Systems that begin after the mid-voice key change must restate it.
+    // Only a key in the system's opening block counts (before its first
+    // note): the change itself, inside bar 2's voice, is not a restatement.
+    // The loop used to start at the third system, which assumed one bar per
+    // system; at this width the music can fit two.
+    expect(painter.systemCount, greaterThan(1));
     var sawRestatedKey = false;
-    for (var system = 2; system < painter.systemCount; system++) {
+    for (var system = 1; system < painter.systemCount; system++) {
       final head = painter.alignedSystem(system)[0];
       for (final pe in head) {
+        if (pe.element is Note || pe.element is Chord) break;
         if (pe.element case final KeySignature key) {
           expect(key.count, -3);
           sawRestatedKey = true;

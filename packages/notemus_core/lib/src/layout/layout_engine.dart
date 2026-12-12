@@ -78,6 +78,14 @@ class PositionedElement {
   /// in screen space.
   final double staffBaselineY;
 
+  /// The stem direction the layout decided for this note or chord
+  /// (`LayoutEngine.stemDirectionOf`): [StemDirection.up] or
+  /// [StemDirection.down] in a passage where another voice of the staff is
+  /// present, [StemDirection.auto] (by staff position) in a single-line
+  /// passage. `null` when no decision was made — an element built by hand, a
+  /// rest — and a consumer then falls back to the voice-parity rule.
+  final StemDirection? stemDirection;
+
   PositionedElement(
     this.element,
     this.position, {
@@ -86,6 +94,7 @@ class PositionedElement {
     this.onset = 0.0,
     this.measureIndex = -1,
     this.staffBaselineY = 0.0,
+    this.stemDirection,
   });
 
   /// A copy of this element placed at [newPosition], keeping every other field.
@@ -102,6 +111,7 @@ class PositionedElement {
     onset: onset,
     measureIndex: measureIndex,
     staffBaselineY: staffBaselineY,
+    stemDirection: stemDirection,
   );
 
   /// Stable signature used to cheaply compare large positioned element lists.
@@ -123,6 +133,7 @@ class PositionedElement {
         item.voiceNumber,
         item.onset,
         item.measureIndex,
+        item.stemDirection,
       );
     }
     return Object.hash(hash, elements.length);
@@ -237,6 +248,10 @@ class LayoutCursor {
   )?
   chordGeometry;
 
+  /// The layout's stem decision for an element (`LayoutEngine.stemDirectionOf`),
+  /// stamped onto every [PositionedElement] this cursor creates.
+  final StemDirection? Function(MusicalElement element)? stemDirectionOf;
+
   double _currentX;
   double _currentY;
   int _currentSystem;
@@ -302,6 +317,7 @@ class LayoutCursor {
     this.octaveTimeline = OctaveSpanTimeline.empty,
     this.chordGeometry,
     this.trailingSpaceScale = 1.0,
+    this.stemDirectionOf,
     this.barlineTrailingSpacePx,
   }) : _currentX = systemMargin,
        _currentY =
@@ -465,6 +481,7 @@ class LayoutCursor {
           onset: onset,
           measureIndex: currentMeasureIndex,
           staffBaselineY: _currentY,
+          stemDirection: stemDirectionOf?.call(element),
         ),
       );
       return;
@@ -499,6 +516,7 @@ class LayoutCursor {
         onset: onset,
         measureIndex: currentMeasureIndex,
         staffBaselineY: _currentY,
+        stemDirection: element is Note ? stemDirectionOf?.call(element) : null,
       ),
     );
   }
@@ -741,6 +759,244 @@ class LayoutEngine {
   /// landed in a VALID group, and everything else keeps the author's own hint,
   /// exactly as the in-place version left it.
   late final Map<Note, BeamType> beams = _resolveOrdinaryBeams();
+
+  /// The stem direction the layout decided for every note and chord of the
+  /// staff, keyed by identity (doc/engraving/voices.md, rule 1).
+  ///
+  /// The voice NUMBER alone does not decide a stem. A voice only forces its
+  /// stems (odd voices up, even voices down) in a passage where another voice
+  /// of the same staff sounds or rests visibly at the same time; everywhere
+  /// else the note is a single line and takes the ordinary rule by staff
+  /// position ([StemDirection.auto]). The passage is the note's own time span,
+  /// widened to its whole beam group so one beam never mixes the two rules.
+  ///
+  /// It used to be the number: the MusicXML importer tags every note with
+  /// its `<voice>`, so a monophonic melody in voice 1 drew every unbeamed stem
+  /// up, and a left hand written in voice 2 drew every stem down.
+  ///
+  /// A [Voice.forcedStemDirection] that departs from the parity rule is an
+  /// explicit request and is honoured everywhere; one that merely restates it
+  /// (as `Voice.voice1()` and `Voice.voice2()` do) follows the passage rule.
+  ///
+  /// Only the notes and chords of a [MultiVoiceMeasure] are recorded (chord
+  /// notes under their chord's decision, so a renderer that only holds a
+  /// [Note] reads the same answer); a note or chord of a plain measure is a
+  /// single line and is absent. Read through [stemDirectionOf], which answers
+  /// [StemDirection.auto] for those.
+  late final Map<MusicalElement, StemDirection> stemDirections =
+      _resolveStemDirections();
+
+  /// The stem direction [stemDirections] holds for [element], or `null` when
+  /// the layout has not decided one (an element of another staff, say).
+  ///
+  /// A note in a beam group answers with the direction its beam was drawn
+  /// with (the group decides, not the note alone), so its articulations and
+  /// ornaments go to the side the beam leaves free.
+  StemDirection? stemDirectionOf(MusicalElement element) =>
+      _beamStemDirections[element] ??
+      stemDirections[element] ??
+      (element is Note || element is Chord ? StemDirection.auto : null);
+
+  /// What the cursor stamps on a [PositionedElement]: the passage decision,
+  /// never a beam's (which a previous run would have left behind).
+  StemDirection? _cursorStemOf(MusicalElement element) =>
+      element is Note || element is Chord
+      ? (_inPolyphonicMeasure ? _passageStemOf(element) : StemDirection.auto)
+      : null;
+
+  /// Whether the bar being laid out is a [MultiVoiceMeasure]: only those
+  /// hold decisions in [stemDirections], so a plain bar skips the lookup.
+  bool _inPolyphonicMeasure = false;
+
+  /// The passage decision alone (no beam), for the layout's own use.
+  StemDirection _passageStemOf(MusicalElement element) {
+    final decided = stemDirections;
+    return decided.isEmpty
+        ? StemDirection.auto
+        : (decided[element] ?? StemDirection.auto);
+  }
+
+  /// The direction each beamed single note was drawn with, refreshed by every
+  /// layout run (see [stemDirectionOf]). Chords are left out: their notehead
+  /// columns are reserved with the passage decision.
+  final Map<MusicalElement, StemDirection> _beamStemDirections =
+      Map<MusicalElement, StemDirection>.identity();
+
+  /// Rests that belong to a polyphonic passage, with the voice they belong
+  /// to. Filled by [_resolveStemDirections]; read by [_placeRests].
+  final Map<Rest, int> _polyphonicRestVoices = Map<Rest, int>.identity();
+
+  Map<MusicalElement, StemDirection> _resolveStemDirections() {
+    final result = Map<MusicalElement, StemDirection>.identity();
+    _polyphonicRestVoices.clear();
+    for (final measure in staff.measures) {
+      if (measure is MultiVoiceMeasure && measure.voices.isNotEmpty) {
+        _resolveVoicePassages(measure, result);
+      }
+    }
+    return result;
+  }
+
+  void _resolveVoicePassages(
+    MultiVoiceMeasure measure,
+    Map<MusicalElement, StemDirection> result,
+  ) {
+    const eps = 1e-9;
+    final voices = measure.sortedVoices;
+    if (voices.length < 2) return; // one voice: a single line throughout
+    // (element, start, end) of every rhythmic event of each voice, tuplet
+    // children included, in whole notes from the barline.
+    final events = <List<({MusicalElement element, double start, double end})>>[
+      for (final voice in voices) _voiceEvents(voice.elements),
+    ];
+    // What makes a voice PRESENT at an instant: a sounding note or chord, or
+    // a printed rest. A `Space` (an invisible gap) does not.
+    bool present(MusicalElement e) =>
+        (e is Note && !e.isGraceNote) ||
+        (e is Chord && !e.isGraceChord) ||
+        e is Rest;
+
+    // Each voice's presence as sorted, disjoint intervals (a grace note
+    // takes no time; it belongs to the instant it precedes).
+    final presence = [
+      for (final list in events)
+        [
+          for (final o in list)
+            if (present(o.element))
+              (
+                start: o.start,
+                end: o.end > o.start + eps ? o.end : o.start + eps,
+              ),
+        ],
+    ];
+
+    for (var v = 0; v < voices.length; v++) {
+      final voice = voices[v];
+      final parity = voice.number.isEven
+          ? StemDirection.down
+          : StemDirection.up;
+      final forced = voice.forcedStemDirection;
+      // An explicit direction that departs from the parity rule always wins.
+      final explicit =
+          forced != null && forced != StemDirection.auto && forced != parity
+          ? forced
+          : null;
+      final polyphonic = Set<MusicalElement>.identity();
+      for (var w = 0; w < voices.length; w++) {
+        if (w == v) continue;
+        final other = presence[w];
+        if (other.isEmpty) continue;
+        // Both lists are in time order: one pointer walks the other voice.
+        var j = 0;
+        for (final event in events[v]) {
+          final element = event.element;
+          if (element is! Note && element is! Chord && element is! Rest) {
+            continue;
+          }
+          final start = event.start;
+          final to = event.end > start + eps ? event.end : start + eps;
+          while (j < other.length && other[j].end <= start + eps) {
+            j++;
+          }
+          if (j < other.length && other[j].start < to - eps) {
+            polyphonic.add(element);
+          }
+        }
+      }
+      // One beam, one rule: a group with any polyphonic member is polyphonic.
+      List<MusicalElement>? group;
+      void closeGroup() {
+        final g = group;
+        group = null;
+        if (g == null || !g.any(polyphonic.contains)) return;
+        polyphonic.addAll(g);
+      }
+
+      for (final event in events[v]) {
+        final element = event.element;
+        final BeamType? beam = switch (element) {
+          Note() => beamOf(element),
+          Chord(notes: final notes) when notes.isNotEmpty => beamOf(
+            BeamGrouper.chordBeamKey(element),
+          ),
+          _ => null,
+        };
+        if (element is! Note && element is! Chord) continue;
+        switch (beam) {
+          case BeamType.start:
+            closeGroup();
+            group = [element];
+          case BeamType.inner:
+            group?.add(element);
+          case BeamType.end:
+            group?.add(element);
+            closeGroup();
+          case null:
+            closeGroup();
+        }
+      }
+      closeGroup();
+
+      for (final event in events[v]) {
+        final element = event.element;
+        if (element is Rest) {
+          if (polyphonic.contains(element)) {
+            _polyphonicRestVoices[element] = voice.number;
+          }
+          continue;
+        }
+        if (element is! Note && element is! Chord) continue;
+        final direction =
+            explicit ??
+            (polyphonic.contains(element)
+                ? (forced ?? parity)
+                : StemDirection.auto);
+        // A single-line decision is the default (absent means auto).
+        if (direction == StemDirection.auto) continue;
+        result[element] = direction;
+        if (element is Chord) {
+          for (final note in element.notes) {
+            result[note] = direction;
+          }
+        }
+      }
+    }
+  }
+
+  /// Rhythmic events of one voice with their time span inside the bar, in
+  /// whole notes. Tuplet children are expanded at their scaled times.
+  List<({MusicalElement element, double start, double end})> _voiceEvents(
+    List<MusicalElement> elements,
+  ) {
+    final out = <({MusicalElement element, double start, double end})>[];
+    void walk(List<MusicalElement> list, double start, double scale) {
+      var t = start;
+      for (final element in list) {
+        if (element is Tuplet) {
+          var raw = 0.0;
+          for (final child in element.elements) {
+            raw += Measure.musicalValueOf(child);
+          }
+          final total = Measure.musicalValueOf(element) * scale;
+          walk(element.elements, t, raw > 0 ? total / raw : scale);
+          t += total;
+          continue;
+        }
+        if (element is! Note &&
+            element is! Chord &&
+            element is! Rest &&
+            element is! Space) {
+          continue;
+        }
+        final value = Measure.musicalValueOf(element) * scale;
+        out.add((element: element, start: t, end: t + value));
+        t += value;
+      }
+    }
+
+    walk(elements, 0.0, 1.0);
+    return out;
+  }
 
   /// The beam in force for [note]: the engine's decision when it made one, the
   /// author's [Note.beam] hint otherwise.
@@ -1033,6 +1289,7 @@ class LayoutEngine {
       extraOctaveShift: extraOctaveShift,
       voiceNumber: voiceNumber,
       accidentalDecisions: accidentalDecisions,
+      stemDirection: _passageStemOf(chord),
     );
     _chordGeometryCache[chord] = geometry;
     return geometry;
@@ -1507,8 +1764,12 @@ class LayoutEngine {
     // per frame.
     warnings.clear();
     _advancedBeamGroups.clear();
+    _beamStemDirections.clear();
+    _beamGroupPlaces.clear();
     _beamEnds = null;
     _chordGeometryCache.clear();
+    _voicePrepCache.clear();
+    _multiVoicePlans.clear();
     _tupletSlotWidths.clear();
     _widthClef = null;
     _widthOctaveShift = 0;
@@ -1525,6 +1786,7 @@ class LayoutEngine {
       octaveTimeline: _octaveTimeline,
       chordGeometry: _resolveChordGeometry,
       trailingSpaceScale: _paddingScale,
+      stemDirectionOf: _cursorStemOf,
       barlineTrailingSpacePx: _relativeLaw
           ? _spacingPreferences.barlineSpaceAfter * staffSpace
           : null,
@@ -1745,8 +2007,10 @@ class LayoutEngine {
     // Center a lone full-measure rest within its bar (Behind Bars p.158).
     _centerFullMeasureRests(positionedElements, measureStartIndices);
 
-    // Displace cross-voice noteheads that would overlap (seconds/unisons).
-    _resolveCrossVoiceCollisions(positionedElements);
+    // Rests of a polyphonic passage move clear of the other voice
+    // (doc/engraving/voices.md, rule 2). Before the beams, which read the
+    // rests of the other voice as obstacles.
+    _placeRestsAgainstVoices(positionedElements);
 
     // Re-sync `_noteXPositions` with the post-justification positions.
     // Justification moves `positionedElements` but not the note map, and beams
@@ -1780,8 +2044,326 @@ class LayoutEngine {
     // ANÃƒÂLISE DE BEAMING AVANÇADO: criar AdvancedBeamGroups
     _analyzeBeamGroups(currentTimeSignature, positionedElements);
 
+    _beamStemDirections.clear();
+    for (final group in _advancedBeamGroups) {
+      final direction = group.stemDirection == beam_types.StemDirection.up
+          ? StemDirection.up
+          : group.stemDirection == beam_types.StemDirection.down
+          ? StemDirection.down
+          : null;
+      if (direction == null || group.stemStartY.isNotEmpty) continue;
+      for (final note in group.notes) {
+        // A note of a polyphonic passage already answers with its voice's
+        // direction, which its beam follows.
+        if (_passageStemOf(note) == StemDirection.auto) {
+          _beamStemDirections[note] = direction;
+        }
+      }
+    }
+
+    // A rest inside a beamed group of its own voice steps out of the beam;
+    // one of another voice moves the way its voice points.
+    _placeRestsUnderOwnBeams(positionedElements);
+
     _assignAboveStaffLevels(positionedElements);
     return positionedElements;
+  }
+
+  /// The staff position (0 = middle line) the layout decided for each rest of
+  /// a [MultiVoiceMeasure], keyed by identity (doc/engraving/voices.md,
+  /// rule 2). Rebuilt by every layout run; a rest that is absent takes the
+  /// standard position ([RestGlyphs.staffPositionFor] without a voice).
+  ///
+  /// A rest of a single-line passage sits at the standard position whatever
+  /// its voice number; a rest of a polyphonic passage starts from its voice's
+  /// standard displaced position and moves away from the other voice's
+  /// noteheads and stems — up for an odd voice, down for an even one — by
+  /// whole staff spaces, so it keeps its relation to the lines. A rest inside
+  /// a beamed group of its own voice also steps out of the beam, towards the
+  /// noteheads.
+  final Map<Rest, int> restStaffPositions = Map<Rest, int>.identity();
+
+  /// The staff position [rest] is drawn at: [restStaffPositions] when the
+  /// layout decided one, the standard position for [voiceNumber] otherwise.
+  int restStaffPositionOf(Rest rest, {int? voiceNumber}) =>
+      restStaffPositions[rest] ??
+      RestGlyphs.staffPositionFor(rest.duration.type, voiceNumber: voiceNumber);
+
+  /// Vertical room, in staff positions, kept between a displaced rest and
+  /// the ink it avoids: half a staff space.
+  static const int _restClearancePositions = 1;
+
+  /// Stem length assumed for another voice's note when a rest is placed, in
+  /// staff positions (3.5 staff spaces, Gould's standard stem).
+  static const int _restObstacleStemPositions = 7;
+
+  /// How far a rest may be pushed from its standard place, in staff
+  /// positions, before the layout gives up (five staff spaces).
+  static const int _restMaxShiftPositions = 10;
+
+  void _placeRestsAgainstVoices(List<PositionedElement> elements) {
+    restStaffPositions.clear();
+    if (!_hasPolyphonicMeasures) return;
+    // The lazy resolver fills [_polyphonicRestVoices] as it runs.
+    stemDirections;
+    final byMeasure = <int, List<int>>{};
+    for (var i = 0; i < elements.length; i++) {
+      final pe = elements[i];
+      final m = pe.measureIndex;
+      if (m < 0 || m >= staff.measures.length) continue;
+      if (staff.measures[m] is! MultiVoiceMeasure) continue;
+      final e = pe.element;
+      if (e is Note || e is Chord || e is Rest || e is Tuplet) {
+        (byMeasure[pe.system * 1000003 + m] ??= <int>[]).add(i);
+      }
+    }
+    final headWidth = _noteheadHalfWidthPixels() * 2;
+    final pad = staffSpace * 0.25;
+    for (final indices in byMeasure.values) {
+      for (final r in indices) {
+        final pe = elements[r];
+        final rest = pe.element;
+        if (rest is! Rest) continue;
+        final type = rest.duration.type;
+        final voice = _polyphonicRestVoices[rest];
+        if (voice == null) {
+          restStaffPositions[rest] = RestGlyphs.staffPositionFor(type);
+          continue;
+        }
+        var p = RestGlyphs.staffPositionFor(type, voiceNumber: voice);
+        final box = metadata?.glyphBox(RestGlyphs.glyphNameFor(type));
+        if (box == null) {
+          restStaffPositions[rest] = p;
+          continue;
+        }
+        final up = voice.isOdd;
+        // A rest is drawn centred on its origin (`RestRenderer`).
+        final half = box.width * staffSpace / 2;
+        final left = pe.position.dx - half - pad;
+        final right = pe.position.dx + half + pad;
+        // The other voices' ink in the rest's column, in staff positions.
+        int? hi, lo;
+        void head(
+          int position,
+          double x,
+          bool? stemUp,
+          int nearExtreme, {
+          double accidental = 0.0,
+        }) {
+          if (x + headWidth < left || x - accidental > right) return;
+          // An accidental reaches about one and a half spaces either side
+          // of its notehead's centre.
+          final reach = accidental > 0 ? 3 : 1;
+          var top = position + reach, bottom = position - reach;
+          if (stemUp == true) top = nearExtreme + _restObstacleStemPositions;
+          if (stemUp == false) {
+            bottom = nearExtreme - _restObstacleStemPositions;
+          }
+          if (hi == null || top > hi!) hi = top;
+          if (lo == null || bottom < lo!) lo = bottom;
+        }
+
+        void notes(MusicalElement e, double x) {
+          if (e is Note) {
+            final sp = _noteStaffPositions[e];
+            if (sp == null) return;
+            final stemUp = _stemUpOf(e, [sp]);
+            head(
+              sp,
+              _noteXPositions[e] ?? x,
+              stemUp,
+              sp,
+              accidental: _leftExtent(e),
+            );
+          } else if (e is Chord) {
+            final positions = [
+              for (final n in e.notes)
+                if (_noteStaffPositions[n] != null) _noteStaffPositions[n]!,
+            ];
+            if (positions.isEmpty) return;
+            final stemUp = _stemUpOf(e, positions);
+            final top = positions.reduce((a, b) => a > b ? a : b);
+            final bottom = positions.reduce((a, b) => a < b ? a : b);
+            final accidental = _chordGeometryOf(e).leftExtent;
+            for (final n in e.notes) {
+              final sp = _noteStaffPositions[n];
+              if (sp == null) continue;
+              head(
+                sp,
+                _noteXPositions[n] ?? x,
+                stemUp,
+                stemUp ? top : bottom,
+                accidental: _effectiveAccidentalGlyph(n) == null
+                    ? 0.0
+                    : accidental,
+              );
+            }
+          } else if (e is Tuplet) {
+            for (final child in e.elements) {
+              notes(child, x);
+            }
+          }
+        }
+
+        for (final o in indices) {
+          final other = elements[o];
+          if (other.voiceNumber == pe.voiceNumber) continue;
+          notes(other.element, other.position.dx);
+        }
+        final restTop = (box.northEast.dy * 2).ceil();
+        final restBottom = (box.southWest.dy * 2).floor();
+        final base = p;
+        if (up && hi != null) {
+          while (p + restBottom < hi! + _restClearancePositions &&
+              p - base < _restMaxShiftPositions) {
+            p += 2;
+          }
+        } else if (!up && lo != null) {
+          while (p + restTop > lo! - _restClearancePositions &&
+              base - p < _restMaxShiftPositions) {
+            p -= 2;
+          }
+        }
+        restStaffPositions[rest] = p;
+      }
+    }
+  }
+
+  /// Whether [element]'s stem points up, from the layout's decision, the
+  /// positional rule standing in for [StemDirection.auto].
+  bool _stemUpOf(MusicalElement element, List<int> positions) {
+    final decided = _passageStemOf(element);
+    if (decided == StemDirection.up) return true;
+    if (decided == StemDirection.down) return false;
+    final extreme = positions.reduce((a, b) => a.abs() > b.abs() ? a : b);
+    return extreme < 0;
+  }
+
+  /// Moves a rest that a beam of its OWN voice runs through towards the
+  /// noteheads, by whole staff spaces, until the beam clears it.
+  ///
+  /// The beam belongs to the notes on either side of the rest, so it is the
+  /// rest that yields (measured on beamed chord groups: a centred rest sat
+  /// across the beam in 34 places of the corpus).
+  /// The system and voice each beam group of this run was laid out in.
+  final Map<AdvancedBeamGroup, ({int system, int? voice})> _beamGroupPlaces =
+      Map<AdvancedBeamGroup, ({int system, int? voice})>.identity();
+
+  /// Whether any bar of the staff is a [MultiVoiceMeasure].
+  late final bool _hasPolyphonicMeasures = staff.measures.any(
+    (m) => m is MultiVoiceMeasure,
+  );
+
+  void _placeRestsUnderOwnBeams(List<PositionedElement> elements) {
+    if (_advancedBeamGroups.isEmpty || metadata == null) return;
+    final restsBySystem = <int, List<int>>{};
+    for (var i = 0; i < elements.length; i++) {
+      if (elements[i].element is Rest) {
+        (restsBySystem[elements[i].system] ??= <int>[]).add(i);
+      }
+    }
+    if (restsBySystem.isEmpty) return;
+    for (final list in restsBySystem.values) {
+      list.sort(
+        (a, b) => elements[a].position.dx.compareTo(elements[b].position.dx),
+      );
+    }
+    final beamStack =
+        _beamAnalyzer.positioningEngine.beamThickness +
+        _beamAnalyzer.positioningEngine.beamSpacing;
+    final beamThickness = _beamAnalyzer.positioningEngine.beamThickness;
+    final clearance = staffSpace * 0.25;
+    for (final group in _advancedBeamGroups) {
+      if (group.notes.isEmpty) continue;
+      final place = _beamGroupPlaces[group];
+      if (place == null) continue;
+      var levels = 1;
+      for (final segment in group.beamSegments) {
+        if (segment.level > levels) levels = segment.level;
+      }
+      final depth = (beamThickness + (levels - 1) * beamStack) * staffSpace;
+      final up = group.stemDirection == beam_types.StemDirection.up;
+      final rests = restsBySystem[place.system];
+      if (rests == null) continue;
+      // The first rest right of the beam's left end (rests are sorted by X).
+      var lo = 0, hi = rests.length;
+      while (lo < hi) {
+        final mid = (lo + hi) >> 1;
+        if (elements[rests[mid]].position.dx <= group.leftX) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      for (var k = lo; k < rests.length; k++) {
+        final r = rests[k];
+        final pe = elements[r];
+        if (pe.position.dx >= group.rightX) break;
+        // The rest's voice: its own in a polyphonic bar; in a plain bar
+        // there is one voice, and a rest carries no voice number there.
+        final m = pe.measureIndex;
+        final plain =
+            m < 0 ||
+            m >= staff.measures.length ||
+            staff.measures[m] is! MultiVoiceMeasure;
+        final rest = pe.element as Rest;
+        final own =
+            pe.voiceNumber == place.voice || (plain && pe.voiceNumber == null);
+        final otherVoice = own ? null : _polyphonicRestVoices[rest];
+        if (!own && otherVoice == null) continue;
+        final box = metadata!.glyphBox(
+          RestGlyphs.glyphNameFor(rest.duration.type),
+        );
+        if (box == null) continue;
+        final width = box.width * staffSpace;
+        final x0 = pe.position.dx - width / 2; // drawn centred on its origin
+        if (x0 <= group.leftX || x0 + width >= group.rightX) continue;
+        // The beam's inner edge over the rest, at the end nearer the notes.
+        final outerA = group.interpolateBeamY(x0);
+        final outerB = group.interpolateBeamY(x0 + width);
+        final inner = up
+            ? (outerA > outerB ? outerA : outerB) + depth
+            : (outerA < outerB ? outerA : outerB) - depth;
+        final baseline = pe.staffBaselineY;
+        var p = restStaffPositionOf(rest, voiceNumber: pe.voiceNumber);
+        double topY(int p) =>
+            baseline - (p / 2 + box.northEast.dy) * staffSpace;
+        double bottomY(int p) =>
+            baseline - (p / 2 + box.southWest.dy) * staffSpace;
+        var steps = 0;
+        if (otherVoice != null) {
+          // Another voice's beam: the rest keeps to its own side of the
+          // staff, past the beam, if the beam is in its way at all.
+          final outerTop = outerA < outerB ? outerA : outerB;
+          final outerBottom = outerA > outerB ? outerA : outerB;
+          final bandTop = up ? outerTop : outerTop - depth;
+          final bandBottom = up ? outerBottom + depth : outerBottom;
+          bool hits(int p) =>
+              topY(p) < bandBottom + clearance &&
+              bottomY(p) > bandTop - clearance;
+          if (!hits(p)) continue;
+          final rises = otherVoice.isOdd;
+          while (hits(p) && steps < 8) {
+            p += rises ? 2 : -2;
+            steps++;
+          }
+          if (!hits(p)) restStaffPositions[rest] = p;
+          continue;
+        }
+        if (up) {
+          while (topY(p) < inner + clearance && steps < 8) {
+            p -= 2;
+            steps++;
+          }
+        } else {
+          while (bottomY(p) > inner - clearance && steps < 8) {
+            p += 2;
+            steps++;
+          }
+        }
+        if (steps > 0) restStaffPositions[rest] = p;
+      }
+    }
   }
 
   /// Analisa beam groups and Creates AdvancedBeamGroups for Rendering
@@ -1865,14 +2447,12 @@ class LayoutEngine {
           RestGlyphs.glyphNameFor(element.duration.type),
         );
         if (box == null) continue;
-        final p = RestGlyphs.staffPositionFor(
-          element.duration.type,
-          voiceNumber: voice,
-        );
+        final p = restStaffPositionOf(element, voiceNumber: voice);
         list.add((
           voice: voice,
           obstacle: (
-            x: positioned.position.dx + box.width * staffSpace / 2,
+            // A rest is drawn centred on its origin (`RestRenderer`).
+            x: positioned.position.dx,
             top: p / 2 + box.northEast.dy,
             bottom: p / 2 + box.southWest.dy,
           ),
@@ -1910,13 +2490,22 @@ class LayoutEngine {
             currentGroup.add(note);
             if (currentGroup.length >= 2) {
               final voice = openVoice[key];
+              // The passage rule (see [stemDirections]): a group is forced
+              // only where another voice is present with it.
+              final decided = _passageStemOf(currentGroup.first);
               final polyphonic =
-                  (voicesByMeasure[openMeasure[key]]?.length ?? 0) > 1;
-              final forced = polyphonic && voice != null
-                  ? (voice.isOdd
+                  decided == StemDirection.up || decided == StemDirection.down;
+              final forced = !polyphonic
+                  ? null
+                  : decided == StemDirection.up
+                  ? beam_types.StemDirection.up
+                  : decided == StemDirection.down
+                  ? beam_types.StemDirection.down
+                  : voice == null
+                  ? null
+                  : (voice.isOdd
                         ? beam_types.StemDirection.up
-                        : beam_types.StemDirection.down)
-                  : null;
+                        : beam_types.StemDirection.down);
               try {
                 final obstacles = polyphonic && voice != null
                     ? [
@@ -1944,6 +2533,10 @@ class LayoutEngine {
                         obstacles: obstacles,
                       );
                 _advancedBeamGroups.add(advancedGroup);
+                _beamGroupPlaces[advancedGroup] = (
+                  system: positioned.system,
+                  voice: voice,
+                );
               } catch (_) {
                 // Ignore beam analysis errors for individual groups
               }
@@ -2135,6 +2728,64 @@ class LayoutEngine {
     }
   }
 
+  /// The polyphonic half of [_centerFullMeasureRests] (doc/engraving/voices.md,
+  /// rule 2): a voice whose whole bar is one rest has that rest centred in
+  /// the bar like any measure rest; its vertical place is decided afterwards,
+  /// by [_placeRestsAgainstVoices], against the voice that is playing.
+  void _centerVoiceMeasureRests(
+    MultiVoiceMeasure measure,
+    List<PositionedElement> elements,
+    int start,
+    int end,
+  ) {
+    // Only a voice whose whole bar is one rest is centred: look for one in
+    // the model before measuring anything.
+    final barRests = <Rest>[];
+    for (final voice in measure.voices) {
+      Rest? only;
+      var count = 0;
+      for (final e in voice.elements) {
+        if (e is Note || e is Rest || e is Chord || e is Tuplet) {
+          count++;
+          if (e is Rest) only = e;
+        }
+      }
+      if (count == 1 && only != null) barRests.add(only);
+    }
+    if (barRests.isEmpty) return;
+    final ts = timeSignatureOf(measure);
+    double? barlineX;
+    var contentStart = double.infinity;
+    for (var j = start; j < end; j++) {
+      final e = elements[j].element;
+      if (e is Barline) barlineX = elements[j].position.dx;
+      if (e is Note || e is Chord || e is Rest || e is Tuplet) {
+        final x = elements[j].position.dx - _leftExtent(e);
+        if (x < contentStart) contentStart = x;
+      }
+    }
+    if (barlineX == null || !contentStart.isFinite) return;
+    for (final rest in barRests) {
+      final isFullBar =
+          rest.duration.type == DurationType.whole ||
+          (ts != null &&
+              !ts.isFreeTime &&
+              rest.duration.realValue >= ts.measureValue - 1e-6);
+      if (!isFullBar) continue;
+      for (var j = start; j < end; j++) {
+        if (!identical(elements[j].element, rest)) continue;
+        final width = _getElementWidthSimple(rest);
+        // The rest is drawn centred on its origin.
+        final newX = (contentStart + barlineX) / 2;
+        if (barlineX - contentStart <= width) break;
+        elements[j] = elements[j].movedTo(
+          Offset2D(newX, elements[j].position.dy),
+        );
+        break;
+      }
+    }
+  }
+
   /// Centers a measure that contains a single full-bar rest between its left
   /// content edge and its closing barline (Behind Bars p.158: a whole-measure
   /// rest sits centered regardless of meter). Runs after justification so the
@@ -2147,7 +2798,17 @@ class LayoutEngine {
     for (var ki = 0; ki < keys.length; ki++) {
       final i = keys[ki];
       final measure = staff.measures[i];
-      if (measure is MultiVoiceMeasure) continue;
+      if (measure is MultiVoiceMeasure) {
+        _centerVoiceMeasureRests(
+          measure,
+          elements,
+          measureStartIndices[i]!,
+          ki + 1 < keys.length
+              ? measureStartIndices[keys[ki + 1]]!
+              : elements.length,
+        );
+        continue;
+      }
 
       final musical = measure.elements
           .where((e) => e is Note || e is Rest || e is Chord)
@@ -2189,93 +2850,6 @@ class LayoutEngine {
       elements[restIdx] = positioned.movedTo(
         Offset2D(newX, positioned.position.dy),
       );
-    }
-  }
-
-  /// When two voices place noteheads a second or unison apart at the same
-  /// onset, the heads overlap. Displace the lower voice's head(s) by one
-  /// notehead width so the interval reads clearly (Gould p.39-46). Runs after
-  /// justification; only handles the two-voice case.
-  void _resolveCrossVoiceCollisions(List<PositionedElement> elements) {
-    final noteW = noteheadBlackWidth * staffSpace;
-
-    // Group notes by system + MUSICAL ONSET.
-    //
-    // The grouping key used to be the rounded X. Voices 2+ are placed by linear
-    // interpolation on voice 1's timeline, so two simultaneous notes routinely
-    // landed on 123.4 and 123.6 -> keys '123' and '124' -> no group at all and
-    // the collision went unresolved. Onset is exact and is what "simultaneous"
-    // actually means.
-    final groups = <String, List<int>>{};
-    for (var i = 0; i < elements.length; i++) {
-      final pe = elements[i];
-      if (pe.element is! Note || pe.voiceNumber == null) continue;
-      final onsetKey = (pe.onset * kOnsetGrid).round();
-      final key = '${pe.system}_$onsetKey';
-      (groups[key] ??= <int>[]).add(i);
-    }
-
-    for (final idxs in groups.values) {
-      if (idxs.length < 2) continue;
-
-      // (positioned-index, voice, staffPosition) for each note in the group.
-      final infos = <({int idx, int voice, int pos})>[];
-      for (final i in idxs) {
-        final sp = _noteStaffPositions[elements[i].element as Note];
-        if (sp == null) continue;
-        infos.add((idx: i, voice: elements[i].voiceNumber!, pos: sp));
-      }
-      if (infos.length < 2) continue;
-      if (infos.map((n) => n.voice).toSet().length < 2) continue;
-
-      // Closest cross-voice interval.
-      var minDiff = 9999;
-      for (final a in infos) {
-        for (final b in infos) {
-          if (a.voice == b.voice) continue;
-          final d = (a.pos - b.pos).abs();
-          if (d < minDiff) minDiff = d;
-        }
-      }
-      if (minDiff > 1) continue; // only seconds and unisons collide
-
-      // A UNISON is not displaced.
-      //
-      // Behind Bars p.44: when two voices meet on the same pitch with the same
-      // note value, they share ONE notehead carrying two stems — the heads are
-      // coincident on purpose, and pushing one aside by a full head width turns
-      // a unison into what reads as a second. Only a genuine SECOND is offset.
-      // (Two voices on the same pitch with DIFFERENT values do need separate
-      // heads, so those are still displaced.)
-      if (minDiff == 0) {
-        final durations = <DurationType>{};
-        for (final n in infos) {
-          final element = elements[n.idx].element;
-          if (element is Note) durations.add(element.duration.type);
-        }
-        if (durations.length <= 1) continue;
-      }
-
-      // Pick the lower voice (smallest staff position; tie -> larger voice id).
-      int? lowerVoice;
-      int? lowerPos;
-      for (final n in infos) {
-        if (lowerVoice == null ||
-            n.pos < lowerPos! ||
-            (n.pos == lowerPos && n.voice > lowerVoice)) {
-          lowerVoice = n.voice;
-          lowerPos = n.pos;
-        }
-      }
-
-      // Shift that voice's note(s) in this onset group left by one head width.
-      for (final n in infos) {
-        if (n.voice != lowerVoice) continue;
-        final pe = elements[n.idx];
-        elements[n.idx] = pe.movedTo(
-          Offset2D(pe.position.dx - noteW, pe.position.dy),
-        );
-      }
     }
   }
 
@@ -2322,6 +2896,7 @@ class LayoutEngine {
       systemMargin: 0,
       octaveTimeline: _octaveTimeline,
       chordGeometry: _resolveChordGeometry,
+      stemDirectionOf: _cursorStemOf,
       barlineTrailingSpacePx: _relativeLaw
           ? _spacingPreferences.barlineSpaceAfter * staffSpace
           : null,
@@ -2372,20 +2947,23 @@ class LayoutEngine {
     // none of them was registered in the note-position maps, which silently
     // disabled beams, hit-testing and the public position API for that bar.
     //
-    // Polyphonic music imported from MusicXML/MEI escaped the bug only because
-    // the parsers wrote every system element TWICE — once here and once into
-    // voice 1. That duplication is removed in the parsers now that this path
-    // reads the measure's own elements.
-    final opening = canonicalOpeningBlock(
-      measure.elements.where(_isSystemElement).toList(),
-    );
-    final measureExtras = measure.elements
-        .where((e) => !_isSystemElement(e))
-        .toList();
+    // A clef, key or meter a voice writes BEFORE its first event is the
+    // bar's opening block too (a hand-built `Voice` often starts with them),
+    // not a change in the middle of the bar; the same one written in two
+    // places is drawn once.
+    final prep = _voicePrepCache[measure] ??= _prepareVoices(measure);
+    final opening = prep.opening;
+    final openingVoice = prep.openingVoice;
+    final measureExtras = prep.extras;
 
-    double onsetBase = _measureOnsetBase;
+    final double onsetBase = _measureOnsetBase;
     for (final element in opening) {
-      cursor.addElement(element, positionedElements, onset: onsetBase);
+      cursor.addElement(
+        element,
+        positionedElements,
+        voiceNumber: openingVoice[element],
+        onset: onsetBase,
+      );
       cursor.advance(_getElementWidthSimple(element));
     }
     if (opening.isNotEmpty) {
@@ -2408,212 +2986,554 @@ class LayoutEngine {
       cursor.addElement(element, positionedElements, onset: onsetBase);
     }
 
-    double maxAdvanceX = startX;
-    // Tracks where musical elements (post clef/key/time) start in voice 1.
-    // voices 2+ must start at this X so notes align with voice 1.
-    double firstMusicX = startX;
-    final leadTimelineAnchors = <({double time, double x})>[];
-    double leadTotalTime = 0.0;
+    // ONE TIMELINE FOR ALL VOICES (doc/engraving/voices.md, rules 3-5).
+    //
+    // Voice 1 used to be spaced on its own and every other voice INTERPOLATED
+    // on voice 1's timeline. Two things followed. A voice-2 run under a long
+    // voice-1 note got only the long note's room: measured on Brahms, Op. 3
+    // No. 3, bar 7, sixteen semiquavers in about 20 px. And an event of voice
+    // 2 at an instant voice 1 does not mark fell between voice 1's columns
+    // instead of on one of its own.
+    //
+    // Now every distinct onset of any voice is a COLUMN. Each voice asks, with
+    // the unchanged spacing law, for the room it needs since its own previous
+    // event; the column goes where the most demanding voice puts it. Events of
+    // different voices at the same onset share the column's X.
+    final voices = prep.voices;
+    final flows = prep.flows;
+    final keys = prep.keys;
 
-    final sortedVoices = measure.sortedVoices;
+    final buffers = [for (final _ in voices) <PositionedElement>[]];
 
-    for (int voiceIdx = 0; voiceIdx < sortedVoices.length; voiceIdx++) {
-      final voice = sortedVoices[voiceIdx];
-
-      // voices 2+ skip system elements and start where voice 1's music begins
-      final isLeadVoice = voiceIdx == 0;
-      cursor.setX(isLeadVoice ? startX : firstMusicX);
-
-      // Beams are resolved once, up front, into the [beams] value map: they are
-      // a pure function of the model and no longer a side effect of laying a
-      // bar out, so this path just renders the voice's own elements.
-      final processedElements = voice.elements;
-
-      // Voice 2+ never renders system elements (clef/key/time sig belong to
-      // voice 1). The lead voice renders every system element it carries —
-      // those are author-placed openings or genuine mid-line changes.
-      final elementsToRender = processedElements.where((element) {
-        if (!isLeadVoice && _isSystemElement(element)) return false;
-        return true;
-      }).toList();
-
-      bool seenFirstMusicElement =
-          !isLeadVoice; // voice 2+ already positioned past system elements
-      double voiceTime = 0.0;
-
-      // FLOATING ELEMENTS (dynamics, expression texts, octave marks, tempo
-      // marks, voltas, breaths) must not advance the cursor — exactly as in
-      // `_layoutMeasureCursor`. This path used to charge every one of them a
-      // full `_getElementWidthSimple`, so the SAME direction reserved advance
-      // in voice 1 and none in voice 2. Measured, X of the bar's first note in
-      // a two-voice measure at `staffSpace = 12`: `OctaveMark` 158.21 in v1 vs
-      // 116.21 in v2 (42.00 px apart), `Dynamic` 182.21 vs 116.21 (66.00 px),
-      // `MusicText` 207.29 vs 116.21 (91.08 px). In a MONOPHONIC bar all four
-      // tested directions moved the first note by 0.00 px, so it was the
-      // multi-voice path that was the odd one out, and its voice 2 that was
-      // already right.
-      final pendingFloating = <MusicalElement>[];
-      MusicalElement? previousInFlow;
-
-      for (int i = 0; i < elementsToRender.length; i++) {
-        final element = elementsToRender[i];
-        final elementOnset =
-            _measureOnsetBase + (isLeadVoice ? leadTotalTime : voiceTime);
-        // Seed for the chord-geometry fallback (see `_layoutMeasureCursor`).
-        _widthClef = cursor.activeClef;
-        _widthOctaveShift = _octaveTimeline.isEmpty
-            ? cursor.activeOctaveShift
-            : _octaveTimeline.shiftAt(
-                measureIndex: cursor.currentMeasureIndex,
-                onset: elementOnset,
-              );
-
-        if (_isAboveOrBelowStaffElement(element)) {
-          pendingFloating.add(element);
-          continue;
-        }
-
-        if (previousInFlow != null && isLeadVoice) {
-          cursor.advance(_calculateRhythmicSpacing(element, previousInFlow));
-        } else if (previousInFlow != null &&
-            !isLeadVoice &&
-            leadTimelineAnchors.isEmpty) {
-          // Fallback if not houver âncoras of the voice principal.
-          cursor.advance(_calculateRhythmicSpacing(element, previousInFlow));
-        }
-
-        // Record where voice 1's first non-system element lands so other voices align
-        if (isLeadVoice &&
-            !seenFirstMusicElement &&
-            !_isSystemElement(element)) {
-          seenFirstMusicElement = true;
-          firstMusicX = cursor.currentX;
-        }
-
-        if (isLeadVoice && !_isSystemElement(element)) {
-          _addTimelineAnchor(
-            leadTimelineAnchors,
-            leadTotalTime,
-            cursor.currentX,
-          );
-        }
-
-        if (!isLeadVoice &&
-            !_isSystemElement(element) &&
-            leadTimelineAnchors.isNotEmpty) {
-          final alignedX = _interpolateTimelineX(
-            leadTimelineAnchors,
-            voiceTime,
-            fallbackX: cursor.currentX,
-          );
-          cursor.setX(alignedX);
-        }
-
-        // Apply the voice's horizontal offset to the X position.
-        final savedX = cursor.currentX;
-        // Directions collected since the previous note are co-positioned with
-        // the element that follows them, the same rule the single-voice path
-        // uses, so they land on the note they belong to instead of on a column
-        // of their own.
-        for (final floating in pendingFloating) {
-          cursor.addElement(
-            floating,
-            positionedElements,
-            voiceNumber: voice.number,
-            onset: elementOnset,
-          );
-        }
-        pendingFloating.clear();
+    // The measuring pass already worked out every column; the real pass of
+    // the same run, at the same compression, places the same elements at the
+    // same offsets from the start of the music, so it replays them.
+    final plan = _multiVoicePlans[measure];
+    if (plan != null && plan.scale == _spacingScale) {
+      for (final op in plan.ops) {
+        cursor.setX(startX + op.dx);
         cursor.addElement(
-          element,
-          positionedElements,
-          voiceNumber: voice.number,
-          onset: elementOnset,
+          op.element,
+          buffers[op.voice],
+          voiceNumber: voices[op.voice].number,
+          onset: op.onset,
         );
-        cursor.setX(savedX);
-
-        cursor.advance(_getElementWidthSimple(element));
-        previousInFlow = element;
-
-        if (!_isSystemElement(element)) {
-          final rhythmicValue = _getRhythmicValue(element);
-          if (isLeadVoice) {
-            leadTotalTime += rhythmicValue;
-          } else {
-            voiceTime += rhythmicValue;
-          }
-        }
-
-        if (cursor.currentX > maxAdvanceX) {
-          maxAdvanceX = cursor.currentX;
-        }
+        _registerTupletGeometry(op.element, cursor, op.onset);
       }
-
-      // Directions trailing at the end of the voice have no following element
-      // to attach to, so they take the last cursor position.
-      for (final floating in pendingFloating) {
-        cursor.addElement(
-          floating,
-          positionedElements,
-          voiceNumber: voice.number,
-          onset: _measureOnsetBase + (isLeadVoice ? leadTotalTime : voiceTime),
-        );
+      for (final buffer in buffers) {
+        positionedElements.addAll(buffer);
       }
-      pendingFloating.clear();
-
-      if (isLeadVoice && leadTimelineAnchors.isNotEmpty) {
-        _addTimelineAnchor(leadTimelineAnchors, leadTotalTime, cursor.currentX);
-      }
-    }
-
-    cursor.setX(maxAdvanceX);
-  }
-
-  void _addTimelineAnchor(
-    List<({double time, double x})> anchors,
-    double time,
-    double x,
-  ) {
-    if (anchors.isEmpty) {
-      anchors.add((time: time, x: x));
+      cursor.setX(startX + plan.end);
       return;
     }
-
-    final last = anchors.last;
-    if ((last.time - time).abs() < 0.000001) {
-      anchors[anchors.length - 1] = (time: time, x: x);
-    } else {
-      anchors.add((time: time, x: x));
+    final ops = <_PlacedOp>[];
+    void emit(int v, MusicalElement element, double x, double onset) {
+      cursor.setX(x);
+      cursor.addElement(
+        element,
+        buffers[v],
+        voiceNumber: voices[v].number,
+        onset: onset,
+      );
+      _registerTupletGeometry(element, cursor, onset);
+      ops.add((voice: v, element: element, dx: x - startX, onset: onset));
     }
+
+    final next = List<int>.filled(voices.length, 0);
+    final prev = List<MusicalElement?>.filled(voices.length, null);
+    final prevX = List<double>.filled(voices.length, 0.0);
+    final head = noteheadBlackWidth * staffSpace;
+    var floor = startX; // where the next chain-less event may start
+    double? lastColumnX;
+    final placedSystem = <String>{};
+
+    double inkEnd(int v) {
+      final p = prev[v];
+      return p == null ? floor : prevX[v] + _flowRightExtent(p);
+    }
+
+    final seqs = [for (final _ in voices) <_VoiceItem>[]];
+    final flowOf = [for (final _ in voices) <MusicalElement>[]];
+    final pending = <MusicalElement>[];
+    for (final key in keys) {
+      final onset = onsetBase + key / kOnsetGrid;
+      _widthClef = cursor.activeClef;
+      _widthOctaveShift = _octaveTimeline.isEmpty
+          ? cursor.activeOctaveShift
+          : _octaveTimeline.shiftAt(
+              measureIndex: cursor.currentMeasureIndex,
+              onset: onset,
+            );
+
+      // 1. What each voice brings to this column: its floating and system
+      // items, then its flow items at this onset (grace notes before the note
+      // they ornament).
+      for (var v = 0; v < voices.length; v++) {
+        final seq = seqs[v]..clear();
+        final items = flows[v];
+        // Only a voice with an event at this onset takes part; its floating
+        // and system items wait for that event. (Items after a voice's last
+        // event are placed once every column is done.)
+        var peek = next[v];
+        while (peek < items.length && items[peek].kind != _kindFlow) {
+          peek++;
+        }
+        if (peek >= items.length || items[peek].key != key) continue;
+        while (next[v] < items.length) {
+          final item = items[next[v]];
+          if (item.kind == _kindFlow && item.key != key) break;
+          if (item.kind != _kindFlow && item.key > key) break;
+          seq.add(item);
+          next[v]++;
+          if (item.kind == _kindFlow && item.timed) break;
+        }
+      }
+
+      // 2. A clef, key or meter change takes its own column, ahead of every
+      // voice's event at this onset and clear of every voice's ink before it
+      // (rule 5: a beam or a note of another voice no longer runs into it).
+      var anySystem = false;
+      for (final seq in seqs) {
+        for (final item in seq) {
+          if (item.kind == _kindSystem) anySystem = true;
+        }
+      }
+      if (anySystem) {
+        final systemItems = <({int voice, MusicalElement element})>[
+          for (var v = 0; v < voices.length; v++)
+            for (final item in seqs[v])
+              if (item.kind == _kindSystem) (voice: v, element: item.element),
+        ];
+        var anyInk = false;
+        var x = floor;
+        for (var v = 0; v < voices.length; v++) {
+          if (prev[v] == null) continue;
+          anyInk = true;
+          final end = inkEnd(v);
+          if (end > x) x = end;
+        }
+        if (anyInk) x += staffSpace * 0.8;
+        for (final s in systemItems) {
+          // The same change written into two voices is ONE change.
+          if (!placedSystem.add('$key:${_systemElementId(s.element)}')) {
+            continue;
+          }
+          emit(s.voice, s.element, x, onset);
+          x += _getElementWidthSimple(s.element) * midMeasureCueScale;
+        }
+        x += staffSpace * 0.6;
+        // The change's own advance IS the gap the following notes need, so
+        // every voice's rhythmic chain is broken here, as in a one-voice bar.
+        for (var v = 0; v < voices.length; v++) {
+          prev[v] = null;
+        }
+        floor = x;
+        lastColumnX = null;
+      }
+
+      // 3. The column's X: the most demanding voice.
+      for (var v = 0; v < voices.length; v++) {
+        final flow = flowOf[v]..clear();
+        for (final item in seqs[v]) {
+          if (item.kind == _kindFlow) flow.add(item.element);
+        }
+      }
+      // Columns are aligned on the point the eye reads (the left edge of a
+      // rest, the leftmost head of a chord: [_anchorOffset]), which is also
+      // what the spacing law measures between; [columnX] is that point.
+      double? columnX;
+      var visible = false;
+      // The right edge of the ink every voice has placed so far.
+      double? inkRight;
+      for (var v = 0; v < voices.length; v++) {
+        final p = prev[v];
+        if (p == null || p is Space) continue;
+        final end = prevX[v] + _flowRightExtent(p);
+        if (inkRight == null || end > inkRight) inkRight = end;
+      }
+      final clearance = _clearanceSpaces * staffSpace;
+      for (var v = 0; v < voices.length; v++) {
+        final flow = flowOf[v];
+        if (flow.isEmpty) continue;
+        if (flow.any((e) => e is! Space)) visible = true;
+        double x;
+        MusicalElement? before = prev[v];
+        if (before == null) {
+          x = floor + _flowLeadIn(flow.first);
+          before = flow.first;
+          for (var i = 1; i < flow.length; i++) {
+            x += _flowRightExtent(before!) + _flowSpacing(flow[i], before);
+            before = flow[i];
+          }
+        } else {
+          x = prevX[v];
+          for (final element in flow) {
+            x += _flowRightExtent(before!) + _flowSpacing(element, before);
+            before = element;
+          }
+        }
+        final last = flow.last;
+        var r = x - _flowAnchor(last);
+        // What this event draws to its left (an accidental, half a rest) also
+        // clears the ink of the OTHER voices' last events, not only its own.
+        if (inkRight != null && last is! Space && !_isGraceElement(last)) {
+          final needed =
+              inkRight + clearance + _flowLeftExtent(last) - _flowAnchor(last);
+          if (needed > r) r = needed;
+        }
+        if (columnX == null || r > columnX) columnX = r;
+      }
+      if (columnX == null) continue;
+      // Columns never fold back on each other: an instant only one voice
+      // marks still comes after the previous instant of any voice.
+      if (visible && lastColumnX != null) {
+        final minimum = lastColumnX + head * 0.5;
+        if (columnX < minimum) columnX = minimum;
+      }
+
+      // 4. Seconds and unisons between voices (rule 3): one of the two heads
+      // moves one notehead to the right, and the room is reserved here so it
+      // cannot run into the next column.
+      final displacement = _displacedVoiceAt(voices, flowOf, cursor, onset);
+
+      // 5. Place everything.
+      for (var v = 0; v < voices.length; v++) {
+        final seq = seqs[v];
+        final flow = flowOf[v];
+        if (flow.isEmpty) continue;
+        final shift = displacement.voice == v ? displacement.shift : 0.0;
+        // X of each flow item: the last one on the column, the ones before
+        // it (grace notes, zero-length marks) backwards from it.
+        final xs = List<double>.filled(flow.length, 0.0);
+        xs[flow.length - 1] = columnX + _flowAnchor(flow.last) + shift;
+        for (var i = flow.length - 2; i >= 0; i--) {
+          xs[i] =
+              xs[i + 1] -
+              _flowRightExtent(flow[i]) -
+              _flowSpacing(flow[i + 1], flow[i]);
+        }
+        var f = 0;
+        pending.clear();
+        for (final item in seq) {
+          if (item.kind == _kindSystem) continue;
+          if (item.kind == _kindFloating) {
+            pending.add(item.element);
+            continue;
+          }
+          final x = xs[f++];
+          for (final floating in pending) {
+            emit(v, floating, x, onset);
+          }
+          pending.clear();
+          emit(v, item.element, x, onset);
+        }
+        // Floating items after the last flow item of this column (only
+        // possible at the voice's end) stay with it.
+        for (final floating in pending) {
+          emit(v, floating, xs[flow.length - 1], onset);
+        }
+        prev[v] = flow.last;
+        prevX[v] = xs[flow.length - 1];
+      }
+      if (visible) lastColumnX = columnX;
+    }
+
+    // Items left after every column (directions at the end of a voice, a
+    // change written after its last note) stand at the end of the voice.
+    var end = floor;
+    for (var v = 0; v < voices.length; v++) {
+      final e = inkEnd(v);
+      if (e > end) end = e;
+      // The chord symbols over a voice's last event end before the barline,
+      // as in a one-voice bar.
+      final p = prev[v];
+      if (p != null) {
+        final need = prevX[v] + _chordRunWidth(p) - staffSpace * 0.4;
+        if (need > end) end = need;
+      }
+    }
+    for (var v = 0; v < voices.length; v++) {
+      final items = flows[v];
+      while (next[v] < items.length) {
+        final item = items[next[v]++];
+        emit(
+          v,
+          item.element,
+          prev[v] == null ? end : prevX[v],
+          onsetBase + item.key / kOnsetGrid,
+        );
+      }
+    }
+
+    // Voice by voice, as before: consumers that walk one voice's events in
+    // list order keep doing so.
+    for (final buffer in buffers) {
+      positionedElements.addAll(buffer);
+    }
+    cursor.setX(end);
+    _multiVoicePlans[measure] = (
+      scale: _spacingScale,
+      ops: ops,
+      end: end - startX,
+    );
   }
 
-  double _interpolateTimelineX(
-    List<({double time, double x})> anchors,
-    double time, {
-    required double fallbackX,
-  }) {
-    if (anchors.isEmpty) return fallbackX;
+  /// The columns of each polyphonic bar, worked out by the measuring pass of
+  /// this layout run and replayed by its real pass.
+  final Map<
+    MultiVoiceMeasure,
+    ({double scale, List<_PlacedOp> ops, double end})
+  >
+  _multiVoicePlans =
+      Map<
+        MultiVoiceMeasure,
+        ({double scale, List<_PlacedOp> ops, double end})
+      >.identity();
 
-    if (time <= anchors.first.time) {
-      return anchors.first.x;
+  /// The model-only half of [_layoutMultiVoiceMeasure], shared by the
+  /// measuring pass and the real pass of one layout run.
+  _VoicePrep _prepareVoices(MultiVoiceMeasure measure) {
+    final openingIds = <String>{};
+    final openingSource = <MusicalElement>[];
+    final openingVoice = Map<MusicalElement, int>.identity();
+    for (final e in measure.elements.where(_isSystemElement)) {
+      if (openingIds.add(_systemElementId(e))) openingSource.add(e);
     }
-
-    if (time >= anchors.last.time) {
-      return anchors.last.x;
+    final voices = measure.sortedVoices;
+    final hoisted = Set<MusicalElement>.identity();
+    for (final voice in voices) {
+      for (final e in voice.elements) {
+        if (_isAboveOrBelowStaffElement(e)) continue;
+        if (!_isSystemElement(e)) break;
+        hoisted.add(e);
+        if (openingIds.add(_systemElementId(e))) {
+          openingSource.add(e);
+          openingVoice[e] = voice.number;
+        }
+      }
     }
-
-    for (int i = 0; i < anchors.length - 1; i++) {
-      final left = anchors[i];
-      final right = anchors[i + 1];
-      if (time < left.time || time > right.time) continue;
-
-      final span = right.time - left.time;
-      if (span.abs() < 0.000001) return left.x;
-      final ratio = (time - left.time) / span;
-      return left.x + ((right.x - left.x) * ratio);
+    final flows = <List<_VoiceItem>>[];
+    final columnKeys = <int>{};
+    for (final voice in voices) {
+      final items = <_VoiceItem>[];
+      var t = 0.0;
+      for (final element in voice.elements) {
+        if (hoisted.contains(element)) continue;
+        final key = (t * kOnsetGrid).round();
+        if (_isAboveOrBelowStaffElement(element)) {
+          items.add((
+            element: element,
+            key: key,
+            kind: _kindFloating,
+            timed: false,
+          ));
+        } else if (_isSystemElement(element)) {
+          items.add((
+            element: element,
+            key: key,
+            kind: _kindSystem,
+            timed: false,
+          ));
+        } else {
+          final value = _getRhythmicValue(element);
+          items.add((
+            element: element,
+            key: key,
+            kind: _kindFlow,
+            timed: value > 0 && element is! Space,
+          ));
+          columnKeys.add(key);
+          t += value;
+        }
+      }
+      flows.add(items);
     }
+    return (
+      opening: canonicalOpeningBlock(openingSource),
+      openingVoice: openingVoice,
+      extras: measure.elements.where((e) => !_isSystemElement(e)).toList(),
+      voices: voices,
+      flows: flows,
+      keys: columnKeys.toList()..sort(),
+    );
+  }
 
-    return fallbackX;
+  final Map<MultiVoiceMeasure, _VoicePrep> _voicePrepCache =
+      Map<MultiVoiceMeasure, _VoicePrep>.identity();
+
+  /// What makes two clef/key/meter elements the same change.
+  static String _systemElementId(MusicalElement e) => switch (e) {
+    Clef(:final clefType) => 'clef:$clefType',
+    KeySignature(:final count) => 'key:$count',
+    TimeSignature(:final numerator, :final denominator) =>
+      'time:$numerator/$denominator',
+    _ => 'other:${e.runtimeType}',
+  };
+
+  static const int _kindFlow = 0;
+  static const int _kindSystem = 1;
+  static const int _kindFloating = 2;
+
+  /// How far left of its origin [element] is read ([_anchorOffset]); 0 for
+  /// an invisible [Space].
+  double _flowAnchor(MusicalElement element) =>
+      element is Space ? 0.0 : _anchorOffset(element);
+
+  /// Room in front of a voice's first event with nothing before it: what the
+  /// one-voice layout reserves for a bar's first event ([_firstLeadIn]).
+  double _flowLeadIn(MusicalElement element) =>
+      element is Space ? 0.0 : _firstLeadIn(element);
+
+  /// [Space] has no ink: it reserves nothing either side.
+  double _flowLeftExtent(MusicalElement element) =>
+      element is Space ? 0.0 : _leftExtent(element);
+
+  double _flowRightExtent(MusicalElement element) =>
+      element is Space ? 0.0 : _rightExtent(element);
+
+  /// The spacing law between two events of one voice. An invisible [Space]
+  /// still takes the time it lasts, so the event after it is spaced as after
+  /// a rest of that length.
+  double _flowSpacing(MusicalElement current, MusicalElement previous) {
+    if (_relativeLaw && previous is Space && current is! Space) {
+      // An invisible gap is read like any event of its length: the next
+      // event's reading point is the law distance after the gap's onset,
+      // with nothing drawn before it to clear.
+      var distance =
+          _lawDistancePx(_getRhythmicValue(previous)) + _anchorOffset(current);
+      final left = _leftExtent(current);
+      if (distance < left) distance = left;
+      // A chord symbol written over the gap still needs its room.
+      if (_chordSymbolFloor(current, previous) > 0) {
+        final chords = _chordRunWidth(previous);
+        if (distance < chords) distance = chords;
+      }
+      return distance;
+    }
+    final p = previous is Space
+        ? (_spaceProxies[previous] ??= Rest(duration: previous.duration))
+        : previous;
+    if (current is Space) {
+      // Nothing drawn: no accidental or syllable hangs into the gap.
+      return _calculateRhythmicSpacing(_restProxyFor(current), p) -
+          _leftExtent(_restProxyFor(current));
+    }
+    return _calculateRhythmicSpacing(current, p);
+  }
+
+  Rest _restProxyFor(Space space) =>
+      _spaceProxies[space] ??= Rest(duration: space.duration);
+
+  final Map<Space, Rest> _spaceProxies = Map<Space, Rest>.identity();
+
+  /// Which voice (index into [voices]) moves to the right at this onset, and
+  /// by how much; voice -1 when none does.
+  ///
+  /// Two voices whose noteheads are a second apart at the same instant cannot
+  /// share the column: the LOWER note moves to the right, so the two stems
+  /// meet on one line (Gould, *Behind Bars*, "Two parts on one staff"). A
+  /// unison of two heads of the same value and dots is drawn as ONE shared
+  /// head with two stems; a unison of different values (a white head against
+  /// a black one, a dotted against an undotted note) is split the same way.
+  /// When only the upper note carries a dot, the upper note moves instead, so
+  /// its dot does not land on the other head. An accidental travels with its
+  /// head, so the note WITHOUT one is preferred; when the moving note has
+  /// one, it moves by its accidental's width too, so the accidental stands
+  /// between the two heads instead of on the other one.
+  ({int voice, double shift}) _displacedVoiceAt(
+    List<Voice> voices,
+    List<List<MusicalElement>> flowOf,
+    LayoutCursor cursor,
+    double onset,
+  ) {
+    const none = (voice: -1, shift: 0.0);
+    var sounding = 0;
+    for (final flow in flowOf) {
+      if (flow.isNotEmpty) sounding++;
+    }
+    if (sounding < 2) return none;
+    final clef = cursor.activeClef;
+    if (clef == null) return none;
+    final shift = _octaveTimeline.isEmpty
+        ? cursor.activeOctaveShift
+        : _octaveTimeline.shiftAt(
+            measureIndex: cursor.currentMeasureIndex,
+            onset: onset,
+          );
+    final mains =
+        <({int voice, MusicalElement element, List<int> positions})>[];
+    for (var v = 0; v < flowOf.length; v++) {
+      if (flowOf[v].isEmpty) continue;
+      final e = flowOf[v].last;
+      final List<Note> notes;
+      if (e is Note && !e.isGraceNote) {
+        notes = [e];
+      } else if (e is Chord && !e.isGraceChord && e.notes.isNotEmpty) {
+        notes = e.notes;
+      } else {
+        continue;
+      }
+      mains.add((
+        voice: v,
+        element: e,
+        positions: [
+          for (final n in notes)
+            StaffPositionCalculator.calculate(
+              n.pitch,
+              clef,
+              extraOctaveShift: shift,
+            ),
+        ],
+      ));
+    }
+    if (mains.length < 2) return none;
+    var best = 99;
+    ({int voice, MusicalElement element, List<int> positions})? a, b;
+    var pa = 0, pb = 0;
+    for (var i = 0; i < mains.length; i++) {
+      for (var j = i + 1; j < mains.length; j++) {
+        for (final p in mains[i].positions) {
+          for (final q in mains[j].positions) {
+            final d = (p - q).abs();
+            if (d < best) {
+              best = d;
+              a = mains[i];
+              b = mains[j];
+              pa = p;
+              pb = q;
+            }
+          }
+        }
+      }
+    }
+    if (best > 1 || a == null || b == null) return none;
+    Duration durationOf(MusicalElement e) =>
+        e is Note ? e.duration : (e as Chord).duration;
+    final da = durationOf(a.element), db = durationOf(b.element);
+    if (best == 0 &&
+        da.type == db.type &&
+        da.dots == db.dots &&
+        a.positions.length == 1 &&
+        b.positions.length == 1) {
+      return none; // one shared notehead
+    }
+    // The lower of the two (for a unison: the higher-numbered voice).
+    final aLower =
+        pa < pb ||
+        (pa == pb && voices[a.voice].number > voices[b.voice].number);
+    final lower = aLower ? a : b;
+    final upper = aLower ? b : a;
+    final dl = aLower ? da : db, du = aLower ? db : da;
+    var moving = (du.dots > 0 && dl.dots == 0) ? upper : lower;
+    final staying = identical(moving, upper) ? lower : upper;
+    final movingAccidental = _leftExtent(moving.element);
+    final stayingAccidental = _leftExtent(staying.element);
+    if (movingAccidental > 0 && stayingAccidental <= 0) {
+      moving = staying;
+    }
+    final head = noteheadBlackWidth * staffSpace;
+    final accidental = _leftExtent(moving.element);
+    return (voice: moving.voice, shift: head + accidental);
   }
 
   /// Musical time [element] consumes, in whole notes.
@@ -2645,32 +3565,10 @@ class LayoutEngine {
     List<PositionedElement> positionedElements,
     bool isFirstInSystem,
   ) {
+    _inPolyphonicMeasure = measure is MultiVoiceMeasure;
     _noteChordRuns(measure);
     // Handle MultiVoiceMeasure: layout each voice independently.
     if (measure is MultiVoiceMeasure) {
-      // The voices start at the cursor without reserving what their first
-      // event draws to the left (an accidental, half a rest). The legacy
-      // 2.5-space barline padding hid that; the shortest-relative law's 1.2
-      // does not, so it is reserved here. (Merge note: a multi-voice layout
-      // that reserves `_leftExtent(first)` itself makes this redundant.)
-      if (_relativeLaw && !measure.elements.any(_isSystemElement)) {
-        _widthClef = cursor.activeClef;
-        var lead = 0.0;
-        for (final voice in measure.sortedVoices) {
-          for (final element in voice.elements) {
-            if (element is Note ||
-                element is Chord ||
-                element is Rest ||
-                element is Tuplet) {
-              final extent = _firstLeadIn(element);
-              if (extent > lead) lead = extent;
-              break;
-            }
-            if (_isSystemElement(element)) break;
-          }
-        }
-        cursor.advance(lead);
-      }
       _layoutMultiVoiceMeasure(
         measure,
         cursor,
@@ -4987,3 +5885,27 @@ class LayoutEngine {
         contentBottomOverflow(elements);
   }
 }
+
+/// One item of a voice in `LayoutEngine._layoutMultiVoiceMeasure`: the
+/// element, its onset on the shared grid, whether it is an event in the flow,
+/// a clef/key/meter change or a floating mark, and whether it takes time.
+typedef _VoiceItem = ({MusicalElement element, int key, int kind, bool timed});
+
+/// A [MultiVoiceMeasure] prepared for layout (model only).
+typedef _VoicePrep = ({
+  List<MusicalElement> opening,
+  Map<MusicalElement, int> openingVoice,
+  List<MusicalElement> extras,
+  List<Voice> voices,
+  List<List<_VoiceItem>> flows,
+  List<int> keys,
+});
+
+/// One element placed by `LayoutEngine._layoutMultiVoiceMeasure`: its voice
+/// (index), where it went from the start of the music, and its onset.
+typedef _PlacedOp = ({
+  int voice,
+  MusicalElement element,
+  double dx,
+  double onset,
+});
