@@ -6,6 +6,15 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — ornament and tuplet painters (ADR-006, step 3)
+
+- `OrnamentPainter` (ornament signs on their optical centre, grace notes
+  and their tapered slurs, arpeggio signs) and `TupletBracketPainter`
+  (`TupletBeamLine`; the bracket sloped with the notes and clear of the
+  beams, the numeral on it with a white mask).
+- `NotationCanvas.drawRoundRect`; `stemVoiceFor` (how a layout's stem
+  decision and a voice number decide a stem).
+
 ### Added — score painters (ADR-006, step 3)
 
 - `MusicFontFace`: the music font as a painter draws with it (the family,

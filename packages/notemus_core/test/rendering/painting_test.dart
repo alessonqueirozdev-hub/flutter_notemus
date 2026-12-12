@@ -205,4 +205,166 @@ void main() {
     ).single;
     expect(g.fontSize, 48);
   });
+
+  OrnamentPainter ornaments() => OrnamentPainter(
+    face: face,
+    staffSpace: ss,
+    glyphSize: 4 * ss,
+    color: _black,
+    staffMiddleY: 100,
+  );
+
+  Note note(String step, int octave, List<Ornament> ornaments) => Note(
+    pitch: Pitch(step: step, octave: octave),
+    duration: const Duration(DurationType.quarter),
+    ornaments: ornaments,
+  );
+
+  test('a trill sits above the staff on its optical centre', () {
+    final drawn = <String>[];
+    final g = glyphs(
+      (b) => ornaments().paintForNote(
+        b,
+        note('C', 5, [Ornament(type: OrnamentType.trill)]),
+        const Offset2D(50, 94),
+        1,
+        voiceNumber: 1,
+        onGlyph: (placed, requested) => drawn.add(requested),
+      ),
+    ).single;
+    expect(g.name, 'ornamentTrill');
+    expect(drawn, ['ornamentTrill']);
+    // Above the top line (y = 100 - 2 * 12 = 76).
+    expect(g.origin.dy, lessThan(76));
+    expect(g.fontSize, quantizeGlyphFontSize(48 * 0.85));
+  });
+
+  test('a grace note is drawn before the note, with a slur to it', () {
+    final b = DisplayListBuilder(size: const Size2D(400, 200));
+    ornaments().paintForNote(
+      b,
+      note('A', 4, [Ornament(type: OrnamentType.acciaccatura)]),
+      const Offset2D(200, 106),
+      -1,
+    );
+    final list = b.finish();
+    final grace = list.commands.whereType<DlGlyph>().single;
+    expect(grace.name, 'graceNoteAcciaccaturaStemUp');
+    expect(grace.origin.dx, lessThan(200));
+    final slur = list.commands.whereType<DlPathCommand>().single;
+    expect(slur.path.segments.first, isA<DlMoveTo>());
+    expect(slur.path.segments.last, isA<DlClose>());
+    // 31 points forward, 31 back, and the close.
+    expect(slur.path.segments, hasLength(63));
+  });
+
+  test('an arpeggio is a column of rotated tiles left of the chord', () {
+    final b = DisplayListBuilder(size: const Size2D(400, 300));
+    final chord = Chord(
+      notes: [note('C', 4, const []), note('C', 5, const [])],
+      duration: const Duration(DurationType.half),
+      ornaments: [Ornament(type: OrnamentType.arpeggio)],
+    );
+    ornaments().paintForChord(b, chord, const Offset2D(200, 100), 5, -2);
+    final tiles = b.finish().commands.whereType<DlGlyph>().toList();
+    expect(tiles.length, greaterThan(1));
+    for (final t in tiles) {
+      expect(t.name, 'wiggleArpeggiatoUp');
+      // Rotated a quarter turn, translated left of the chord's edge.
+      expect(t.transform.b, closeTo(-1, 1e-12));
+      expect(t.transform.e, lessThan(200));
+    }
+  });
+
+  test('a tuplet bracket is interrupted for its numeral', () {
+    final painter = TupletBracketPainter(
+      face: face,
+      staffSpace: ss,
+      glyphSize: 48,
+      staffMiddleY: 100,
+      color: _black,
+    );
+    final notes = [
+      const Offset2D(100, 94),
+      const Offset2D(130, 88),
+      const Offset2D(160, 82),
+    ];
+    final b = DisplayListBuilder(size: const Size2D(400, 200));
+    painter
+      ..paintBracket(
+        b,
+        startX: 95,
+        endX: 170,
+        anchorPositions: notes,
+        notePositions: notes,
+        numberText: '3',
+        beamCount: 0,
+      )
+      ..paintNumber(
+        b,
+        startX: 95,
+        endX: 170,
+        anchorPositions: notes,
+        notePositions: notes,
+        numberText: '3',
+        beamCount: 0,
+      );
+    final list = b.finish();
+    final lines = list.commands.whereType<DlLine>().toList();
+    // Two halves and two hooks, at the bracket thickness.
+    expect(lines, hasLength(4));
+    expect(lines.first.paint.strokeWidth, closeTo(0.16 * ss, 1e-9));
+    // Ascending notes, stems down below the middle line... above it here:
+    // the line rises with them.
+    final line = painter.bracketLine(notes, 95, 170, beamCount: 0);
+    expect(line.endY, lessThan(line.startY));
+    // A white mask, then the digit on the line.
+    final mask = list.commands.whereType<DlPathCommand>().single;
+    expect(mask.paint.color, 0xFFFFFFFF);
+    final digit = list.commands.whereType<DlGlyph>().single;
+    expect(digit.name, 'tuplet3');
+    expect(digit.fontSize, quantizeGlyphFontSize(ss * 2.2));
+    expect(lines[0].p2.dx, lessThan(digit.origin.dx));
+    expect(lines[1].p1.dx, greaterThan(digit.origin.dx));
+  });
+
+  test('a ratio draws its colon as two dots', () {
+    final painter = TupletBracketPainter(
+      face: face,
+      staffSpace: ss,
+      glyphSize: 48,
+      staffMiddleY: 100,
+      color: _black,
+    );
+    final notes = [const Offset2D(100, 90), const Offset2D(200, 90)];
+    final b = DisplayListBuilder(size: const Size2D(400, 200));
+    painter.paintNumber(
+      b,
+      startX: 95,
+      endX: 205,
+      anchorPositions: notes,
+      notePositions: notes,
+      numberText: '5:4',
+      beamCount: 1,
+    );
+    final list = b.finish();
+    expect(list.commands.whereType<DlGlyph>().map((g) => g.name), [
+      'tuplet5',
+      'tuplet4',
+    ]);
+    expect(list.commands.whereType<DlOval>(), hasLength(2));
+  });
+
+  test('drawRoundRect records a rounded rectangle path', () {
+    final b = DisplayListBuilder(size: const Size2D(100, 100))
+      ..drawRoundRect(
+        Rect2D.fromLTRB(10, 10, 50, 30),
+        4,
+        4,
+        const DlPaint(color: 0xFFFFFFFF),
+      );
+    final cmd = b.finish().commands.single as DlPathCommand;
+    expect(cmd.approximated, isFalse);
+    expect(cmd.path.controlBounds, Rect2D.fromLTRB(10, 10, 50, 30));
+  });
 }

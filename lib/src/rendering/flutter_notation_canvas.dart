@@ -125,6 +125,17 @@ class FlutterNotationCanvas implements core.NotationCanvas {
       canvas.drawCircle(Offset(center.dx, center.dy), radius, paintOf(paint));
 
   @override
+  void drawRoundRect(
+    core.Rect2D rect,
+    double radiusX,
+    double radiusY,
+    core.DlPaint paint,
+  ) => canvas.drawRRect(
+    RRect.fromRectXY(_rect(rect), radiusX, radiusY),
+    paintOf(paint),
+  );
+
+  @override
   void drawPath(core.DlPath path, core.DlPaint paint) =>
       canvas.drawPath(pathOf(path), paintOf(paint));
 

@@ -6,6 +6,20 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — ornaments and tuplet brackets draw from the core
+
+- Ornaments (trills, mordents, turns, fermatas, grace notes with their
+  slurs, arpeggio signs) and the tuplet bracket and numeral are painted by
+  `notemus_core` (`OrnamentPainter`, `TupletBracketPainter`);
+  `OrnamentRenderer` and `TupletRenderer` keep their API and hand the core a
+  canvas. The tuplet's notes, chords and rests are still drawn by the
+  Flutter renderers, until notes and chords move. The corpus, plus a staff
+  of every ornament and one of tuplets with brackets, records a
+  byte-identical display list and paints pixel-identical pictures. Step 3 of
+  ADR-006, continued.
+- `stemVoiceFor` moved to `notemus_core`; `lib/src/rendering/stem_decision.dart`
+  re-exports it.
+
 ### Changed — the first painters draw from the core
 
 - Barlines, rests, articulations and breath marks are painted by

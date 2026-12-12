@@ -1,6 +1,5 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
+import 'package:notemus_core/notemus_core.dart' as core;
 
 import '../../../core/core.dart';
 import '../../beaming/beam_analyzer.dart';
@@ -14,6 +13,8 @@ import 'chord_renderer.dart';
 import 'note_renderer.dart';
 import 'rest_renderer.dart';
 import '../../export/display_list_canvas.dart';
+import '../flutter_music_font_face.dart';
+import '../flutter_notation_canvas.dart';
 
 /// One child of a tuplet as the drawing pass sees it: where it was placed, and
 /// which beam level it carries.
@@ -388,92 +389,21 @@ class TupletRenderer extends BaseGlyphRenderer {
     return averageY >= staffCenterY;
   }
 
-  /// Bracket line endpoints (at [startX]/[endX]) sloped to parallel the note
-  /// trend (Gould p.205-207), clamped to TupletBracket.maxSlope, while clearing
-  /// every note by the same offset the flat bracket would use.
-  ({double startY, double endY}) _bracketLine(
-    List<Offset> notePositions,
-    double startX,
-    double endX, {
-    required int beamCount,
-  }) {
-    final stemUp = _stemUp(notePositions);
-    final stemLength = coordinates.staffSpace * 3.5;
-    final beamThickness = _beamThicknessPx;
-    final beamGap = _beamGapPx;
-    final beamStackDepth = beamCount <= 0
-        ? 0.0
-        : beamThickness + ((beamCount - 1) * (beamThickness + beamGap));
-    final clearance = coordinates.staffSpace * (beamCount > 0 ? 0.95 : 0.75);
-    final off = stemLength + beamStackDepth + clearance;
+  late final core.TupletBracketPainter _bracketPainter =
+      core.TupletBracketPainter(
+        face: FlutterMusicFontFace.of(metadata),
+        staffSpace: coordinates.staffSpace,
+        glyphSize: glyphSize,
+        staffMiddleY: coordinates.staffBaseline.dy,
+        color: (theme.tupletColor ?? theme.stemColor).toARGB32(),
+      );
 
-    final firstX = notePositions.first.dx;
-    final lastX = notePositions.last.dx;
-    final span = endX - startX;
-    double slope = (lastX - firstX).abs() < 1e-6
-        ? 0.0
-        : (notePositions.last.dy - notePositions.first.dy) / (lastX - firstX);
-    // Clamp the total rise across the bracket to maxSlope.
-    final maxRise = TupletBracket.maxSlope * coordinates.staffSpace;
-    if (span.abs() > 1e-6 && (slope * span).abs() > maxRise) {
-      slope = (slope.isNegative ? -1 : 1) * (maxRise / span.abs());
-    }
+  static List<core.Offset2D> _points(List<Offset> offsets) => [
+    for (final o in offsets) core.Offset2D(o.dx, o.dy),
+  ];
 
-    // Fit the intercept so the sloped line clears every note by `off`.
-    double? yStart;
-    for (final p in notePositions) {
-      final target = stemUp ? p.dy - off : p.dy + off;
-      final candidate = target - slope * (p.dx - startX);
-      if (yStart == null) {
-        yStart = candidate;
-      } else if (stemUp) {
-        if (candidate < yStart) yStart = candidate; // highest (smallest Y)
-      } else {
-        if (candidate > yStart) yStart = candidate; // lowest (largest Y)
-      }
-    }
-    yStart ??= stemUp ? -off : off;
-    // And clear the beams drawn on the same side: a beam can stand farther
-    // from the notes than the standard stem (a quantized end, the middle-line
-    // rule, a steepened slant), and the numeral used to land on it.
-    for (final beam in _drawnBeamLines) {
-      if (beam.stemUp != stemUp) continue;
-      for (final (bx, by) in [(beam.x0, beam.y0), (beam.x1, beam.y1)]) {
-        final target = stemUp ? by - clearance : by + clearance;
-        final candidate = target - slope * (bx - startX);
-        if (stemUp ? candidate < yStart! : candidate > yStart!) {
-          yStart = candidate;
-        }
-      }
-    }
-    return (startY: yStart!, endY: yStart + slope * span);
-  }
-
-  /// Font size the ratio numeral is drawn at.
-  double get _numberSize => coordinates.staffSpace * 2.2;
-
-  /// Staff space the numeral's own metrics are expressed in.
-  ///
-  /// A SMuFL glyph's bounding box and advance width are given in staff spaces
-  /// at the standard 4-staff-space em, so a glyph drawn at [_numberSize] has an
-  /// EFFECTIVE staff space of `_numberSize / 4` — 6.6 px where the staff's own
-  /// is 12.0. Mixing the two is the second half of finding M-27: the numeral
-  /// was centred with `drawGlyphWithBBox`'s built-in `centerHorizontally`,
-  /// which scales the bbox by `coordinates.staffSpace`, so the digit was pushed
-  /// `bbox.centerX * (12.0 - 6.6)` = about 0.28 staff spaces left of the gap it
-  /// was supposed to sit in.
-  double get _numberSpace => _numberSize / 4.0;
-
-  /// Total advance of the numeral text at [_numberSize], in pixels.
-  double _numberTextWidth(String numberText) {
-    var total = 0.0;
-    for (final ch in numberText.split('')) {
-      final glyph = ch == ':' ? 'tupletColon' : 'tuplet$ch';
-      total += (metadata.getGlyphAdvanceWidth(glyph) ?? 0.55) * _numberSpace;
-    }
-    return total;
-  }
-
+  /// The bracket: the core's [core.TupletBracketPainter], clear of the
+  /// beams this pass drew.
   void _drawTupletBracket(
     Canvas canvas, {
     required double startX,
@@ -482,96 +412,18 @@ class TupletRenderer extends BaseGlyphRenderer {
     required List<Offset> notePositions,
     required String numberText,
     required int beamCount,
-  }) {
-    if (anchorPositions.length < 2) {
-      return;
-    }
+  }) => _bracketPainter.paintBracket(
+    notationCanvasOf(canvas),
+    startX: startX,
+    endX: endX,
+    anchorPositions: _points(anchorPositions),
+    notePositions: _points(notePositions),
+    numberText: numberText,
+    beamCount: beamCount,
+    beams: _drawnBeamLines,
+  );
 
-    final referenceNotes = notePositions.isNotEmpty
-        ? notePositions
-        : anchorPositions;
-    final stemUp = _stemUp(referenceNotes);
-    final line = _bracketLine(
-      referenceNotes,
-      startX,
-      endX,
-      beamCount: beamCount,
-    );
-    final span = endX - startX;
-    double yAt(double x) => span.abs() < 1e-6
-        ? line.startY
-        : line.startY + (line.endY - line.startY) * ((x - startX) / span);
-
-    // Bracket thickness comes from `engravingDefaults.tupletBracketThickness`
-    // (Bravura: 0.16 staff spaces), NOT from the stem.
-    //
-    // It used to be `coordinates.staffSpace * 0.12`, which is the value of
-    // `stemThickness` — the wrong entry of the wrong table, and it was a
-    // literal, so it did not even follow the font's stem. Measured on a raster
-    // at `staffSpace = 48`: the horizontal bracket line was 6 opaque rows,
-    // i.e. 6/48 = 0.1250 staff spaces, against the 0.16 the font declares —
-    // the bracket printed 22% thinner than the metadata asks for. SMuFL gives
-    // brackets their own entry precisely because they are NOT stem-weight;
-    // Gould (Behind Bars p.201) draws the tuplet bracket at the weight of a
-    // thin barline, which is exactly Bravura's 0.16.
-    final paint = Paint()
-      ..color = theme.tupletColor ?? theme.stemColor
-      ..strokeWidth =
-          metadata.getEngravingDefault('tupletBracketThickness', 0.16) *
-          coordinates.staffSpace
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.square;
-
-    final totalWidth = endX - startX;
-    final centerX = (startX + endX) / 2;
-    final minSegmentLength = coordinates.staffSpace * 0.5;
-    // The interruption is now sized from the numeral's REAL advance width,
-    // because the numeral is drawn INSIDE it (Gould, Behind Bars p.201) rather
-    // than floating a staff space away from the line. It used to be
-    // `max(1.9 SS, length * 1.25 SS)`, a proxy for a text width that nothing
-    // measured; measured at 8x zoom the gap it opened was 1.906 SS (flat
-    // bracket) / 1.927 SS (sloped) and contained ZERO ink — 0 dark pixels out
-    // of 2340 sampled along the line — while the numeral sat 96.50 device px
-    // (1.0052 SS) off the line, and its opaque mask erased 61 px (0.64 SS) of
-    // the top staff line on the way past.
-    final requestedGap = _numberTextWidth(numberText) * 1.1;
-    final numberGap = math.min(totalWidth * 0.5, requestedGap);
-    double leftEnd = centerX - (numberGap * 0.5);
-    double rightStart = centerX + (numberGap * 0.5);
-
-    if (leftEnd - startX < minSegmentLength) {
-      leftEnd = startX + minSegmentLength;
-    }
-    if (endX - rightStart < minSegmentLength) {
-      rightStart = endX - minSegmentLength;
-    }
-
-    final hookLength = coordinates.staffSpace * 0.5;
-
-    canvas.drawLine(
-      Offset(startX, yAt(startX)),
-      Offset(leftEnd, yAt(leftEnd)),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(rightStart, yAt(rightStart)),
-      Offset(endX, yAt(endX)),
-      paint,
-    );
-
-    final hookDirection = stemUp ? hookLength : -hookLength;
-    canvas.drawLine(
-      Offset(startX, yAt(startX)),
-      Offset(startX, yAt(startX) + hookDirection),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(endX, yAt(endX)),
-      Offset(endX, yAt(endX) + hookDirection),
-      paint,
-    );
-  }
-
+  /// The numeral: the core's [core.TupletBracketPainter].
   void _drawTupletNumber(
     Canvas canvas, {
     required double startX,
@@ -580,119 +432,16 @@ class TupletRenderer extends BaseGlyphRenderer {
     required List<Offset> notePositions,
     required String numberText,
     required int beamCount,
-  }) {
-    if (anchorPositions.isEmpty || numberText.isEmpty) {
-      return;
-    }
-
-    final referenceNotes = notePositions.isNotEmpty
-        ? notePositions
-        : anchorPositions;
-    final line = _bracketLine(
-      referenceNotes,
-      startX,
-      endX,
-      beamCount: beamCount,
-    );
-    final centerX = (startX + endX) / 2;
-    // The numeral is CENTRED ON THE BRACKET LINE, inside the interruption
-    // `_drawTupletBracket` opens for it (Gould, Behind Bars p.201). It used to
-    // be offset a further 0.95 staff spaces past the line, so the gap in the
-    // bracket held nothing and the numeral floated beside it. For a linear
-    // line this midpoint is exactly `yAt(centerX)` of the same line the
-    // bracket is drawn along.
-    final numberY = (line.startY + line.endY) / 2;
-
-    final numberSize = _numberSize;
-
-    // SMuFL tuplet glyphs: each digit is tuplet0..tuplet9 and ':' is
-    // tupletColon. Compose the display string ('3', '7', '5:4', '11:8', …) as a
-    // run of glyphs so multi-digit numbers and ratios render (not just one int).
-    String glyphFor(String ch) => ch == ':' ? 'tupletColon' : 'tuplet$ch';
-    // Advance width is in staff spaces at the standard 4-SS em; scale to the
-    // (smaller) tuplet font size.
-    double advanceOf(String glyph) =>
-        (metadata.getGlyphAdvanceWidth(glyph) ?? 0.55) * _numberSpace;
-
-    final chars = numberText.split('');
-    final advances = [for (final c in chars) advanceOf(glyphFor(c))];
-    final totalWidth = advances.fold<double>(0.0, (a, b) => a + b);
-
-    // White mask behind the number: it is what actually interrupts the bracket
-    // line and the staff lines under it, now that the digit sits ON the line.
-    // Its height is a representative digit's bounding box AT THE NUMERAL'S OWN
-    // effective staff space — measuring it against the staff's 12.0 px made the
-    // mask 1.8x too tall, which is how it came to erase 0.64 SS of the top
-    // staff line while the numeral was still off to the side.
-    final sampleBounds = metadata.getGlyphBoundingBox('tuplet${chars.first}');
-    if (sampleBounds != null) {
-      final maskRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(centerX, numberY),
-          width: totalWidth + (coordinates.staffSpace * 0.3),
-          height:
-              sampleBounds.heightInPixels(_numberSpace) +
-              (coordinates.staffSpace * 0.2),
-        ),
-        Radius.circular(coordinates.staffSpace * 0.2),
-      );
-      canvas.drawRRect(maskRect, Paint()..color = const Color(0xFFFFFFFF));
-    }
-
-    final numberColor = theme.tupletColor ?? theme.stemColor;
-    var x = centerX - (totalWidth / 2);
-    for (var i = 0; i < chars.length; i++) {
-      if (chars[i] == ':') {
-        // Draw the ratio colon as two dots: the bundled Bravura may not cover
-        // the tupletColon glyph (U+E88A), so render it font-independently.
-        final cx = x + advances[i] / 2;
-        final r = numberSize * 0.055;
-        final dy = numberSize * 0.16;
-        final dotPaint = Paint()..color = numberColor;
-        canvas.drawCircle(Offset(cx, numberY - dy), r, dotPaint);
-        canvas.drawCircle(Offset(cx, numberY + dy), r, dotPaint);
-      } else {
-        // HORIZONTAL centring is corrected here; vertical is not.
-        //
-        // `drawGlyphWithBBox` centres by subtracting
-        // `bbox.center * coordinates.staffSpace`, which is only right for a
-        // glyph drawn at the staff's own size. This one is drawn at
-        // [_numberSize], whose effective staff space is [_numberSpace] (6.6 px
-        // where the staff's is 12.0), so the built-in horizontal centring
-        // over-shoots by `bbox.centerX * (staffSpace - _numberSpace)` and that
-        // difference is added back. Measured on the corpus `5:4` at
-        // `staffSpace = 12`: the digit's ink used to sit left of the
-        // interruption's centre; with this term its ink box is x 165..172,
-        // centre 168.5, against a bracket interruption of x 163..174, centre
-        // 168.5 — dead centre.
-        //
-        // The VERTICAL axis needs no such term, and adding one measurably made
-        // it worse: `centerVertically` combined with the painter's own
-        // top-origin behaviour already lands the digit's ink at rows 19..27,
-        // centre 23.0, against a bracket line at rows 23..24, centre 23.5 —
-        // 0.5 px (0.042 staff spaces) off. Applying the same over-shoot
-        // correction vertically pushed the centre to row 27, 3.5 px BELOW the
-        // line.
-        final bounds = metadata.getGlyphBoundingBox(glyphFor(chars[i]));
-        final dx = bounds == null
-            ? 0.0
-            : bounds.centerX * (coordinates.staffSpace - _numberSpace);
-        drawGlyphWithBBox(
-          canvas,
-          glyphName: glyphFor(chars[i]),
-          position: Offset(x + advances[i] / 2 + dx, numberY),
-          color: numberColor,
-          options: GlyphDrawOptions(
-            size: numberSize,
-            centerVertically: true,
-            centerHorizontally: true,
-            trackBounds: false,
-          ),
-        );
-      }
-      x += advances[i];
-    }
-  }
+  }) => _bracketPainter.paintNumber(
+    notationCanvasOf(canvas),
+    startX: startX,
+    endX: endX,
+    anchorPositions: _points(anchorPositions),
+    notePositions: _points(notePositions),
+    numberText: numberText,
+    beamCount: beamCount,
+    beams: _drawnBeamLines,
+  );
 
   /// Splits [participants] into the maximal runs the beam plan produced and
   /// draws each one.
