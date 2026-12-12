@@ -153,17 +153,28 @@ abstract final class ChordLayout {
     return null;
   }
 
+  /// Whether [chord]'s stem points up.
+  ///
+  /// [stemDirection] is the layout's decision (`LayoutEngine.stemDirectionOf`)
+  /// and wins when given: [StemDirection.up] and [StemDirection.down] force,
+  /// [StemDirection.auto] takes the positional rule whatever the voice number
+  /// says. Without it the older voice-parity rule applies.
   static bool resolveStemDirection({
     required Chord chord,
     required List<int> positions,
     int? voiceNumber,
+    StemDirection? stemDirection,
   }) {
-    if (voiceNumber != null) {
-      return voiceNumber.isOdd;
-    }
+    if (stemDirection == StemDirection.up) return true;
+    if (stemDirection == StemDirection.down) return false;
+    if (stemDirection == null) {
+      if (voiceNumber != null) {
+        return voiceNumber.isOdd;
+      }
 
-    if (chord.voice != null) {
-      return chord.voice!.isOdd;
+      if (chord.voice != null) {
+        return chord.voice!.isOdd;
+      }
     }
 
     // Behind Bars: stem direction follows the note furthest from the middle
@@ -349,6 +360,7 @@ abstract final class ChordLayout {
     int extraOctaveShift = 0,
     int? voiceNumber,
     Map<Note, AccidentalDisplay>? accidentalDecisions,
+    StemDirection? stemDirection,
   }) {
     int posOf(Note n) => StaffPositionCalculator.calculate(
       n.pitch,
@@ -379,6 +391,7 @@ abstract final class ChordLayout {
       chord: chord,
       positions: positions,
       voiceNumber: voiceNumber,
+      stemDirection: stemDirection,
     );
 
     final noteheadWidthPx =
