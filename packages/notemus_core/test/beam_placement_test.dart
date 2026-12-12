@@ -8,7 +8,6 @@ import 'package:notemus_core/notemus_core.dart' hide StemDirection;
 import 'package:notemus_core/src/beaming/beam_analyzer.dart';
 import 'package:notemus_core/src/beaming/beam_group.dart';
 import 'package:notemus_core/src/beaming/beam_types.dart';
-import 'package:notemus_core/src/rendering/smufl_positioning_engine.dart';
 import 'package:test/test.dart';
 
 const _metadata = '''
