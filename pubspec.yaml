@@ -43,6 +43,14 @@ dependencies:
     sdk: flutter
   pdf: ^3.11.1
   printing: ^5.13.2
+  # Not imported here: it comes in through pdf and printing, and is pinned below
+  # 4.10 so that a new app compiles. image 4.10.0 to 4.11.0 call
+  # ZLibDecoder.decodeLazy while still accepting archive 4.0.9, which lacks
+  # it; on Dart < 3.12 pdf resolves to 3.12, which caps archive below 4.1, so
+  # the solver picks exactly that broken pair. Lift the cap once the minimum
+  # SDK lets pdf ^3.13.1 (archive < 5) be required. The consumer job in
+  # .github/workflows/ci.yml checks a fresh app on that older SDK.
+  image: ">=4.1.0 <4.10.0"
 
 dev_dependencies:
   # Used by test/parsers/musicxml_mxl_import_test.dart to build .mxl archives.

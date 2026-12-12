@@ -133,4 +133,30 @@ void main() {
       expect(build(), build());
     });
   });
+
+  group('VectorFontSet', () {
+    test('a family holds its styles and resolves the closest face', () {
+      SfntFont edwin(String f) => SfntFont.parse(_asset('text/Edwin-$f.otf'));
+      final roman = edwin('Roman');
+      final italic = edwin('Italic');
+      final bold = edwin('Bold');
+      final boldItalic = edwin('BdIta');
+      final set = VectorFontSet()
+        ..add('Edwin', roman)
+        ..add('Edwin', italic)
+        ..add('Edwin', bold)
+        ..add('Edwin', boldItalic);
+      const family = 'packages/flutter_notemus/Edwin';
+      expect(set.resolve(family), same(roman));
+      expect(set.resolve(family, const [], 700), same(bold));
+      expect(set.resolve(family, const [], 400, true), same(italic));
+      expect(set.resolve(family, const [], 700, true), same(boldItalic));
+      // Through the fallback chain, in the same style.
+      expect(set.resolve('Academico', const ['Edwin'], 700), same(bold));
+      // A face with the same weight and slant replaces the earlier one.
+      set.add('Edwin', SfntFont.parse(_asset('text/Edwin-Roman.otf')));
+      expect(set.resolve('Edwin'), isNot(same(roman)));
+      expect(set.resolve('Edwin', const [], 700), same(bold));
+    });
+  });
 }
