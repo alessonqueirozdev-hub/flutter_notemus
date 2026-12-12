@@ -78,6 +78,9 @@ jobs:
         run: |
           if [ -f "$RUNNER_TEMP/engraving-report/summary.md" ]; then
             cat "$RUNNER_TEMP/engraving-report/summary.md" >> "$GITHUB_STEP_SUMMARY"
+            # Also in the log, so the numbers can be read through the jobs
+            # log API without downloading the artifact.
+            cat "$RUNNER_TEMP/engraving-report/summary.md"
           fi
 
       - name: Upload the report
