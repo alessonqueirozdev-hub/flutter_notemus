@@ -1,7 +1,11 @@
 // lib/src/rendering/renderers/breath_renderer.dart
 
 import 'package:flutter/widgets.dart';
+import 'package:notemus_core/notemus_core.dart' as core;
+
 import '../../../core/core.dart';
+import '../flutter_music_font_face.dart';
+import '../flutter_notation_canvas.dart';
 import '../../smufl/smufl_metadata_loader.dart';
 import '../../theme/music_score_theme.dart';
 import '../staff_coordinate_system.dart';
@@ -22,38 +26,17 @@ class BreathRenderer {
     required this.glyphRenderer,
   });
 
-  void render(Canvas canvas, Breath breath, Offset position) {
-    final glyphName = _getGlyphName(breath.type);
+  late final core.BreathPainter _painter = core.BreathPainter(
+    face: FlutterMusicFontFace.of(metadata),
+    staffSpace: coordinates.staffSpace,
+    glyphSize: glyphSize,
+    color: theme.articulationColor.toARGB32(),
+  );
 
-    // Position above the staff (as na imagem reference)
-    final yOffset = -coordinates.staffSpace * 2.5;
-    final renderPosition = Offset(position.dx, position.dy + yOffset);
-
-    glyphRenderer.drawGlyph(
-      canvas,
-      glyphName: glyphName,
-      position: renderPosition,
-      size: glyphSize,
-      color: theme.articulationColor, // Usar cor de articulação
-    );
-  }
-
-  String _getGlyphName(BreathType type) {
-    switch (type) {
-      case BreathType.comma:
-        return 'breathMarkComma';
-      case BreathType.tick:
-        return 'breathMarkTick';
-      case BreathType.upbow:
-        return 'breathMarkUpbow';
-      case BreathType.caesura:
-        return 'caesura';
-      case BreathType.shortCaesura:
-        return 'caesuraShort';
-      case BreathType.longCaesura:
-        return 'caesuraThick';
-      case BreathType.chokeCymbal:
-        return 'brassMuteHalfClosed'; // Aproximação
-    }
-  }
+  /// Draws [breath] above [position]: the core's [core.BreathPainter].
+  void render(Canvas canvas, Breath breath, Offset position) => _painter.paint(
+    notationCanvasOf(canvas),
+    breath,
+    core.Offset2D(position.dx, position.dy),
+  );
 }

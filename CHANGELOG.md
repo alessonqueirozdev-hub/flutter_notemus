@@ -6,6 +6,23 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — the first painters draw from the core
+
+- Barlines, rests, articulations and breath marks are painted by
+  `notemus_core` (`BarlinePainter`, `RestPainter`, `ArticulationPainter`,
+  `BreathPainter`) on a `NotationCanvas`; the renderers here are front ends
+  that keep their constructors and hand the core a canvas. So is the glyph
+  placement every glyph renderer shares: `BaseGlyphRenderer.drawGlyphWithBBox`
+  is the core's `drawSmuflGlyphWithBBox`, and only the collision bookkeeping
+  stays here. Step 3 of the pure-Dart road in ADR-006.
+- Glyphs are measured by the engine itself (`FlutterMusicFontFace`, a
+  one-glyph `TextPainter` per glyph and size, cached), so the core places
+  every glyph exactly where the Flutter painter did: the corpus records a
+  byte-identical display list and renders pixel-identical pictures.
+- The glyph painters the core draws through are cached process-wide, like
+  `PerformanceOptimizer`'s; `BaseGlyphRenderer.clearCache` clears both
+  caches and `cacheSize` counts both.
+
 ### Changed — several voices on one staff
 
 - A voice forces its stems (odd voices up, even down) only in a passage where

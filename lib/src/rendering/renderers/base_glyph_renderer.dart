@@ -11,7 +11,10 @@ import '../performance_optimizer.dart';
 import '../../layout/collision_detector.dart';
 import '../../smufl/smufl_metadata_loader.dart';
 import '../staff_coordinate_system.dart';
-import '../../export/display_list_canvas.dart';
+import 'package:notemus_core/notemus_core.dart' as core;
+
+import '../flutter_music_font_face.dart';
+import '../flutter_notation_canvas.dart';
 
 /// Base class for SMuFL glyph renderers.
 ///
@@ -91,158 +94,54 @@ abstract class BaseGlyphRenderer {
     required Color color,
     GlyphDrawOptions options = const GlyphDrawOptions(),
   }) {
-    // Unicode codepoint of the glyph.
-    final character = metadata.getCodepoint(glyphName);
-    if (character.isEmpty) {
-      // Glyph not found: use the fallback glyph when one was supplied.
-      if (options.fallbackGlyph != null) {
-        drawGlyphWithBBox(
-          canvas,
-          glyphName: options.fallbackGlyph!,
-          position: position,
-          color: color,
-          options: options.copyWith(fallbackGlyph: null),
-        );
-      }
-      return;
-    }
+    // The placement itself is the core's (drawSmuflGlyphWithBBox), drawn on
+    // the canvas through the NotationCanvas the core paints on; what stays
+    // here is the collision bookkeeping, a Flutter-side concern for now.
+    final placed = core.drawSmuflGlyphWithBBox(
+      notationCanvasOf(canvas),
+      FlutterMusicFontFace.of(metadata),
+      glyphName: glyphName,
+      position: core.Offset2D(position.dx, position.dy),
+      color: color.toARGB32(),
+      staffSpace: coordinates.staffSpace,
+      defaultSize: glyphSize,
+      placement: options.toPlacement(),
+    );
+    if (placed != null) registerPlacedGlyph(placed, glyphName, options);
+  }
 
-    // Get the (shared, already laid out) TextPainter from the LRU cache owned
-    // by PerformanceOptimizer. The key covers every parameter that changes the
-    // text layout: character, font descriptor (family + package), quantised
-    // size and colour. The font comes from `metadata.font`, so the glyphs are
-    // rasterised with the very font whose metrics positioned them.
-    // The painter is read-only for us — we only paint it, never re-layout it.
-    final fontSize = options.size ?? glyphSize;
-    final TextPainter textPainter = options.disableCache
-        ? PerformanceOptimizer.buildGlyphPainter(
-            character: character,
-            fontSize: fontSize,
-            color: color,
-            font: metadata.font,
-          )
-        : PerformanceOptimizer.glyphPainter(
-            character: character,
-            fontSize: fontSize,
-            color: color,
-            font: metadata.font,
-          );
-
-    // CRITICAL: use the SMuFL bounding box instead of TextPainter dimensions.
-    final glyphInfo = metadata.getGlyphInfo(glyphName);
-    double xOffset = 0.0;
-    double yOffset = 0.0;
-
-    if (glyphInfo != null && glyphInfo.hasBoundingBox) {
-      final bbox = glyphInfo.boundingBox!;
-
-      // Calculate offsets based on the SMuFL bounding box
-      if (options.centerHorizontally) {
-        // Centre horizontally on the bbox centre.
-        xOffset = -(bbox.centerX * coordinates.staffSpace);
-      } else if (options.alignLeft) {
-        // Align to the bbox's left edge.
-        xOffset = -(bbox.bBoxSwX * coordinates.staffSpace);
-      } else if (options.alignRight) {
-        // Align to the bbox's right edge.
-        xOffset = -(bbox.bBoxNeX * coordinates.staffSpace);
-      }
-      // With no option set, use `position` as-is (no horizontal offset).
-
-      if (options.centerVertically) {
-        // Centre vertically on the bbox centre.
-        yOffset = -(bbox.centerY * coordinates.staffSpace);
-      } else if (options.alignTop) {
-        // Align to the bbox's top edge.
-        yOffset = -(bbox.bBoxNeY * coordinates.staffSpace);
-      } else if (options.alignBottom) {
-        // Align to the bbox's bottom edge.
-        yOffset = -(bbox.bBoxSwY * coordinates.staffSpace);
-      }
-      // With no option set, use `position` as-is (no vertical offset).
-    } else {
-      // FALLBACK: with no bounding box, fall back to the TextPainter's own
-      // dimensions (less precise, but functional).
-      if (options.centerHorizontally) {
-        xOffset = -textPainter.width * 0.5;
-      }
-      if (options.centerVertically) {
-        yOffset = -textPainter.height * 0.5;
-      }
-    }
-
-    // Apply transforms (rotation, scale) when requested.
-    if (options.rotation != 0.0 || options.scale != 1.0) {
-      canvas.save();
-
-      // Translate to the rotation/scale pivot.
-      canvas.translate(position.dx + xOffset, position.dy + yOffset);
-
-      // Rotation.
-      if (options.rotation != 0.0) {
-        canvas.rotate(options.rotation * 3.14159 / 180.0); // degrees -> radians
-      }
-
-      // Scale.
-      if (options.scale != 1.0) {
-        canvas.scale(options.scale);
-      }
-
-      // Draw at the origin (we already translated).
-      paintTextPainter(canvas, textPainter, Offset.zero, glyphName: glyphName);
-
-      canvas.restore();
-    } else {
-      // Plain draw, no transform.
-      final finalX = position.dx + xOffset;
-      final finalY = position.dy + yOffset;
-
-      // CRITICAL: TextPainter does not draw from the SMuFL baseline. It places
-      // the glyph's TOP at the given Y, so we compensate by lifting the glyph
-      // half its height — the SMuFL baseline sits roughly at the vertical
-      // centre of the rendered bounding box.
-      //
-      // EXCEPTION: noteheads must NOT get this correction, since they have to
-      // line up exactly with the ledger lines.
-      double baselineCorrection = 0.0;
-      if (!options.centerVertically &&
-          !options.alignTop &&
-          !options.alignBottom &&
-          !options.disableBaselineCorrection) {
-        // Only correct when no vertical alignment was requested and the
-        // correction was not explicitly disabled.
-        // In Flutter Y+ points DOWN, so we SUBTRACT to move the glyph UP.
-        baselineCorrection = -textPainter.height * 0.5;
-      }
-
-      final correctedY = finalY + baselineCorrection;
-
-      paintTextPainter(
-        canvas,
-        textPainter,
-        Offset(finalX, correctedY),
-        glyphName: glyphName,
-      );
-    }
-
-    // Register the drawn bounds with the collision system (when enabled).
-    if (options.trackBounds &&
+  /// Registers a glyph the core drew ([placed], requested as [requestedName]
+  /// with [options]) with the [collisionDetector], as [drawGlyphWithBBox]
+  /// always has: its SMuFL box, at the position it was drawn at.
+  @protected
+  void registerPlacedGlyph(
+    core.PlacedGlyph placed,
+    String requestedName,
+    GlyphDrawOptions options,
+  ) {
+    // A fallback glyph is bookkept with the options it was drawn with, as
+    // when drawGlyphWithBBox recursed into it.
+    final drawnOptions = placed.glyphName == requestedName
+        ? options
+        : options.copyWith(fallbackGlyph: null);
+    final glyphInfo = metadata.getGlyphInfo(placed.glyphName);
+    if (drawnOptions.trackBounds &&
         collisionDetector != null &&
         glyphInfo != null &&
         glyphInfo.hasBoundingBox) {
+      final position = placed.position;
       final bbox = glyphInfo.boundingBox!;
       final bounds = Rect.fromLTWH(
-        position.dx + xOffset + (bbox.bBoxSwX * coordinates.staffSpace),
-        position.dy + yOffset + (bbox.bBoxSwY * coordinates.staffSpace),
+        position.dx + placed.xOffset + (bbox.bBoxSwX * coordinates.staffSpace),
+        position.dy + placed.yOffset + (bbox.bBoxSwY * coordinates.staffSpace),
         bbox.widthInPixels(coordinates.staffSpace),
         bbox.heightInPixels(coordinates.staffSpace),
       );
-
       collisionDetector!.register(
-        id: '${glyphName}_${position.dx.toStringAsFixed(1)}_${position.dy.toStringAsFixed(1)}',
+        id: '${placed.glyphName}_${position.dx.toStringAsFixed(1)}_${position.dy.toStringAsFixed(1)}',
         bounds: bounds,
-        category: _getCategoryForGlyph(glyphName, options),
-        priority: options.collisionPriority ?? CollisionPriority.medium,
+        category: _getCategoryForGlyph(placed.glyphName, drawnOptions),
+        priority: drawnOptions.collisionPriority ?? CollisionPriority.medium,
       );
     }
   }
@@ -298,17 +197,20 @@ abstract class BaseGlyphRenderer {
 
   /// Clears the TextPainter cache shared by every renderer.
   ///
-  /// Delegates to [PerformanceOptimizer.clearGlyphCache]: the cache is
-  /// process-wide, so this clears it for every renderer, not just this one.
-  /// Needed when the font assets change; **not** needed on theme changes,
-  /// since the colour is part of the cache key.
+  /// Clears the process-wide glyph caches ([PerformanceOptimizer]'s and
+  /// the one the core's glyphs are drawn from, `FlutterNotationCanvas`'s),
+  /// for every renderer, not just this one. Needed when the font assets
+  /// change; **not** needed on theme changes, since the colour is part of
+  /// the cache key.
   void clearCache() {
     PerformanceOptimizer.clearGlyphCache();
+    FlutterNotationCanvas.clearGlyphCache();
   }
 
-  /// Number of glyph painters alive in the shared cache
-  /// ([PerformanceOptimizer.glyphCacheSize]).
-  int get cacheSize => PerformanceOptimizer.glyphCacheSize;
+  /// Number of glyph painters alive in the shared caches.
+  int get cacheSize =>
+      PerformanceOptimizer.glyphCacheSize +
+      FlutterNotationCanvas.glyphCacheSize;
 
   /// Picks the collision category from the glyph name and the draw options.
   CollisionCategory _getCategoryForGlyph(
@@ -443,6 +345,22 @@ class GlyphDrawOptions {
           disableBaselineCorrection ?? this.disableBaselineCorrection,
     );
   }
+
+  /// The core's placement for these options (the collision fields stay on
+  /// the Flutter side).
+  core.GlyphPlacement toPlacement() => core.GlyphPlacement(
+    centerHorizontally: centerHorizontally,
+    centerVertically: centerVertically,
+    alignLeft: alignLeft,
+    alignRight: alignRight,
+    alignTop: alignTop,
+    alignBottom: alignBottom,
+    size: size,
+    rotation: rotation,
+    scale: scale,
+    fallbackGlyph: fallbackGlyph,
+    disableBaselineCorrection: disableBaselineCorrection,
+  );
 
   /// Defaults for noteheads.
   ///

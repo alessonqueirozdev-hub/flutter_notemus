@@ -6,6 +6,18 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — score painters (ADR-006, step 3)
+
+- `MusicFontFace`: the music font as a painter draws with it (the family,
+  glyph names to code points, the line a one-glyph run lays out to), and
+  `SfntMusicFontFace`, read from the font file and SMuFL's metadata.
+- `drawSmuflGlyph`, `drawSmuflGlyphWithBBox` (with `GlyphPlacement`: box
+  alignment, size, rotation, scale, fallback glyph, baseline correction) and
+  `drawSmuflGlyphAlignedToAnchor`: glyph placement on a `NotationCanvas`,
+  returning a `PlacedGlyph` for collision tracking; `quantizeGlyphFontSize`.
+- `BarlinePainter`, `RestPainter`, `ArticulationPainter`, `BreathPainter`:
+  the first painters moved out of package:flutter_notemus.
+
 ### Changed — several voices on one staff (doc/engraving/voices.md)
 
 - `LayoutEngine.stemDirections` / `stemDirectionOf` (new, identity-keyed,

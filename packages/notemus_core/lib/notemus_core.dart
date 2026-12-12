@@ -142,6 +142,23 @@ export 'src/text/text_shaper.dart'
 export 'src/vector/display_list.dart';
 export 'src/vector/notation_canvas.dart'
     show NotationCanvas, DisplayListBuilder;
+// Score painters in pure Dart (ADR-006, the painters' move): the music font
+// as they draw with it, and the painters moved so far.
+export 'src/rendering/painting/music_font_face.dart'
+    show MusicFontFace, SfntMusicFontFace;
+export 'src/rendering/painting/glyph_painting.dart'
+    show
+        drawSmuflGlyph,
+        drawSmuflGlyphWithBBox,
+        drawSmuflGlyphAlignedToAnchor,
+        GlyphPlacement,
+        PlacedGlyph,
+        quantizeGlyphFontSize;
+export 'src/rendering/painting/barline_painter.dart' show BarlinePainter;
+export 'src/rendering/painting/articulation_painter.dart'
+    show ArticulationPainter, GlyphDrawn;
+export 'src/rendering/painting/breath_painter.dart' show BreathPainter;
+export 'src/rendering/painting/rest_painter.dart' show RestPainter;
 export 'src/vector/font/font_subsetter.dart' show FontSubset;
 export 'src/vector/font/sfnt_font.dart'
     show SfntFont, GlyphOutline, FontFormatException, SyntheticStyle;
