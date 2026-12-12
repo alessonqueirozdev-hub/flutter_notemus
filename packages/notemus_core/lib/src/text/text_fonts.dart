@@ -122,13 +122,14 @@ class TextFontCollection {
     }
   }
 
-  /// A [VectorFontSet] with one face per family (the regular one when there
-  /// is one), for the vector writers.
+  /// A [VectorFontSet] with every face of every family, for the vector
+  /// writers.
   VectorFontSet toVectorFontSet() {
     final set = VectorFontSet();
     for (final entry in _families.entries) {
-      final face = entry.value.match();
-      if (face != null) set.add(entry.key, face);
+      for (final face in entry.value.faces) {
+        set.add(entry.key, face);
+      }
     }
     return set;
   }

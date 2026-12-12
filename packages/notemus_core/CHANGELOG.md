@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — vector fonts by style
+
+- `VectorFontSet` holds several faces per family (regular, italic, bold,
+  bold italic) and `resolve` takes the run's weight and slant, picking the
+  face as `TextFontFamily.match` does; a synthetic bold or slant is used only
+  when the family lacks the face. `TextFontCollection.toVectorFontSet` now
+  hands over every face, not just the regular one.
+
 ### Changed — several voices on one staff (doc/engraving/voices.md)
 
 - `LayoutEngine.stemDirections` / `stemDirectionOf` (new, identity-keyed,

@@ -6,6 +6,20 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Fixed — a new app compiles, and vector PDF text reads back
+
+- `image` is capped below 4.10. On Dart < 3.12 `pdf` resolves to 3.12, which
+  holds `archive` below 4.1, and `image` 4.10.0 to 4.11.0 accept that
+  `archive` but call `ZLibDecoder.decodeLazy`, which it lacks: an app that
+  depended on this package failed to compile until it pinned `image` itself.
+  A new CI job builds a fresh consumer app (tests and web) on the newest
+  stable and on Flutter 3.41.9 (Dart 3.11).
+- Vector PDF and SVG pages embed the bundled Edwin, in all four styles,
+  instead of falling back to a standard PDF font (Times). The layout measures
+  text in Edwin, so Times letters at Edwin's positions came apart for a text
+  extractor or a search ("Jes u Christ"). A face passed for `Edwin` in
+  `textFonts` replaces the bundled family.
+
 ### Changed — several voices on one staff
 
 - A voice forces its stems (odd voices up, even down) only in a passage where

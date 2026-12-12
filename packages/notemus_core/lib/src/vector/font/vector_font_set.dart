@@ -2,6 +2,7 @@
 
 import 'dart:typed_data';
 
+import '../../text/text_fonts.dart';
 import 'font_subsetter.dart';
 import 'sfnt_font.dart';
 
@@ -11,13 +12,19 @@ import 'sfnt_font.dart';
 /// `packages/<package>/` prefix removed and case ignored, so a font registered
 /// as `Bravura` serves `packages/flutter_notemus/Bravura` too.
 class VectorFontSet {
-  final Map<String, SfntFont> _fonts = {};
+  final Map<String, TextFontFamily> _fonts = {};
 
   VectorFontSet();
 
   /// Registers [font] under [family].
+  ///
+  /// A family can hold several faces (regular, italic, bold, bold italic),
+  /// told apart by each face's own weight class and italic flag; [resolve]
+  /// picks among them as Flutter's engine does. A face with the same weight
+  /// and slant as one already registered replaces it.
   void add(String family, SfntFont font) {
-    _fonts[normalizeFamily(family)] = font;
+    final key = normalizeFamily(family);
+    _fonts.putIfAbsent(key, () => TextFontFamily(key)).add(font);
   }
 
   /// Parses [bytes] and registers the font under [family].
@@ -30,13 +37,19 @@ class VectorFontSet {
   /// The registered families (normalized).
   Iterable<String> get families => _fonts.keys;
 
-  /// The font for [family], else the first of [fallback] that is registered.
-  SfntFont? resolve(String family, [List<String> fallback = const []]) {
-    final direct = _fonts[normalizeFamily(family)];
-    if (direct != null) return direct;
-    for (final f in fallback) {
+  /// The font for [family], else the first of [fallback] that is registered,
+  /// in the face that draws [weight] and [italic] (see
+  /// [TextFontFamily.match]): a bold run gets the bold face when the family
+  /// has one, and needs a [SyntheticStyle] only when it does not.
+  SfntFont? resolve(
+    String family, [
+    List<String> fallback = const [],
+    int weight = 400,
+    bool italic = false,
+  ]) {
+    for (final f in [family, ...fallback]) {
       final hit = _fonts[normalizeFamily(f)];
-      if (hit != null) return hit;
+      if (hit != null) return hit.match(weight: weight, italic: italic);
     }
     return null;
   }

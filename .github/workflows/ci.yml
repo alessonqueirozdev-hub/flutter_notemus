@@ -180,6 +180,60 @@ jobs:
           git diff --exit-code -- '*.dart'
 
   # ---------------------------------------------------------------------------
+  # The jobs above resolve this repository's own dependencies; an app that
+  # depends on the package resolves its own, and can land on a combination
+  # they never see. On Dart < 3.12, pdf resolved to 3.12 (archive < 4.1) and
+  # image to 4.11.0, which calls an archive method 4.0.9 lacks, so every new
+  # app failed to compile. Hence a fresh app on the newest stable AND on a
+  # Flutter with Dart 3.11, compiled for tests and for the web.
+  # ---------------------------------------------------------------------------
+  consumer:
+    name: Consumer app (Flutter ${{ matrix.flutter || 'stable' }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flutter: ['', '3.41.9']
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ matrix.flutter }}
+          cache: true
+
+      - name: Create a consumer app
+        run: |
+          flutter create --platforms=web "$RUNNER_TEMP/consumer"
+          cd "$RUNNER_TEMP/consumer"
+          # See the SwiftPM job: the core override has to come first.
+          flutter pub add "override:notemus_core:{\"path\":\"$GITHUB_WORKSPACE/packages/notemus_core\"}"
+          flutter pub add flutter_notemus --path "$GITHUB_WORKSPACE"
+          grep -A8 -E '^  (archive|image|pdf):' pubspec.lock | grep -E '^  [a-z]|^    version' || true
+          rm -f test/widget_test.dart
+          cat > test/consumer_test.dart <<'EOF'
+          import 'package:flutter_notemus/flutter_notemus.dart';
+          import 'package:flutter_test/flutter_test.dart';
+
+          void main() {
+            test('flutter_notemus compiles in a fresh app', () {
+              expect(MusicScore, isNotNull);
+              expect(PdfExporter, isNotNull);
+            });
+          }
+          EOF
+
+      - name: Test (compiles everything the package imports)
+        working-directory: ${{ runner.temp }}/consumer
+        run: flutter test
+
+      - name: Build for the web
+        working-directory: ${{ runner.temp }}/consumer
+        run: flutter build web
+
+  # ---------------------------------------------------------------------------
   # `flutter test` never opens ios/ or macos/, so nothing above can see a broken
   # Package.swift. Issue #58: a byte-order mark in front of the
   # `swift-tools-version` line made every macOS app depending on this package

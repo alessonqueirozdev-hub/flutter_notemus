@@ -20,12 +20,14 @@ import 'display_list_canvas.dart';
 import 'score_rasterizer.dart';
 
 /// The fonts the vector exporters embed: the bundled music fonts (Bravura,
-/// Greciliae) plus any text faces the app supplies.
+/// Greciliae), the bundled text face (Edwin, in its four styles) and any text
+/// faces the app supplies.
 class NotemusVectorFonts {
   NotemusVectorFonts._();
 
   static core.SfntFont? _bravura;
   static core.SfntFont? _greciliae;
+  static List<core.SfntFont>? _edwin;
 
   /// Asset keys tried for the bundled fonts: the key a dependent app sees,
   /// then the key this package's own tests see.
@@ -36,6 +38,18 @@ class NotemusVectorFonts {
   static const List<String> _greciliaeKeys = [
     'packages/flutter_notemus/assets/gregorian/greciliae.ttf',
     'assets/gregorian/greciliae.ttf',
+  ];
+
+  /// The bundled Edwin faces. Every string is laid out in Edwin unless the
+  /// app supplies a face named before it in `kMusicTextFontFallback`, so the
+  /// vector pages embed it too: without it, text fell back to a standard PDF
+  /// font (Times) whose letters are narrower or wider than the positions the
+  /// layout measured, so words came apart ("Jes u Christ") or ran together.
+  static const List<String> _edwinFiles = [
+    'Edwin-Roman.otf',
+    'Edwin-Italic.otf',
+    'Edwin-Bold.otf',
+    'Edwin-BdIta.otf',
   ];
 
   static Future<core.SfntFont?> _load(List<String> keys) async {
@@ -53,7 +67,8 @@ class NotemusVectorFonts {
   }
 
   /// A font set with the bundled Bravura (registered under [metadata]'s
-  /// family when that is the bundled font) and Greciliae, plus [textFonts]
+  /// family when that is the bundled font), Greciliae and Edwin, plus
+  /// [textFonts]
   /// (family name -> `.ttf`/`.otf` bytes) and [musicFont] (the bytes of a
   /// non-bundled SMuFL font named by [metadata]).
   static Future<core.VectorFontSet> load({
@@ -64,8 +79,25 @@ class NotemusVectorFonts {
     final set = core.VectorFontSet();
     _bravura ??= await _load(_bravuraKeys);
     _greciliae ??= await _load(_greciliaeKeys);
+    _edwin ??= [
+      for (final file in _edwinFiles)
+        ?await _load([
+          'packages/flutter_notemus/assets/text/$file',
+          'assets/text/$file',
+        ]),
+    ];
     if (_bravura != null) set.add('Bravura', _bravura!);
     if (_greciliae != null) set.add('Greciliae', _greciliae!);
+    // A face the app supplies for Edwin stands for the whole family (the
+    // layout measured with it), so the bundled faces are left out then.
+    final appEdwin = textFonts.keys.any(
+      (f) => core.VectorFontSet.normalizeFamily(f) == 'edwin',
+    );
+    if (!appEdwin) {
+      for (final face in _edwin!) {
+        set.add('Edwin', face);
+      }
+    }
     final family = metadata?.font.fontFamily;
     if (musicFont != null && family != null) {
       set.addBytes(family, musicFont);
