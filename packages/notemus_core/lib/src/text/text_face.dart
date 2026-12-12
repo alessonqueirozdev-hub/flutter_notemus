@@ -1,0 +1,176 @@
+// packages/notemus_core/lib/src/text/text_face.dart
+//
+// Text as a score painter draws it (ADR-006, the painters' move): one line
+// of text in one style, laid out by a TextFace into a TextRun that says how
+// wide and tall it is, where its baseline falls and where every character
+// starts. A painter places a run with NotationCanvas.drawTextRun.
+//
+// Two faces answer the same interface:
+//
+// * the Flutter engine's, in package:flutter_notemus, so the screen and a
+//   recording of it stay exactly what they were;
+// * [SfntTextFace], over [TextShaper] and a [TextFontCollection], for a
+//   score rendered with no Flutter at all.
+
+import 'dart:math' as math;
+
+import 'text_fonts.dart';
+import 'text_shaper.dart';
+
+/// The style of a run of text.
+class TextRunStyle {
+  /// The family asked for first.
+  final String fontFamily;
+
+  /// The families tried, in order, for a character [fontFamily] lacks.
+  final List<String> fontFallback;
+
+  /// Font size in logical pixels.
+  final double fontSize;
+
+  /// CSS weight (400 regular, 700 bold).
+  final int fontWeight;
+
+  /// Italic.
+  final bool italic;
+
+  /// Extra space after every character.
+  final double letterSpacing;
+
+  /// Line height as a multiple of [fontSize], or null for the face's own.
+  final double? height;
+
+  /// Colour (ARGB).
+  final int color;
+
+  /// The platform style this one was read from, which a platform face may
+  /// lay the run out with instead (in Flutter, the `TextStyle`, so that
+  /// everything this class does not describe — decorations, shadows, font
+  /// features — still reaches the screen). Pure-Dart faces ignore it.
+  final Object? native;
+
+  /// Creates a style.
+  const TextRunStyle({
+    required this.fontFamily,
+    this.fontFallback = const [],
+    required this.fontSize,
+    this.fontWeight = 400,
+    this.italic = false,
+    this.letterSpacing = 0,
+    this.height,
+    this.color = 0xFF000000,
+    this.native,
+  });
+}
+
+/// One line of text laid out by a [TextFace], with its top-left corner at
+/// the origin.
+class TextRun {
+  /// The text.
+  final String text;
+
+  /// Its style.
+  final TextRunStyle style;
+
+  /// Width of the line.
+  final double width;
+
+  /// Height of the line.
+  final double height;
+
+  /// Distance from the top of the line to the baseline.
+  final double baseline;
+
+  /// Ascent of the line above the baseline.
+  final double ascent;
+
+  /// Descent of the line below the baseline.
+  final double descent;
+
+  /// Left edge of every UTF-16 code unit's box, from the line's left edge.
+  final List<double> charLeft;
+
+  /// Right edge of every UTF-16 code unit's box.
+  final List<double> charRight;
+
+  /// What the face laid the run out with (in Flutter, the `TextPainter`), for
+  /// a canvas of the same platform to paint as it is. Opaque to the core.
+  final Object? handle;
+
+  /// Creates a run.
+  const TextRun({
+    required this.text,
+    required this.style,
+    required this.width,
+    required this.height,
+    required this.baseline,
+    required this.ascent,
+    required this.descent,
+    required this.charLeft,
+    required this.charRight,
+    this.handle,
+  });
+}
+
+/// Lays out runs of text.
+abstract interface class TextFace {
+  /// Lays out [text] on one line in [style].
+  TextRun layout(String text, TextRunStyle style);
+}
+
+/// A [TextFace] over font files, in pure Dart: [TextShaper] on the faces of
+/// [fonts] the style's families resolve to.
+class SfntTextFace implements TextFace {
+  /// The fonts.
+  final TextFontCollection fonts;
+
+  /// How advances are scaled (see [AdvanceScaling]).
+  final AdvanceScaling advanceScaling;
+
+  /// Creates a face over [fonts].
+  SfntTextFace(this.fonts, {this.advanceScaling = AdvanceScaling.exact});
+
+  @override
+  TextRun layout(String text, TextRunStyle style) {
+    final faces = fonts.resolve(
+      [style.fontFamily, ...style.fontFallback],
+      weight: style.fontWeight,
+      italic: style.italic,
+    );
+    if (faces.isEmpty) {
+      throw StateError(
+        'no font for ${[style.fontFamily, ...style.fontFallback]}',
+      );
+    }
+    final shaped = TextShaper.shape(
+      text,
+      faces,
+      TextLayoutStyle(
+        fontSize: style.fontSize,
+        height: style.height,
+        letterSpacing: style.letterSpacing,
+        advanceScaling: advanceScaling,
+      ),
+    );
+    final left = shaped.charX;
+    // A character's box ends where the next one starts, less the letter
+    // spacing laid between them; the last one ends at the line's width.
+    final right = [
+      for (var i = 0; i < left.length; i++)
+        i + 1 < left.length
+            ? math.max(left[i], left[i + 1] - shaped.letterSpacing)
+            : shaped.width - shaped.letterSpacing / 2,
+    ];
+    return TextRun(
+      text: text,
+      style: style,
+      width: shaped.width,
+      height: shaped.height,
+      baseline: shaped.alphabeticBaseline,
+      ascent: shaped.ascent,
+      descent: shaped.descent,
+      charLeft: left,
+      charRight: right,
+    );
+  }
+}

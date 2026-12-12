@@ -29,8 +29,11 @@ import '../text_font.dart';
 import '../lyric_layout.dart';
 import '../deferred_marks.dart';
 import '../stem_decision.dart';
-import 'package:notemus_core/notemus_core.dart' as core show MarkKind, MarkSide;
-import '../../export/display_list_canvas.dart';
+import 'package:notemus_core/notemus_core.dart'
+    as core
+    show MarkKind, MarkSide, LyricPainter;
+import '../flutter_notation_canvas.dart';
+import '../flutter_text_face.dart';
 
 class NoteRenderer extends BaseGlyphRenderer {
   final MusicScoreTheme theme;
@@ -380,6 +383,10 @@ class NoteRenderer extends BaseGlyphRenderer {
     }
   }
 
+  static const core.LyricPainter _lyricPainter = core.LyricPainter(
+    FlutterTextFace.instance,
+  );
+
   void _renderSyllable(
     Canvas canvas,
     Syllable syllable,
@@ -389,23 +396,8 @@ class NoteRenderer extends BaseGlyphRenderer {
   ) {
     final color = theme.noteheadColor.withValues(alpha: 0.85);
 
-    String displayText;
-    switch (syllable.type) {
-      case SyllableType.initial:
-      case SyllableType.middle:
-        // The connecting hyphen is drawn CENTERED between this syllable and the
-        // next by StaffRenderer's post-layout lyric-hyphen pass (#14), not glued
-        // to the syllable text.
-        displayText = syllable.text;
-      case SyllableType.hyphen:
-        displayText = '-';
-      case SyllableType.single:
-      case SyllableType.terminal:
-        displayText = syllable.text;
-    }
-
     // Respect theme.lyricTextStyle (font family/weight/etc.) when provided,
-    // falling back to size-aware defaults. Previously this field was ignored.
+    // falling back to size-aware defaults.
     final base = theme.lyricTextStyle ?? const TextStyle();
     final textStyle = base.copyWith(
       fontSize: base.fontSize ?? fontSize,
@@ -416,17 +408,15 @@ class NoteRenderer extends BaseGlyphRenderer {
       height: 1.0,
     );
 
-    final painter = TextPainter(
-      text: TextSpan(
-        text: displayText,
-        style: textStyle.withMusicTextFallback(),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-
-    // Centre the text on the note's X position.
-    final textX = noteX - painter.width * 0.5;
-    paintTextPainter(canvas, painter, Offset(textX, y - painter.height * 0.5));
+    // Laid out by the engine and placed by the core's LyricPainter: centred
+    // on the note's x and on the lyric line.
+    _lyricPainter.paint(
+      notationCanvasOf(canvas),
+      core.LyricPainter.displayText(syllable),
+      noteX,
+      y,
+      textRunStyleOf(textStyle.withMusicTextFallback()),
+    );
 
     // Melisma extension lines are drawn by StaffRenderer's post-layout pass
     // (_renderMelismaLines, #13), which has the X of the following notes and can

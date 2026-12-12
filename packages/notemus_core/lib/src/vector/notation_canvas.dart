@@ -19,6 +19,7 @@ import 'dart:math' as math;
 
 import '../geometry/geometry.dart';
 import 'display_list.dart';
+import '../text/text_face.dart';
 import 'font/vector_font_set.dart';
 
 /// A drawing surface for score painters, on pure-Dart value types.
@@ -113,6 +114,10 @@ abstract interface class NotationCanvas {
     required double width,
     Rect2D? box,
   });
+
+  /// Draws [run], laid out by a [TextFace], with the top-left corner of its
+  /// line at [topLeft].
+  void drawTextRun(TextRun run, Offset2D topLeft);
 
   /// Opens a scope: what is drawn until [endElement] belongs to an element
   /// of [kind] (`note`, `rest`, `beam`, ...). [source] gives it a stable id.
@@ -448,6 +453,33 @@ class DisplayListBuilder implements NotationCanvas {
       element: _element,
     ),
   );
+
+  @override
+  void drawTextRun(TextRun run, Offset2D topLeft) {
+    final xs = run.charLeft;
+    if (xs.isEmpty) return;
+    // As a recorder reads a laid-out line back: the first character's box
+    // starts the run, its baseline is the line's, and the run ends at the
+    // rightmost box edge.
+    final ox = topLeft.dx + xs.first;
+    final oy = topLeft.dy + run.baseline;
+    final right = topLeft.dx + run.charRight.reduce(math.max);
+    final style = run.style;
+    drawText(
+      text: run.text,
+      fontFamily: style.fontFamily,
+      fontFallback: style.fontFallback,
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      italic: style.italic,
+      letterSpacing: style.letterSpacing,
+      color: style.color,
+      origin: Offset2D(ox, oy),
+      charX: [for (final x in xs) x - xs.first],
+      width: right - ox,
+      box: Rect2D.fromLTRB(ox, oy - run.ascent, right, oy + run.descent),
+    );
+  }
 
   Rect2D? _glyphInk(
     String family,

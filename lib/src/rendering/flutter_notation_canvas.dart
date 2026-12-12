@@ -217,6 +217,30 @@ class FlutterNotationCanvas implements core.NotationCanvas {
     painter.dispose();
   }
 
+  @override
+  void drawTextRun(core.TextRun run, core.Offset2D topLeft) {
+    final handle = run.handle;
+    if (handle is TextPainter) {
+      // Laid out by the engine: painted as it is, exactly where a Flutter
+      // painter would have painted it.
+      paintTextPainter(canvas, handle, Offset(topLeft.dx, topLeft.dy));
+      return;
+    }
+    final style = run.style;
+    drawText(
+      text: run.text,
+      fontFamily: style.fontFamily,
+      fontFallback: style.fontFallback,
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      italic: style.italic,
+      letterSpacing: style.letterSpacing,
+      color: style.color,
+      origin: core.Offset2D(topLeft.dx, topLeft.dy + run.baseline),
+      width: run.width,
+    );
+  }
+
   void _paintAtBaseline(TextPainter painter, core.Offset2D origin) =>
       paintTextPainter(
         canvas,
