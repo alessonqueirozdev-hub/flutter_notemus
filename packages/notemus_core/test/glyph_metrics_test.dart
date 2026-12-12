@@ -5,7 +5,6 @@
 
 import 'package:notemus_core/notemus_core.dart';
 import 'package:notemus_core/src/beaming/beam_analyzer.dart';
-import 'package:notemus_core/src/rendering/smufl_positioning_engine.dart';
 import 'package:test/test.dart';
 
 // The relevant slice of bravura_metadata.json and glyphnames.json.

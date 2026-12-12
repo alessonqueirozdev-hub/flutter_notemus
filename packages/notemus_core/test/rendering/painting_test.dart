@@ -367,4 +367,134 @@ void main() {
     expect(cmd.approximated, isFalse);
     expect(cmd.path.controlBounds, Rect2D.fromLTRB(10, 10, 50, 30));
   });
+
+  group('note primitives', () {
+    late SMuFLPositioningEngine engine;
+    setUpAll(
+      () => engine = SMuFLPositioningEngine(metadataLoader: face.metrics),
+    );
+
+    test('a stem starts at the notehead anchor and returns its end', () {
+      final b = DisplayListBuilder(size: const Size2D(200, 200));
+      final end = StemPainter(
+        positioningEngine: engine,
+        staffSpace: ss,
+        stemThickness: 1.5,
+        color: _black,
+      ).paint(b, const Offset2D(50, 100), 'noteheadBlack', 0, true, 0);
+      final line = b.finish().commands.whereType<DlLine>().single;
+      expect(line.p2, end);
+      expect(line.p1.dx, end.dx);
+      expect(end.dy, lessThan(100));
+      expect(line.paint.strokeWidth, 1.5);
+    });
+
+    test('an eighth has a flag, a quarter none', () {
+      final painter = FlagPainter(
+        face: face,
+        positioningEngine: engine,
+        staffSpace: ss,
+        glyphSize: 48,
+        color: _black,
+      );
+      expect(
+        glyphs(
+          (b) => painter.paint(
+            b,
+            const Offset2D(60, 60),
+            DurationType.eighth,
+            true,
+          ),
+        ).single.name,
+        'flag8thUp',
+      );
+      expect(
+        glyphs(
+          (b) => painter.paint(
+            b,
+            const Offset2D(60, 60),
+            DurationType.quarter,
+            true,
+          ),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('dots of a note on a line go in the space above', () {
+      expect(AugmentationDotPainter.dotStaffPosition(0), 1);
+      expect(AugmentationDotPainter.dotStaffPosition(1), 1);
+      final g = glyphs(
+        (b) =>
+            AugmentationDotPainter(
+              face: face,
+              staffSpace: ss,
+              glyphSize: 48,
+              staffMiddleY: 100,
+              color: _black,
+            ).paint(
+              b,
+              Note(
+                pitch: const Pitch(step: 'B', octave: 4),
+                duration: const Duration(DurationType.quarter, dots: 2),
+              ),
+              const Offset2D(50, 100),
+              0,
+            ),
+      );
+      expect(g, hasLength(2));
+      expect(g[1].origin.dx - g[0].origin.dx, closeTo(ss * 0.6, 1e-9));
+    });
+
+    test('ledger lines are centred on the notehead, beyond it', () {
+      final b = DisplayListBuilder(size: const Size2D(200, 300));
+      LedgerLinePainter(
+        face: face,
+        staffSpace: ss,
+        staffMiddleY: 100,
+        color: _black,
+      ).paint(b, 50, 9, 'noteheadBlack');
+      final lines = b.finish().commands.whereType<DlLine>().toList();
+      // Position 9 (D6): ledger lines at 6 and 8.
+      expect(lines, hasLength(2));
+      final box = face.metrics.glyphBox('noteheadBlack')!;
+      final center = 50 + (box.southWest.dx + box.northEast.dx) / 2 * ss;
+      for (final l in lines) {
+        expect((l.p1.dx + l.p2.dx) / 2, closeTo(center, 1e-9));
+        expect(
+          l.p2.dx - l.p1.dx,
+          greaterThan((box.northEast.dx - box.southWest.dx) * ss),
+        );
+      }
+    });
+
+    test('a cautionary accidental is drawn between parentheses', () {
+      final drawn = <String>[];
+      glyphs(
+        (b) =>
+            AccidentalPainter(
+              face: face,
+              positioningEngine: engine,
+              staffSpace: ss,
+              glyphSize: 48,
+              color: _black,
+            ).paint(
+              b,
+              Note(
+                pitch: const Pitch(step: 'F', octave: 5, alter: 1),
+                duration: const Duration(DurationType.quarter),
+                accidentalParenthesis: AccidentalParenthesis.parentheses,
+              ),
+              const Offset2D(100, 70),
+              5,
+              onGlyph: (placed, requested) => drawn.add(requested),
+            ),
+      );
+      expect(drawn, [
+        'accidentalParensLeft',
+        'accidentalSharp',
+        'accidentalParensRight',
+      ]);
+    });
+  });
 }

@@ -1,4 +1,8 @@
 import 'package:flutter/widgets.dart';
+import 'package:notemus_core/notemus_core.dart' as core;
+
+import '../../flutter_music_font_face.dart';
+import '../../flutter_notation_canvas.dart';
 
 import '../../../../core/core.dart';
 import '../../staff_coordinate_system.dart';
@@ -34,34 +38,25 @@ class DotRenderer extends BaseGlyphRenderer {
         (dotStaffPosition * coordinates.staffSpace * 0.5);
   }
 
+  late final core.AugmentationDotPainter _painter = core.AugmentationDotPainter(
+    face: FlutterMusicFontFace.of(metadata),
+    staffSpace: coordinates.staffSpace,
+    glyphSize: glyphSize,
+    staffMiddleY: coordinates.staffBaseline.dy,
+    color: theme.noteheadColor.toARGB32(),
+  );
+
+  /// Draws the augmentation dots of [note]: the core's
+  /// [core.AugmentationDotPainter].
   void render(
     Canvas canvas,
     Note note,
     Offset notePosition,
     int staffPosition,
-  ) {
-    if (note.duration.dots == 0) return;
-
-    final dotStaffPosition = resolveDotStaffPosition(staffPosition);
-    final dotY = calculateDotY(
-      dotStaffPosition: dotStaffPosition,
-      coordinates: coordinates,
-    );
-
-    final dotStartX = notePosition.dx + (coordinates.staffSpace * 1.0);
-
-    for (int index = 0; index < note.duration.dots; index++) {
-      final dotX = dotStartX + (index * coordinates.staffSpace * 0.6);
-      drawGlyphWithBBox(
-        canvas,
-        glyphName: 'augmentationDot',
-        position: Offset(dotX, dotY),
-        color: theme.noteheadColor,
-        options: const GlyphDrawOptions(
-          centerHorizontally: true,
-          trackBounds: false,
-        ),
-      );
-    }
-  }
+  ) => _painter.paint(
+    notationCanvasOf(canvas),
+    note,
+    core.Offset2D(notePosition.dx, notePosition.dy),
+    staffPosition,
+  );
 }

@@ -1,6 +1,9 @@
 // lib/src/rendering/renderers/primitives/stem_renderer.dart
 
 import 'package:flutter/widgets.dart';
+import 'package:notemus_core/notemus_core.dart' as core;
+
+import '../../flutter_notation_canvas.dart';
 import '../../../theme/music_score_theme.dart';
 import '../../smufl_positioning_engine.dart';
 import '../base_glyph_renderer.dart';
@@ -23,9 +26,15 @@ class StemRenderer extends BaseGlyphRenderer {
     required this.positioningEngine,
   });
 
-  /// Renders stem de a note.
-  ///
-  /// Returns o Offset of the final of the stem (where a bandeirola must be desenhada).
+  late final core.StemPainter _painter = core.StemPainter(
+    positioningEngine: positioningEngine,
+    staffSpace: coordinates.staffSpace,
+    stemThickness: stemThickness,
+    color: theme.stemColor.toARGB32(),
+  );
+
+  /// Draws the stem of a note and returns its end (where a flag goes): the
+  /// core's [core.StemPainter].
   Offset render(
     Canvas canvas,
     Offset notePosition,
@@ -35,42 +44,15 @@ class StemRenderer extends BaseGlyphRenderer {
     int beamCount, {
     bool isBeamed = false,
   }) {
-    // Attachment offset comes from the SMuFL stem anchor of the notehead plus
-    // a half-stem-thickness inset (stemThickness is a SMuFL engraving default),
-    // all expressed in staff spaces and scaled by staffSpace. This replaces the
-    // former raw-pixel nudge constants so stems stay proportional at any
-    // staffSpace, and keeps single notes consistent with ChordRenderer (which
-    // already uses this positioning engine path).
-    final attachment = positioningEngine.calculateStemAttachmentOffset(
-      noteheadGlyphName: noteheadGlyph,
-      stemUp: stemUp,
-      staffSpace: coordinates.staffSpace,
+    final end = _painter.paint(
+      notationCanvasOf(canvas),
+      core.Offset2D(notePosition.dx, notePosition.dy),
+      noteheadGlyph,
+      staffPosition,
+      stemUp,
+      beamCount,
+      isBeamed: isBeamed,
     );
-    final stemX = notePosition.dx + attachment.dx;
-    final stemStartY = notePosition.dy + attachment.dy;
-
-    final stemLength =
-        positioningEngine.calculateStemLength(
-          staffPosition: staffPosition,
-          stemUp: stemUp,
-          beamCount: beamCount,
-          isBeamed: isBeamed,
-        ) *
-        coordinates.staffSpace;
-
-    final stemEndY = stemUp ? stemStartY - stemLength : stemStartY + stemLength;
-
-    final stemPaint = Paint()
-      ..color = theme.stemColor
-      ..strokeWidth = stemThickness
-      ..strokeCap = StrokeCap.butt;
-
-    canvas.drawLine(
-      Offset(stemX, stemStartY),
-      Offset(stemX, stemEndY),
-      stemPaint,
-    );
-
-    return Offset(stemX, stemEndY);
+    return Offset(end.dx, end.dy);
   }
 }

@@ -1,6 +1,10 @@
 // lib/src/rendering/renderers/primitives/flag_renderer.dart
 
 import 'package:flutter/widgets.dart';
+import 'package:notemus_core/notemus_core.dart' as core;
+
+import '../../flutter_music_font_face.dart';
+import '../../flutter_notation_canvas.dart';
 import '../../../../core/core.dart';
 import '../../../theme/music_score_theme.dart';
 import '../../smufl_positioning_engine.dart';
@@ -16,7 +20,7 @@ class FlagRenderer extends BaseGlyphRenderer {
 
   /// Small downward optical nudge for the down-flag, in staff spaces.
   /// (~0.5 px at the documented default staffSpace of 12, now proportional.)
-  static const double flagDownYNudgeSS = 0.0417;
+  static const double flagDownYNudgeSS = core.FlagPainter.flagDownYNudgeSS;
 
   FlagRenderer({
     required super.metadata,
@@ -26,57 +30,27 @@ class FlagRenderer extends BaseGlyphRenderer {
     required this.positioningEngine,
   });
 
-  /// Renders bandeirola de a note.
-  ///
-  /// [canvas] - Canvas where desenhar
-  /// [stemEnd] - Position of the final of the stem
-  /// [duration] - Duração of the note
-  /// [stemUp] - If a stem vai for top
+  late final core.FlagPainter _painter = core.FlagPainter(
+    face: FlutterMusicFontFace.of(metadata),
+    positioningEngine: positioningEngine,
+    staffSpace: coordinates.staffSpace,
+    glyphSize: glyphSize,
+    color: theme.stemColor.toARGB32(),
+  );
+
+  /// Draws the flag of a note on the stem ending at [stemEnd]: the core's
+  /// [core.FlagPainter], registered with the collision detector as before.
   void render(
     Canvas canvas,
     Offset stemEnd,
     DurationType duration,
     bool stemUp,
-  ) {
-    final flagGlyph = _getFlagGlyph(duration, stemUp);
-    if (flagGlyph == null) return;
-
-    // Get âncora of the bandeirola
-    final flagAnchor = positioningEngine.getFlagAnchor(flagGlyph);
-
-    final flagAnchorPixels = Offset(
-      flagAnchor.dx * coordinates.staffSpace,
-      -flagAnchor.dy * coordinates.staffSpace,
-    );
-
-    // Align the flag to the stem edge using half the stem thickness (a SMuFL
-    // engraving default), scaled by staffSpace — consistent with how the stem
-    // itself attaches. The down-flag keeps a tiny proportional vertical nudge.
-    final halfStemPx =
-        (positioningEngine.stemThickness / 2) * coordinates.staffSpace;
-    final yNudge = stemUp ? 0.0 : flagDownYNudgeSS * coordinates.staffSpace;
-
-    final flagX = stemEnd.dx - flagAnchorPixels.dx - halfStemPx;
-    final flagY = stemEnd.dy - flagAnchorPixels.dy - yNudge;
-
-    // Desenhar bandeirola
-    drawGlyphWithBBox(
-      canvas,
-      glyphName: flagGlyph,
-      position: Offset(flagX, flagY),
-      color: theme.stemColor,
-      options: const GlyphDrawOptions(), // Sem centralização
-    );
-  }
-
-  /// Returns o glifo SMuFL correct for a bandeirola.
-  String? _getFlagGlyph(DurationType duration, bool stemUp) {
-    return switch (duration) {
-      DurationType.eighth => stemUp ? 'flag8thUp' : 'flag8thDown',
-      DurationType.sixteenth => stemUp ? 'flag16thUp' : 'flag16thDown',
-      DurationType.thirtySecond => stemUp ? 'flag32ndUp' : 'flag32ndDown',
-      DurationType.sixtyFourth => stemUp ? 'flag64thUp' : 'flag64thDown',
-      _ => null,
-    };
-  }
+  ) => _painter.paint(
+    notationCanvasOf(canvas),
+    core.Offset2D(stemEnd.dx, stemEnd.dy),
+    duration,
+    stemUp,
+    onGlyph: (placed, requested) =>
+        registerPlacedGlyph(placed, requested, const GlyphDrawOptions()),
+  );
 }

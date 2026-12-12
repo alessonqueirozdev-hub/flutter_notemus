@@ -1,6 +1,10 @@
 // lib/src/rendering/renderers/primitives/accidental_renderer.dart
 
 import 'package:flutter/widgets.dart';
+import 'package:notemus_core/notemus_core.dart' as core;
+
+import '../../flutter_music_font_face.dart';
+import '../../flutter_notation_canvas.dart';
 import '../../../../core/core.dart';
 import '../../../smufl/smufl_metadata_loader.dart';
 import '../../../theme/music_score_theme.dart';
@@ -79,13 +83,18 @@ class AccidentalRenderer extends BaseGlyphRenderer {
   double decoratedWidthSpaces(String glyphName, AccidentalParenthesis paren) =>
       ChordRenderer.decoratedAccidentalWidthSpaces(metadata, glyphName, paren);
 
+  late final core.AccidentalPainter _painter = core.AccidentalPainter(
+    face: FlutterMusicFontFace.of(metadata),
+    positioningEngine: positioningEngine,
+    staffSpace: coordinates.staffSpace,
+    glyphSize: glyphSize,
+    color: (theme.accidentalColor ?? theme.noteheadColor).toARGB32(),
+  );
+
   /// Draws [glyphName] enclosed by [paren], with the whole group starting at
-  /// [leftX] (pixels) on the [y] baseline.
-  ///
-  /// The accidental is centered between the two signs: it is placed exactly one
-  /// left-sign width plus one gap to the right of [leftX], and the right sign
-  /// follows one gap after the accidental. The group therefore spans exactly
-  /// [decoratedWidthSpaces] staff spaces starting at [leftX].
+  /// [leftX] (pixels) on the [y] baseline: the core's
+  /// [core.AccidentalPainter.paintDecorated], every glyph registered with the
+  /// collision detector with [options] as before.
   void drawDecoratedAccidental(
     Canvas canvas, {
     required String glyphName,
@@ -94,59 +103,22 @@ class AccidentalRenderer extends BaseGlyphRenderer {
     required Color color,
     AccidentalParenthesis paren = AccidentalParenthesis.none,
     GlyphDrawOptions options = const GlyphDrawOptions(),
-  }) {
-    final left = leftSignGlyph(paren);
-    final right = rightSignGlyph(paren);
+  }) => _painter.paintDecorated(
+    notationCanvasOf(canvas),
+    glyphName: glyphName,
+    leftX: leftX,
+    y: y,
+    color: color.toARGB32(),
+    paren: paren,
+    placement: options.toPlacement(),
+    onGlyph: (placed, requested) =>
+        registerPlacedGlyph(placed, requested, options),
+  );
 
-    if (left == null || right == null) {
-      drawGlyphWithBBox(
-        canvas,
-        glyphName: glyphName,
-        position: Offset(leftX, y),
-        color: color,
-        options: options,
-      );
-      return;
-    }
-
-    final staffSpace = coordinates.staffSpace;
-    final gap = parenthesisGapSpaces * staffSpace;
-    final leftWidth = glyphWidthSpaces(left) * staffSpace;
-    final accidentalWidth = glyphWidthSpaces(glyphName) * staffSpace;
-    final accidentalX = leftX + leftWidth + gap;
-
-    drawGlyphWithBBox(
-      canvas,
-      glyphName: left,
-      position: Offset(leftX, y),
-      color: color,
-      options: options,
-    );
-    drawGlyphWithBBox(
-      canvas,
-      glyphName: glyphName,
-      position: Offset(accidentalX, y),
-      color: color,
-      options: options,
-    );
-    drawGlyphWithBBox(
-      canvas,
-      glyphName: right,
-      position: Offset(accidentalX + accidentalWidth + gap, y),
-      color: color,
-      options: options,
-    );
-  }
-
-  /// Renders the accidental of a note.
-  ///
-  /// [canvas] - canvas to draw on.
-  /// [note] - the note carrying the accidental.
-  /// [notePosition] - position of the notehead.
-  /// [staffPosition] - the note's staff position.
-  /// [display] - the within-measure decision resolved by the layout engine.
-  /// [parenthesis] - cautionary/editorial enclosure; defaults to the note's own
-  ///   [Note.accidentalParenthesis] so callers may simply propagate the note.
+  /// Renders the accidental of [note] at [notePosition]: the core's
+  /// [core.AccidentalPainter], with [display] the within-measure decision
+  /// resolved by the layout engine and [parenthesis] defaulting to the
+  /// note's own [Note.accidentalParenthesis].
   void render(
     Canvas canvas,
     Note note,
@@ -154,49 +126,14 @@ class AccidentalRenderer extends BaseGlyphRenderer {
     double staffPosition, {
     AccidentalDisplay display = AccidentalDisplay.show,
     AccidentalParenthesis? parenthesis,
-  }) {
-    // Within-measure resolution: suppress repeats, draw a natural on revert.
-    if (display == AccidentalDisplay.hide) return;
-    final String? accidentalGlyph = display == AccidentalDisplay.natural
-        ? 'accidentalNatural'
-        : note.pitch.accidentalGlyph;
-    if (accidentalGlyph == null) return;
-
-    final paren = parenthesis ?? note.accidentalParenthesis;
-    final noteheadGlyph = note.duration.type.glyphName;
-
-    // Position of the accidental, from the positioning engine.
-    final accidentalPosition = positioningEngine.calculateAccidentalPosition(
-      accidentalGlyph: accidentalGlyph,
-      noteheadGlyph: noteheadGlyph,
-      staffPosition: staffPosition,
-    );
-
-    // Final position of the accidental.
-    final accidentalX =
-        notePosition.dx + (accidentalPosition.dx * coordinates.staffSpace);
-    final accidentalY =
-        notePosition.dy + (accidentalPosition.dy * coordinates.staffSpace);
-
-    final accColor = theme.accidentalColor ?? theme.noteheadColor;
-
-    // Cautionary parentheses / editorial brackets claim their extra width on
-    // the LEFT: the group's right edge stays where the bare accidental's right
-    // edge was, so the right-hand sign never intrudes on the notehead, and the
-    // accidental ends up centered between the two signs. With no enclosure the
-    // group width equals the glyph width, so nothing moves.
-    final bareWidth =
-        glyphWidthSpaces(accidentalGlyph) * coordinates.staffSpace;
-    final groupWidth =
-        decoratedWidthSpaces(accidentalGlyph, paren) * coordinates.staffSpace;
-
-    drawDecoratedAccidental(
-      canvas,
-      glyphName: accidentalGlyph,
-      leftX: accidentalX + bareWidth - groupWidth,
-      y: accidentalY,
-      color: accColor,
-      paren: paren,
-    );
-  }
+  }) => _painter.paint(
+    notationCanvasOf(canvas),
+    note,
+    core.Offset2D(notePosition.dx, notePosition.dy),
+    staffPosition,
+    display: display,
+    parenthesis: parenthesis,
+    onGlyph: (placed, requested) =>
+        registerPlacedGlyph(placed, requested, const GlyphDrawOptions()),
+  );
 }

@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — note primitive painters (ADR-006, step 3)
+
+- `StemPainter`, `FlagPainter`, `AugmentationDotPainter`,
+  `LedgerLinePainter` and `AccidentalPainter` (`paintDecorated` for an
+  accidental between parentheses or brackets).
+- `SMuFLPositioningEngine` is exported (the painters take it).
+
 ### Added — ornament and tuplet painters (ADR-006, step 3)
 
 - `OrnamentPainter` (ornament signs on their optical centre, grace notes
