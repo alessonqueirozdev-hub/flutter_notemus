@@ -160,6 +160,15 @@ export 'src/rendering/painting/articulation_painter.dart'
 export 'src/rendering/painting/breath_painter.dart' show BreathPainter;
 export 'src/rendering/painting/rest_painter.dart' show RestPainter;
 export 'src/rendering/painting/ornament_painter.dart' show OrnamentPainter;
+export 'src/rendering/smufl_positioning_engine.dart'
+    show SMuFLPositioningEngine;
+export 'src/rendering/painting/note_primitives_painter.dart'
+    show
+        StemPainter,
+        FlagPainter,
+        AugmentationDotPainter,
+        LedgerLinePainter,
+        AccidentalPainter;
 export 'src/rendering/stem_decision.dart' show stemVoiceFor;
 export 'src/rendering/painting/tuplet_bracket_painter.dart'
     show TupletBracketPainter, TupletBeamLine;

@@ -6,6 +6,19 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — note primitives draw from the core
+
+- Stems, flags, augmentation dots, ledger lines and accidentals (with their
+  cautionary parentheses and editorial brackets) are painted by
+  `notemus_core` (`StemPainter`, `FlagPainter`, `AugmentationDotPainter`,
+  `LedgerLinePainter`, `AccidentalPainter`); their renderers keep their API
+  (`AccidentalRenderer.drawDecoratedAccidental` included) and hand the core
+  a canvas. The corpus, plus staves of ornaments, tuplets and every
+  primitive (ledger lines above and below, double dots, flags from eighth to
+  64th both ways, parenthesised and bracketed accidentals), records a
+  byte-identical display list and paints pixel-identical pictures. Step 3 of
+  ADR-006, continued.
+
 ### Changed — ornaments and tuplet brackets draw from the core
 
 - Ornaments (trills, mordents, turns, fermatas, grace notes with their
