@@ -73,6 +73,15 @@ class _Site {
 /// owns its font and says so).
 final RegExp _musicFont = RegExp(r"font\.fontFamily|fontFamily:\s*'Greciliae'");
 
+/// Glyph painters whose family is a parameter, not read off the metadata at
+/// the call site: `FlutterNotationCanvas.drawGlyph` draws a `NotationCanvas`
+/// glyph on a `dart:ui` canvas, and the family it receives is the one the
+/// calling painter read from `SmuflMetadata.font` (or the chant font), so it
+/// must not be diverted to a text face either.
+const Set<(String, String)> _forwardedGlyphPainters = {
+  ('lib/src/rendering/flutter_notation_canvas.dart', 'drawGlyph'),
+};
+
 /// Extracts the balanced-parenthesis text starting at [open], which must be the
 /// index of the `(`.
 String _balanced(String source, int open) {
@@ -426,7 +435,11 @@ class _Fake {
     final offenders = <String>[];
     var glyphPainters = 0;
     for (final site in sites) {
-      if (_musicFont.hasMatch(site.args)) {
+      if (_musicFont.hasMatch(site.args) ||
+          _forwardedGlyphPainters.contains((
+            site.path.replaceAll(r'\', '/'),
+            site.enclosing,
+          ))) {
         glyphPainters++;
         continue;
       }

@@ -41,6 +41,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   onset columns 378 → 90; median CV 0.167 → 0.142; layout about 13 % slower
   on polyphonic music.
 
+### Added — a pure-Dart drawing surface (ADR-006, step 2)
+
+- `NotationCanvas`: what a score painter needs from a canvas (save/restore,
+  transforms, clips, lines, rectangles, ovals, paths, SMuFL glyphs and text
+  runs placed by their baseline origin, element scopes), on core value types
+  with no `dart:ui`.
+- `DisplayListBuilder`, a `NotationCanvas` that records into a
+  `DisplayList`: the recording state package:flutter_notemus's
+  `DisplayListCanvas` used to hold, now in pure Dart.
+
 ### Changed — Edwin first
 
 - `kNotemusTextFamilies` starts with `Edwin`, the text face

@@ -88,7 +88,12 @@ class DisplayListCanvas implements Canvas {
     this.fonts,
   }) : glyphFamilies = {
          for (final f in glyphFamilies) core.VectorFontSet.normalizeFamily(f),
-       } {
+       },
+       builder = core.DisplayListBuilder(
+         size: core.Size2D(size.width, size.height),
+         fonts: fonts,
+         idOf: (source) => source is core.MusicalElement ? source.xmlId : null,
+       ) {
     _recording++;
   }
 
@@ -134,20 +139,13 @@ class DisplayListCanvas implements Canvas {
   final String? Function(int codepoint)? glyphNameOf;
   final core.VectorFontSet? fonts;
 
-  final List<core.DlCommand> _commands = [];
-  final List<core.DlClip> _clips = [];
-  final List<core.DlElement> _elements = [];
-  final List<String> _warnings = [];
-  final List<_State> _stack = [_State(core.Affine2D.identity, -1)];
-  final List<int> _open = [];
-  final Map<Object, String> _ids = Map.identity();
-  final Set<String> _usedIds = {};
-  final Map<String, int> _counters = {};
+  /// The pure-Dart recorder this canvas converts Flutter values for and
+  /// forwards to. Painters that draw on core types can draw on it directly.
+  final core.DisplayListBuilder builder;
+
   bool _closed = false;
 
-  _State get _top => _stack.last;
-  core.Affine2D get _t => _top.transform;
-  int get _element => _open.isEmpty ? -1 : _open.last;
+  core.Affine2D get _t => builder.currentTransform;
 
   void _close() {
     if (!_closed) {
@@ -159,16 +157,7 @@ class DisplayListCanvas implements Canvas {
   /// Ends the recording and returns what was drawn.
   core.DisplayList finish() {
     _close();
-    if (_open.isNotEmpty) {
-      _warnings.add('${_open.length} element scope(s) were never closed');
-    }
-    return core.DisplayList(
-      size: core.Size2D(size.width, size.height),
-      commands: List.unmodifiable(_commands),
-      clips: List.unmodifiable(_clips),
-      elements: List.unmodifiable(_elements),
-      warnings: List.unmodifiable(_warnings),
-    );
+    return builder.finish();
   }
 
   // ---------------------------------------------------------------------------
@@ -182,96 +171,50 @@ class DisplayListCanvas implements Canvas {
     Object? source,
     String? id,
     Map<String, String> data = const {},
-  }) {
-    final resolved = id ?? _idFor(kind, source);
-    final e = core.DlElement(
-      index: _elements.length,
-      parent: _element,
-      kind: kind,
-      id: resolved,
-      data: data,
-      source: source,
-    );
-    _elements.add(e);
-    _open.add(e.index);
-  }
+  }) => builder.beginElement(kind, source: source, id: id, data: data);
 
   /// Closes the innermost scope.
-  void endElement() {
-    if (_open.isEmpty) {
-      _warnings.add('endElement() without beginElement()');
-      return;
-    }
-    _open.removeLast();
-  }
-
-  /// The id given to [source] (the same object always gets the same id).
-  String _idFor(String kind, Object? source) {
-    if (source != null) {
-      final known = _ids[source];
-      if (known != null) return known;
-    }
-    String? candidate;
-    if (source is core.MusicalElement) candidate = source.xmlId;
-    if (candidate == null || _usedIds.contains(candidate)) {
-      do {
-        final n = _counters[kind] = (_counters[kind] ?? 0) + 1;
-        candidate = '$kind-$n';
-      } while (_usedIds.contains(candidate));
-    }
-    _usedIds.add(candidate);
-    if (source != null) _ids[source] = candidate;
-    return candidate;
-  }
+  void endElement() => builder.endElement();
 
   // ---------------------------------------------------------------------------
   // State
 
   @override
-  void save() => _stack.add(_top.copy());
+  void save() => builder.save();
 
   @override
   void saveLayer(Rect? bounds, Paint paint) {
     if (paint.color.a < 1.0) {
-      _warnings.add('saveLayer with group opacity is recorded as save()');
+      builder.addWarning('saveLayer with group opacity is recorded as save()');
     }
     save();
   }
 
   @override
-  void restore() {
-    if (_stack.length > 1) _stack.removeLast();
-  }
+  void restore() => builder.restore();
 
   @override
-  void restoreToCount(int count) {
-    while (_stack.length > math.max(1, count)) {
-      _stack.removeLast();
-    }
-  }
+  void restoreToCount(int count) => builder.restoreToCount(count);
 
   @override
-  int getSaveCount() => _stack.length;
+  int getSaveCount() => builder.saveCount;
 
   @override
-  void translate(double dx, double dy) =>
-      _top.transform = _t.multiply(core.Affine2D.translation(dx, dy));
+  void translate(double dx, double dy) => builder.translate(dx, dy);
 
   @override
-  void scale(double sx, [double? sy]) =>
-      _top.transform = _t.multiply(core.Affine2D.scaling(sx, sy));
+  void scale(double sx, [double? sy]) => builder.scale(sx, sy);
 
   @override
-  void rotate(double radians) =>
-      _top.transform = _t.multiply(core.Affine2D.rotation(radians));
+  void rotate(double radians) => builder.rotate(radians);
 
   @override
   void skew(double sx, double sy) =>
-      _top.transform = _t.multiply(core.Affine2D(1, sy, sx, 1, 0, 0));
+      builder.transform(core.Affine2D(1, sy, sx, 1, 0, 0));
 
   @override
   void transform(Float64List matrix4) =>
-      _top.transform = _t.multiply(core.Affine2D.fromMatrix4(matrix4));
+      builder.transform(core.Affine2D.fromMatrix4(matrix4));
 
   @override
   Float64List getTransform() {
@@ -284,24 +227,10 @@ class DisplayListCanvas implements Canvas {
     ]);
   }
 
-  void _clip(core.DlPath local, {Rect? rect, bool difference = false}) {
-    if (difference) {
-      _warnings.add('ClipOp.difference is not recorded');
-      return;
-    }
-    final t = _t;
-    core.Rect2D? pageRect;
-    if (rect != null && t.isAxisAligned) {
-      pageRect = t.applyRect(_r(rect));
-    }
-    _clips.add(
-      core.DlClip(
-        parent: _top.clip,
-        path: local.transformed(t),
-        rect: pageRect,
-      ),
-    );
-    _top.clip = _clips.length - 1;
+  bool _clipDifference(ui.ClipOp op) {
+    if (op != ui.ClipOp.difference) return false;
+    builder.addWarning('ClipOp.difference is not recorded');
+    return true;
   }
 
   @override
@@ -309,19 +238,17 @@ class DisplayListCanvas implements Canvas {
     Rect rect, {
     ui.ClipOp clipOp = ui.ClipOp.intersect,
     bool doAntiAlias = true,
-  }) => _clip(
-    core.DlPath.rect(_r(rect)),
-    rect: rect,
-    difference: clipOp == ui.ClipOp.difference,
-  );
+  }) {
+    if (!_clipDifference(clipOp)) builder.clipRect(_r(rect));
+  }
 
   @override
   void clipRRect(RRect rrect, {bool doAntiAlias = true}) =>
-      _clip(_rrectPath(rrect));
+      builder.clipPath(_rrectPath(rrect));
 
   @override
   void clipPath(Path path, {bool doAntiAlias = true}) =>
-      _clip(_pathOf(path).$1);
+      builder.clipPath(_pathOf(path).$1);
 
   @override
   Rect getLocalClipBounds() {
@@ -340,22 +267,12 @@ class DisplayListCanvas implements Canvas {
 
   @override
   Rect getDestinationClipBounds() {
-    var bounds = Offset.zero & size;
-    for (var i = _top.clip; i >= 0; i = _clips[i].parent) {
-      final b = _clips[i].rect ?? _clips[i].path.controlBounds;
-      if (b != null) {
-        bounds = bounds.intersect(
-          Rect.fromLTRB(b.left, b.top, b.right, b.bottom),
-        );
-      }
-    }
-    return bounds;
+    final b = builder.destinationClipBounds;
+    return Rect.fromLTRB(b.left, b.top, b.right, b.bottom);
   }
 
   // ---------------------------------------------------------------------------
   // Drawing
-
-  void _add(core.DlCommand c) => _commands.add(c);
 
   @override
   void drawColor(Color color, BlendMode blendMode) =>
@@ -364,45 +281,26 @@ class DisplayListCanvas implements Canvas {
   @override
   void drawPaint(Paint paint) {
     // Covers the whole surface, whatever the transform.
-    final saved = _top.transform;
-    _top.transform = core.Affine2D.identity;
+    final saved = builder.currentTransform;
+    builder.currentTransform = core.Affine2D.identity;
     drawRect(Offset.zero & size, Paint()..color = paint.color);
-    _top.transform = saved;
+    builder.currentTransform = saved;
   }
 
   @override
-  void drawLine(Offset p1, Offset p2, Paint paint) => _add(
-    core.DlLine(
-      core.Offset2D(p1.dx, p1.dy),
-      core.Offset2D(p2.dx, p2.dy),
-      _paint(paint, forceStroke: true),
-      transform: _t,
-      clip: _top.clip,
-      element: _element,
-    ),
+  void drawLine(Offset p1, Offset p2, Paint paint) => builder.drawLine(
+    core.Offset2D(p1.dx, p1.dy),
+    core.Offset2D(p2.dx, p2.dy),
+    _paint(paint, forceStroke: true),
   );
 
   @override
-  void drawRect(Rect rect, Paint paint) => _add(
-    core.DlRect(
-      _r(rect),
-      _paint(paint),
-      transform: _t,
-      clip: _top.clip,
-      element: _element,
-    ),
-  );
+  void drawRect(Rect rect, Paint paint) =>
+      builder.drawRect(_r(rect), _paint(paint));
 
   @override
-  void drawOval(Rect rect, Paint paint) => _add(
-    core.DlOval(
-      _r(rect),
-      _paint(paint),
-      transform: _t,
-      clip: _top.clip,
-      element: _element,
-    ),
-  );
+  void drawOval(Rect rect, Paint paint) =>
+      builder.drawOval(_r(rect), _paint(paint));
 
   @override
   void drawCircle(Offset c, double radius, Paint paint) =>
@@ -443,16 +341,7 @@ class DisplayListCanvas implements Canvas {
   }
 
   void _addPath(core.DlPath path, Paint paint, {bool approximated = false}) =>
-      _add(
-        core.DlPathCommand(
-          path,
-          _paint(paint),
-          approximated: approximated,
-          transform: _t,
-          clip: _top.clip,
-          element: _element,
-        ),
-      );
+      builder.addPath(path, _paint(paint), approximated: approximated);
 
   @override
   void drawPoints(ui.PointMode pointMode, List<Offset> points, Paint paint) {
@@ -475,17 +364,13 @@ class DisplayListCanvas implements Canvas {
         }
       case ui.PointMode.polygon:
         if (points.isEmpty) return;
-        _add(
-          core.DlPathCommand(
-            core.DlPath([
-              core.DlMoveTo(points.first.dx, points.first.dy),
-              for (final p in points.skip(1)) core.DlLineTo(p.dx, p.dy),
-            ]),
-            _paint(paint, forceStroke: true),
-            transform: _t,
-            clip: _top.clip,
-            element: _element,
-          ),
+        builder.addPath(
+          core.DlPath([
+            core.DlMoveTo(points.first.dx, points.first.dy),
+            for (final p in points.skip(1)) core.DlLineTo(p.dx, p.dy),
+          ]),
+          _paint(paint, forceStroke: true),
+          approximated: false,
         );
     }
   }
@@ -499,7 +384,7 @@ class DisplayListCanvas implements Canvas {
 
   @override
   void drawParagraph(ui.Paragraph paragraph, Offset offset) {
-    _warnings.add(
+    builder.addWarning(
       'drawParagraph at $offset: a ui.Paragraph is opaque; paint text '
       'through paintTextPainter() to record it',
     );
@@ -507,23 +392,23 @@ class DisplayListCanvas implements Canvas {
 
   @override
   void drawImage(ui.Image image, Offset offset, Paint paint) =>
-      _warnings.add('drawImage is not recorded');
+      builder.addWarning('drawImage is not recorded');
 
   @override
   void drawImageRect(ui.Image image, Rect src, Rect dst, Paint paint) =>
-      _warnings.add('drawImageRect is not recorded');
+      builder.addWarning('drawImageRect is not recorded');
 
   @override
   void drawImageNine(ui.Image image, Rect center, Rect dst, Paint paint) =>
-      _warnings.add('drawImageNine is not recorded');
+      builder.addWarning('drawImageNine is not recorded');
 
   @override
   void drawPicture(ui.Picture picture) =>
-      _warnings.add('drawPicture is not recorded');
+      builder.addWarning('drawPicture is not recorded');
 
   @override
   void drawVertices(ui.Vertices vertices, BlendMode blendMode, Paint paint) =>
-      _warnings.add('drawVertices is not recorded');
+      builder.addWarning('drawVertices is not recorded');
 
   @override
   void drawAtlas(
@@ -534,7 +419,7 @@ class DisplayListCanvas implements Canvas {
     BlendMode? blendMode,
     Rect? cullRect,
     Paint paint,
-  ) => _warnings.add('drawAtlas is not recorded');
+  ) => builder.addWarning('drawAtlas is not recorded');
 
   @override
   void drawRawAtlas(
@@ -545,7 +430,7 @@ class DisplayListCanvas implements Canvas {
     BlendMode? blendMode,
     Rect? cullRect,
     Paint paint,
-  ) => _warnings.add('drawRawAtlas is not recorded');
+  ) => builder.addWarning('drawRawAtlas is not recorded');
 
   @override
   void drawShadow(
@@ -553,13 +438,15 @@ class DisplayListCanvas implements Canvas {
     Color color,
     double elevation,
     bool transparentOccluder,
-  ) => _warnings.add('drawShadow is not recorded');
+  ) => builder.addWarning('drawShadow is not recorded');
 
   /// Members added to `Canvas` after this class was written (for example
   /// `drawRSuperellipse`) are reported instead of breaking the build.
   @override
   dynamic noSuchMethod(Invocation invocation) {
-    _warnings.add('Canvas.${invocation.memberName.toString()} is not recorded');
+    builder.addWarning(
+      'Canvas.${invocation.memberName.toString()} is not recorded',
+    );
     return null;
   }
 
@@ -591,7 +478,7 @@ class DisplayListCanvas implements Canvas {
       } else {
         // Placeholders (WidgetSpan) take one code unit and draw nothing here.
         index += 1;
-        _warnings.add('A non-text InlineSpan is not recorded');
+        builder.addWarning('A non-text InlineSpan is not recorded');
       }
     }
 
@@ -684,19 +571,13 @@ class DisplayListCanvas implements Canvas {
           final name = runText.length <= 2 && glyphName != null
               ? glyphName
               : glyphNameOf?.call(cp);
-          _add(
-            core.DlGlyph(
-              name: name,
-              codepoint: cp,
-              fontFamily: family,
-              fontSize: fontSize,
-              origin: core.Offset2D(x, oy),
-              color: color,
-              inkBounds: _glyphInk(family, cp, fontSize, x, oy),
-              transform: _t,
-              clip: _top.clip,
-              element: _element,
-            ),
+          builder.drawGlyph(
+            name: name,
+            codepoint: cp,
+            fontFamily: family,
+            fontSize: fontSize,
+            origin: core.Offset2D(x, oy),
+            color: color,
           );
         }
         continue;
@@ -706,48 +587,21 @@ class DisplayListCanvas implements Canvas {
       final top = line == null ? oy - fontSize : oy - line.ascent;
       final bottom = line == null ? oy : oy + line.descent;
       final right = offset.dx + run.rs.reduce(math.max);
-      _add(
-        core.DlText(
-          text: runText,
-          fontFamily: family,
-          fontFallback: fallback,
-          fontSize: fontSize,
-          fontWeight: style.fontWeight?.value ?? 400,
-          italic: style.fontStyle == FontStyle.italic,
-          letterSpacing: style.letterSpacing ?? 0,
-          color: color,
-          origin: core.Offset2D(ox, oy),
-          charX: xs,
-          width: right - ox,
-          box: _t.applyRect(core.Rect2D.fromLTRB(ox, top, right, bottom)),
-          transform: _t,
-          clip: _top.clip,
-          element: _element,
-        ),
+      builder.drawText(
+        text: runText,
+        fontFamily: family,
+        fontFallback: fallback,
+        fontSize: fontSize,
+        fontWeight: style.fontWeight?.value ?? 400,
+        italic: style.fontStyle == FontStyle.italic,
+        letterSpacing: style.letterSpacing ?? 0,
+        color: color,
+        origin: core.Offset2D(ox, oy),
+        charX: xs,
+        width: right - ox,
+        box: core.Rect2D.fromLTRB(ox, top, right, bottom),
       );
     }
-  }
-
-  core.Rect2D? _glyphInk(
-    String family,
-    int codepoint,
-    double fontSize,
-    double x,
-    double baselineY,
-  ) {
-    final font = fonts?.resolve(family);
-    if (font == null) return null;
-    final box = font.outlineForCodepoint(codepoint)?.controlBox;
-    if (box == null) return null;
-    final s = fontSize / font.unitsPerEm;
-    return _t.applyRect(
-      core.Rect2D.fromLTRB(
-        x + box[0] * s,
-        baselineY - box[3] * s,
-        x + box[2] * s,
-        baselineY - box[1] * s,
-      ),
-    );
   }
 
   // ---------------------------------------------------------------------------
@@ -818,13 +672,6 @@ class DisplayListCanvas implements Canvas {
     }
     return core.DlPath(segs, evenOdd: path.fillType == PathFillType.evenOdd);
   }
-}
-
-class _State {
-  core.Affine2D transform;
-  int clip;
-  _State(this.transform, this.clip);
-  _State copy() => _State(transform, clip);
 }
 
 /// Appends cubic arcs for an ellipse arc inscribed in [rect], from
