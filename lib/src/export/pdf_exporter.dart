@@ -162,9 +162,11 @@ class PdfExporter {
   /// slurs are paths; glyphs and words are text in embedded font subsets
   /// (Bravura is embedded as a CFF subset under the SIL OFL), so titles and
   /// lyrics can be selected and searched, and the page scales without loss.
-  /// Text faces are embedded when [textFonts] holds their bytes under the
-  /// family the score uses; other text falls back to a standard PDF font
-  /// (Times or Helvetica). [quality] does not apply to vector pages.
+  /// Text is embedded in the bundled Edwin (the face the layout measures it
+  /// in), or in a face of [textFonts] (family name -> bytes) when the score
+  /// names that family; text in a family that is neither falls back to a
+  /// standard PDF font (Times or Helvetica). [quality] does not apply to
+  /// vector pages.
   Future<Uint8List> exportPages({
     PageFormat format = const PageFormat(),
     bool vector = false,

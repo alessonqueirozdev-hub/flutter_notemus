@@ -617,7 +617,12 @@ class _PageContent {
   void _text(DlText r) {
     _alpha(r.color);
     _fillColor(r.color);
-    final font = doc.w.fonts.resolve(r.fontFamily, r.fontFallback);
+    final font = doc.w.fonts.resolve(
+      r.fontFamily,
+      r.fontFallback,
+      r.fontWeight,
+      r.italic,
+    );
     final runes = <(int, int)>[]; // (code point, utf16 index)
     final units = r.text.codeUnits;
     for (var i = 0; i < units.length; i++) {

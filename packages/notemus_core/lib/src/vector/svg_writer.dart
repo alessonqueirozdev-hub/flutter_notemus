@@ -403,7 +403,12 @@ class _SvgDocument {
     final origin = baked
         ? Offset2D(r.origin.dx + t.e, r.origin.dy + t.f)
         : r.origin;
-    final font = w.fonts.resolve(r.fontFamily, r.fontFallback);
+    final font = w.fonts.resolve(
+      r.fontFamily,
+      r.fontFallback,
+      r.fontWeight,
+      r.italic,
+    );
     final charX = r.charX;
     final synth = font == null
         ? SyntheticStyle.none
