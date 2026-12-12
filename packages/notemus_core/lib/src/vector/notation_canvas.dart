@@ -71,6 +71,15 @@ abstract interface class NotationCanvas {
   /// Fills or strokes a circle.
   void drawCircle(Offset2D center, double radius, DlPaint paint);
 
+  /// Fills or strokes [rect] with every corner rounded by an ellipse of radii
+  /// [radiusX] and [radiusY].
+  void drawRoundRect(
+    Rect2D rect,
+    double radiusX,
+    double radiusY,
+    DlPaint paint,
+  );
+
   /// Fills or strokes [path].
   void drawPath(DlPath path, DlPaint paint);
 
@@ -341,6 +350,28 @@ class DisplayListBuilder implements NotationCanvas {
       center.dy + radius,
     ),
     paint,
+  );
+
+  @override
+  void drawRoundRect(
+    Rect2D rect,
+    double radiusX,
+    double radiusY,
+    DlPaint paint,
+  ) => addPath(
+    DlPath.roundedRect(
+      rect,
+      tlx: radiusX,
+      tly: radiusY,
+      trx: radiusX,
+      tryy: radiusY,
+      brx: radiusX,
+      bry: radiusY,
+      blx: radiusX,
+      bly: radiusY,
+    ),
+    paint,
+    approximated: false,
   );
 
   @override

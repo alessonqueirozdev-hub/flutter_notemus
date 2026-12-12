@@ -159,6 +159,10 @@ export 'src/rendering/painting/articulation_painter.dart'
     show ArticulationPainter, GlyphDrawn;
 export 'src/rendering/painting/breath_painter.dart' show BreathPainter;
 export 'src/rendering/painting/rest_painter.dart' show RestPainter;
+export 'src/rendering/painting/ornament_painter.dart' show OrnamentPainter;
+export 'src/rendering/stem_decision.dart' show stemVoiceFor;
+export 'src/rendering/painting/tuplet_bracket_painter.dart'
+    show TupletBracketPainter, TupletBeamLine;
 export 'src/vector/font/font_subsetter.dart' show FontSubset;
 export 'src/vector/font/sfnt_font.dart'
     show SfntFont, GlyphOutline, FontFormatException, SyntheticStyle;
