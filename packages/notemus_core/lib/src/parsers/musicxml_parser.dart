@@ -158,7 +158,10 @@ class MusicXMLParser {
   }) => decodeMusicXmlBytes(bytes, limits: limits);
 
   /// Converts a [Staff] for MusicXML partwise.
-  static String staffToMusicXML(Staff staff) {
+  static String staffToMusicXML(Staff staff) =>
+      _withLyricExtends([staff], () => _staffToMusicXML(staff));
+
+  static String _staffToMusicXML(Staff staff) {
     final builder = XmlBuilder();
     builder.processing('xml', 'version="1.0" encoding="UTF-8"');
     builder.element(
@@ -217,7 +220,11 @@ class MusicXMLParser {
   /// single anonymous part called `Music`. A conductor score could therefore be
   /// IMPORTED with its groups and labels and never written back out — the
   /// round trip was structurally impossible, not merely lossy.
-  static String scoreToMusicXML(Score score) {
+  static String scoreToMusicXML(Score score) => _withLyricExtends([
+    for (final group in score.staffGroups) ...group.staves,
+  ], () => _scoreToMusicXML(score));
+
+  static String _scoreToMusicXML(Score score) {
     final builder = XmlBuilder();
     builder.processing('xml', 'version="1.0" encoding="UTF-8"');
 
@@ -460,7 +467,10 @@ class MusicXMLParser {
     }
   }
 
-  static String mergeStaffs(List<Staff> staffs) {
+  static String mergeStaffs(List<Staff> staffs) =>
+      _withLyricExtends(staffs, () => _mergeStaffs(staffs));
+
+  static String _mergeStaffs(List<Staff> staffs) {
     if (staffs.isEmpty) return '';
 
     final builder = XmlBuilder();
@@ -520,6 +530,133 @@ class MusicXMLParser {
       },
     );
     return builder.buildDocument().toXmlString(pretty: true);
+  }
+}
+
+/// The `<extend>` each note's lyric verses get in the export being written:
+/// note → verse index → `start` (on the held syllable) or `stop` (on the
+/// last note of the melisma). Set by [_withLyricExtends] for one export.
+Map<Note, Map<int, String>>? _lyricExtends;
+
+T _withLyricExtends<T>(Iterable<Staff> staves, T Function() body) {
+  final previous = _lyricExtends;
+  _lyricExtends = _melismaExtends(staves);
+  try {
+    return body();
+  } finally {
+    _lyricExtends = previous;
+  }
+}
+
+/// The melismas the renderer draws (`StaffRenderer._renderMelismaLines`),
+/// as MusicXML `<extend>`: a single or terminal syllable followed, in its
+/// voice, by notes with no syllable on that verse holds over them until the
+/// next syllable or rest. Without `<extend>` the export lost the line the
+/// screen shows, and MuseScore draws no melisma line without it. Grace notes
+/// do not extend it; chords neither extend nor end it (the renderer reads
+/// single notes only).
+Map<Note, Map<int, String>> _melismaExtends(Iterable<Staff> staves) {
+  final out = Map<Note, Map<int, String>>.identity();
+  for (final staff in staves) {
+    final byVoice = <int, List<MusicalElement>>{};
+    void add(int voice, Iterable<MusicalElement> elements) {
+      final list = byVoice.putIfAbsent(voice, () => []);
+      for (final e in elements) {
+        if (e is Tuplet) {
+          list.addAll(e.elements);
+        } else {
+          list.add(e);
+        }
+      }
+    }
+
+    for (final measure in staff.measures) {
+      if (measure is MultiVoiceMeasure) {
+        for (final voice in measure.sortedVoices) {
+          add(voice.number, voice.elements);
+        }
+      } else {
+        add(1, measure.elements);
+      }
+    }
+    for (final sequence in byVoice.values) {
+      var verses = 0;
+      for (final e in sequence) {
+        if (e is Note && (e.syllables?.length ?? 0) > verses) {
+          verses = e.syllables!.length;
+        }
+      }
+      for (var v = 0; v < verses; v++) {
+        Note? held;
+        Note? last;
+        void flush() {
+          if (held != null && last != null) {
+            (out[held!] ??= {})[v] = 'start';
+            (out[last!] ??= {})[v] = 'stop';
+          }
+          held = null;
+          last = null;
+        }
+
+        for (final e in sequence) {
+          if (e is Note) {
+            if (e.isGraceNote) continue;
+            final syls = e.syllables;
+            final syl = syls != null && v < syls.length ? syls[v] : null;
+            if (syl != null && syl.text.isNotEmpty) {
+              flush();
+              if (syl.type == SyllableType.single ||
+                  syl.type == SyllableType.terminal) {
+                held = e;
+              }
+            } else if (held != null) {
+              last = e;
+            }
+          } else if (e is Rest) {
+            flush();
+          }
+        }
+        flush();
+      }
+    }
+  }
+  return out;
+}
+
+/// Writes the `(syllabic, text)` parts of [syl]: one pair, or several with
+/// `<elision>` between them when [Syllable.elisionMark] joins them.
+void _buildSyllableTextXml(XmlBuilder builder, Syllable syl) {
+  final parts = syl.text
+      .split(Syllable.elisionMark)
+      .where((p) => p.isNotEmpty)
+      .toList();
+  if (parts.length < 2) {
+    builder.element('syllabic', nest: _syllabicToString(syl.type));
+    builder.element('text', nest: syl.text);
+    return;
+  }
+  final hyphenBefore = switch (syl.type) {
+    SyllableType.middle || SyllableType.terminal || SyllableType.hyphen => true,
+    _ => false,
+  };
+  final hyphenAfter = switch (syl.type) {
+    SyllableType.initial || SyllableType.middle || SyllableType.hyphen => true,
+    _ => false,
+  };
+  for (var i = 0; i < parts.length; i++) {
+    if (i > 0) builder.element('elision', nest: Syllable.elisionMark);
+    final before = i == 0 && hyphenBefore;
+    final after = i == parts.length - 1 && hyphenAfter;
+    builder.element(
+      'syllabic',
+      nest: switch ((before, after)) {
+        (false, false) => 'single',
+        (false, true) => 'begin',
+        (true, true) => 'middle',
+        (true, false) => 'end',
+      },
+    );
+    builder.element('text', nest: parts[i]);
   }
 }
 
@@ -1560,21 +1697,35 @@ void _buildNoteXml(
           },
         );
       }
-      // Lyric verses (one <lyric> per syllable, numbered by verse).
+      // Lyric verses (one <lyric> per syllable, numbered by verse), with the
+      // melisma `<extend>` the renderer draws; a note held under a melisma
+      // carries only `<extend type="stop"/>` at its end.
       final syllables = note.syllables;
-      if (syllables != null) {
-        for (var v = 0; v < syllables.length; v++) {
-          final syl = syllables[v];
-          if (syl.text.isEmpty) continue;
-          builder.element(
-            'lyric',
-            nest: () {
-              builder.attribute('number', '${v + 1}');
-              builder.element('syllabic', nest: _syllabicToString(syl.type));
-              builder.element('text', nest: syl.text);
-            },
-          );
-        }
+      final extendsOf = _lyricExtends?[note];
+      var verseCount = syllables?.length ?? 0;
+      for (final v in extendsOf?.keys ?? const <int>[]) {
+        if (v + 1 > verseCount) verseCount = v + 1;
+      }
+      for (var v = 0; v < verseCount; v++) {
+        final syl = syllables != null && v < syllables.length
+            ? syllables[v]
+            : null;
+        final hasText = syl != null && syl.text.isNotEmpty;
+        final extend = extendsOf?[v];
+        if (!hasText && extend == null) continue;
+        builder.element(
+          'lyric',
+          nest: () {
+            builder.attribute('number', '${v + 1}');
+            if (hasText) _buildSyllableTextXml(builder, syl);
+            if (extend != null) {
+              builder.element(
+                'extend',
+                nest: () => builder.attribute('type', extend),
+              );
+            }
+          },
+        );
       }
     },
   );

@@ -4515,26 +4515,79 @@ RepeatMark? _meiRepeatMark(XmlElement element) {
 /// Parses MusicXML `<lyric number="N">` children of a note into one [Syllable]
 /// per verse (ordered by `@number`). `<syllabic>` (single/begin/middle/end)
 /// maps to the syllable connection type; the text comes from `<text>`.
+///
+/// An elision (two syllables on one note: `<text>`nha, `<elision/>`, then
+/// `<syllabic>`begin and `<text>`a) becomes ONE syllable joined by
+/// [Syllable.elisionMark], "nha‿a": only the first `<text>` used to be read,
+/// so the second vowel vanished. Its type takes the hyphen before from the
+/// first part and the hyphen after from the last.
+///
+/// Verses keep their number: a note whose verse 1 is only an `<extend>` (a
+/// melisma) and whose verse 2 has text gets an empty verse-1 placeholder, so
+/// verse 2 is not drawn on the first lyric line.
 List<Syllable>? _parseMusicXmlLyrics(XmlElement noteElement) {
   final lyrics = noteElement.findElements('lyric').toList();
   if (lyrics.isEmpty) return null;
-  lyrics.sort((a, b) {
-    final na = int.tryParse(a.getAttribute('number') ?? '') ?? 0;
-    final nb = int.tryParse(b.getAttribute('number') ?? '') ?? 0;
-    return na.compareTo(nb);
-  });
-  final result = <Syllable>[];
-  for (final lyric in lyrics) {
-    final text = _childText(lyric, 'text');
-    if (text == null || text.trim().isEmpty) continue;
-    result.add(
-      Syllable(
-        text: text.trim(),
-        type: _musicXmlSyllabicType(_childText(lyric, 'syllabic')),
-      ),
+  final numbers = [
+    for (final l in lyrics) int.tryParse(l.getAttribute('number') ?? ''),
+  ];
+  final numbered = numbers.every((n) => n != null && n >= 1 && n <= 64);
+  final order = List<int>.generate(lyrics.length, (i) => i)
+    ..sort((a, b) => (numbers[a] ?? 0).compareTo(numbers[b] ?? 0));
+  final byVerse = <int, Syllable>{};
+  var next = 0;
+  for (final i in order) {
+    final syllable = _musicXmlLyricSyllable(lyrics[i]);
+    final verse = numbered ? numbers[i]! - 1 : next;
+    if (syllable == null) continue;
+    next = verse + 1;
+    byVerse.putIfAbsent(verse, () => syllable);
+  }
+  if (byVerse.isEmpty) return null;
+  final last = byVerse.keys.reduce((a, b) => a > b ? a : b);
+  return [
+    for (var v = 0; v <= last; v++) byVerse[v] ?? const Syllable(text: ''),
+  ];
+}
+
+/// One `<lyric>`: its `(syllabic?, text)` parts, joined by
+/// [Syllable.elisionMark] where `<elision>` separates them. Null when it has
+/// no text (an `<extend>`-only lyric, humming, laughing).
+Syllable? _musicXmlLyricSyllable(XmlElement lyric) {
+  final parts = <({String? syllabic, String text})>[];
+  String? syllabic;
+  for (final child in lyric.childElements) {
+    switch (child.name.local) {
+      case 'syllabic':
+        syllabic = child.innerText.trim();
+      case 'text':
+        final t = child.innerText.trim();
+        if (t.isNotEmpty) parts.add((syllabic: syllabic, text: t));
+        syllabic = null;
+    }
+  }
+  if (parts.isEmpty) return null;
+  if (parts.length == 1) {
+    return Syllable(
+      text: parts.single.text,
+      type: _musicXmlSyllabicType(parts.single.syllabic),
     );
   }
-  return result.isEmpty ? null : result;
+  final first = _musicXmlSyllabicType(parts.first.syllabic);
+  final lastType = _musicXmlSyllabicType(parts.last.syllabic);
+  final hyphenBefore =
+      first == SyllableType.middle || first == SyllableType.terminal;
+  final hyphenAfter =
+      lastType == SyllableType.initial || lastType == SyllableType.middle;
+  return Syllable(
+    text: parts.map((p) => p.text).join(Syllable.elisionMark),
+    type: switch ((hyphenBefore, hyphenAfter)) {
+      (false, false) => SyllableType.single,
+      (false, true) => SyllableType.initial,
+      (true, true) => SyllableType.middle,
+      (true, false) => SyllableType.terminal,
+    },
+  );
 }
 
 SyllableType _musicXmlSyllabicType(String? syllabic) {
