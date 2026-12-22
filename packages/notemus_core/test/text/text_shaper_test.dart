@@ -118,4 +118,18 @@ void main() {
       const ApproximateTextMeasurer().measureWidth('nnn', fontSize: 20),
     );
   }, skip: skip);
+
+  test('letter spacing turns the optional ligatures off', () {
+    final tight = TextShaper.shape('fi', [
+      font,
+    ], const TextLayoutStyle(fontSize: 20));
+    if (tight.glyphs.length != 1) {
+      markTestSkipped('the host face has no fi ligature');
+      return;
+    }
+    final spaced = TextShaper.shape('fi', [
+      font,
+    ], const TextLayoutStyle(fontSize: 20, letterSpacing: 1));
+    expect(spaced.glyphs, hasLength(2));
+  }, skip: skip);
 }

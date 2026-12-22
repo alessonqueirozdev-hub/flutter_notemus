@@ -127,6 +127,8 @@ export 'src/text/glyph_measurer.dart' show GlyphMeasure, SfntGlyphMeasurer;
 export 'src/text/sfnt_text_measurer.dart'
     show SfntTextMeasurer, kNotemusTextFamilies;
 export 'src/text/text_fonts.dart' show TextFontCollection, TextFontFamily;
+export 'src/text/text_face.dart'
+    show TextFace, TextRun, TextRunLine, TextRunStyle, SfntTextFace;
 export 'src/text/text_shaper.dart'
     show
         AdvanceScaling,
@@ -160,6 +162,8 @@ export 'src/rendering/painting/articulation_painter.dart'
 export 'src/rendering/painting/breath_painter.dart' show BreathPainter;
 export 'src/rendering/painting/rest_painter.dart' show RestPainter;
 export 'src/rendering/painting/ornament_painter.dart' show OrnamentPainter;
+export 'src/rendering/painting/lyric_painter.dart'
+    show LyricPainter, LyricPlacement;
 export 'src/rendering/smufl_positioning_engine.dart'
     show SMuFLPositioningEngine;
 export 'src/rendering/painting/note_primitives_painter.dart'

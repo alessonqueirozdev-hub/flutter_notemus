@@ -59,6 +59,10 @@ const List<String> kDefaultGsubFeatures = [
   'liga',
 ];
 
+/// [kDefaultGsubFeatures] without the optional ligatures (`clig`, `liga`):
+/// what a shaper applies to letter-spaced text.
+const List<String> kSpacedGsubFeatures = ['ccmp', 'locl', 'rlig'];
+
 /// The GPOS features read by default: pair kerning only.
 const List<String> kDefaultGposFeatures = ['kern'];
 
