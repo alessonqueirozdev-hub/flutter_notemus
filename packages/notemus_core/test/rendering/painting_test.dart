@@ -630,4 +630,145 @@ void main() {
       expect(notes.stemUpFor(b4, -2, 2), isFalse);
     });
   });
+
+  group('chords', () {
+    late ChordPainter chords;
+    setUpAll(() {
+      final engine = SMuFLPositioningEngine(metadataLoader: face.metrics);
+      chords = ChordPainter(
+        face: face,
+        positioningEngine: engine,
+        staffSpace: ss,
+        glyphSize: 4 * ss,
+        staffMiddleY: 100,
+        noteheadColor: _black,
+        accidentalColor: _black,
+        stemColor: _black,
+        stemThickness: 1.5,
+        ledgerLines: LedgerLinePainter(
+          face: face,
+          staffSpace: ss,
+          staffMiddleY: 100,
+          color: _black,
+        ),
+        accidentals: AccidentalPainter(
+          face: face,
+          positioningEngine: engine,
+          staffSpace: ss,
+          glyphSize: 4 * ss,
+          color: _black,
+        ),
+        flags: FlagPainter(
+          face: face,
+          positioningEngine: engine,
+          staffSpace: ss,
+          glyphSize: 4 * ss,
+          color: _black,
+        ),
+        dots: AugmentationDotPainter(
+          face: face,
+          staffSpace: ss,
+          glyphSize: 4 * ss,
+          staffMiddleY: 100,
+          color: _black,
+        ),
+        articulations: ArticulationPainter(
+          face: face,
+          staffSpace: ss,
+          glyphSize: 4 * ss,
+          color: _black,
+        ),
+        ornaments: OrnamentPainter(
+          face: face,
+          staffSpace: ss,
+          glyphSize: 4 * ss,
+          color: _black,
+          staffMiddleY: 100,
+        ),
+      );
+    });
+
+    Note n(String step, int octave, {double alter = 0}) => Note(
+      pitch: Pitch(step: step, octave: octave, alter: alter),
+      duration: const Duration(DurationType.eighth, dots: 1),
+    );
+
+    test('a dotted eighth chord with a second and a ledger line, in pure '
+        'Dart', () {
+      final b = DisplayListBuilder(size: const Size2D(300, 200));
+      double? dynamicX;
+      Note? lyricNote;
+      final top = Note(
+        pitch: const Pitch(step: 'C', octave: 6, alter: 1),
+        duration: const Duration(DurationType.eighth, dots: 1),
+        syllables: [Syllable(text: 'la', type: SyllableType.single)],
+      );
+      chords.paint(
+        b,
+        Chord(
+          notes: [n('F', 4, alter: 1), n('G', 4), top],
+          duration: const Duration(DurationType.eighth, dots: 1),
+          articulations: const [ArticulationType.accent],
+          dynamic: Dynamic(type: DynamicType.forte),
+        ),
+        const Offset2D(100, 0),
+        Clef(clefType: ClefType.treble),
+        paintDynamic: (x) => dynamicX = x,
+        paintLyrics: (note, x) => lyricNote = note,
+      );
+      final list = b.finish();
+      final glyphs = list.commands.whereType<DlGlyph>().toList();
+      int count(String name) => glyphs.where((g) => g.name == name).length;
+      expect(count('accidentalSharp'), 2);
+      expect(count('noteheadBlack'), 3);
+      // One dot per notehead: F4 in its own space, G4 (on a line) in the
+      // space above it, C6 in the space above its ledger line.
+      expect(count('augmentationDot'), 3);
+      expect(glyphs.where((g) => (g.name ?? '').startsWith('flag')), hasLength(1));
+      expect(glyphs.where((g) => (g.name ?? '').startsWith('artic')), hasLength(1));
+      // C6: two ledger lines above the staff; then the one stem.
+      expect(list.commands.whereType<DlLine>(), hasLength(3));
+      // The second: F4 and G4 sit on either side of the stem.
+      final heads = glyphs.where((g) => g.name == 'noteheadBlack').toList();
+      expect(heads.map((g) => g.origin.dx).toSet(), hasLength(2));
+      // Stem down, so the displaced notehead of the second goes left: the
+      // chord's centre is between the two columns of noteheads.
+      expect(dynamicX, inInclusiveRange(90, 110));
+      expect(lyricNote, same(top));
+    });
+
+    test('a beamed caller suppresses the stem and the flag', () {
+      final b = DisplayListBuilder(size: const Size2D(300, 200));
+      final chord = Chord(
+        notes: [n('C', 4), n('E', 4), n('G', 4)],
+        duration: const Duration(DurationType.eighth),
+      );
+      chords.paint(
+        b,
+        chord,
+        const Offset2D(100, 0),
+        Clef(clefType: ClefType.treble),
+        suppressStem: true,
+      );
+      final list = b.finish();
+      // C4's ledger line only.
+      expect(list.commands.whereType<DlLine>(), hasLength(1));
+      expect(
+        list.commands.whereType<DlGlyph>().where(
+          (g) => (g.name ?? '').startsWith('flag'),
+        ),
+        isEmpty,
+      );
+      final anchor = chords.stemAnchor(
+        chord,
+        const Offset2D(100, 0),
+        Clef(clefType: ClefType.treble),
+        stemUp: false,
+      )!;
+      // Stem down: it starts on the top notehead (G4) and the beam must
+      // clear the bottom one (C4).
+      expect(anchor.farY, greaterThan(anchor.nearY));
+      expect(anchor.farY, 100 + 6 * ss / 2);
+    });
+  });
 }
