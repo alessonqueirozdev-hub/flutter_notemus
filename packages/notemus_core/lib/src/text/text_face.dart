@@ -78,7 +78,8 @@ class TextRun {
   /// Height of the line.
   final double height;
 
-  /// Distance from the top of the line to the baseline.
+  /// Distance from the top of the line to the baseline, the line height
+  /// already rounded (what a laid-out line's metrics report).
   final double baseline;
 
   /// Ascent of the line above the baseline.
@@ -166,7 +167,14 @@ class SfntTextFace implements TextFace {
       style: style,
       width: shaped.width,
       height: shaped.height,
-      baseline: shaped.alphabeticBaseline,
+      // The line's baseline, as a laid-out line reports it: the line height
+      // is rounded to a whole pixel and the whole difference goes above the
+      // baseline (measured on Flutter's engine: at 13.7 px and height 1.0,
+      // 13.7 rounds to 14 and the baseline sits 0.3 px lower than
+      // `ascent + leading / 2`).
+      baseline:
+          shaped.alphabeticBaseline +
+          (shaped.height - (shaped.ascent + shaped.descent + shaped.leading)),
       ascent: shaped.ascent,
       descent: shaped.descent,
       charLeft: left,

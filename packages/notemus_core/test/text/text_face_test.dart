@@ -39,7 +39,20 @@ void main() {
     }
     expect(run.charRight.last, closeTo(run.width, 1e-9));
     expect(run.height, 20);
-    expect(run.baseline, closeTo(run.ascent, 1e-9));
+    // The rounding of the line height goes above the baseline.
+    final shaped = TextShaper.shape(
+      'Allegro',
+      face.fonts.resolve(const ['Body']),
+      const TextLayoutStyle(fontSize: 20, height: 1.0),
+    );
+    expect(
+      run.baseline,
+      closeTo(
+        shaped.alphabeticBaseline +
+            (shaped.height - (shaped.ascent + shaped.descent)),
+        1e-9,
+      ),
+    );
   }, skip: skip);
 
   test('a run is recorded at its first box, on its baseline', () {

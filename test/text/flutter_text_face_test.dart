@@ -142,8 +142,15 @@ void main() {
           lessThan(tolerance),
           reason: '"$s" ${runStyle.fontSize}',
         );
-        expect((engine.baseline - dart.baseline).abs(), lessThan(tolerance));
-        expect(engine.height, dart.height);
+        final key =
+            '"$s" ${runStyle.fontSize} w${runStyle.fontWeight} '
+            'i${runStyle.italic} ls${runStyle.letterSpacing}';
+        expect(
+          (engine.baseline - dart.baseline).abs(),
+          lessThan(tolerance),
+          reason: 'baseline $key: ${engine.baseline} vs ${dart.baseline}',
+        );
+        expect(engine.height, dart.height, reason: 'height $key');
       }
     }
     // ignore: avoid_print

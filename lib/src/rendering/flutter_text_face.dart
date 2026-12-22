@@ -53,9 +53,11 @@ class FlutterTextFace implements core.TextFace {
             letterSpacing: style.letterSpacing,
             height: style.height,
             color: Color(style.color),
-          ).withMusicTextFallback();
+          );
     final painter = TextPainter(
-      text: TextSpan(text: text, style: textStyle),
+      // A style that already carries the chain (every style a painter hands
+      // over) comes back unchanged.
+      text: TextSpan(text: text, style: textStyle.withMusicTextFallback()),
       textDirection: TextDirection.ltr,
     )..layout();
     return runOf(painter, style);
