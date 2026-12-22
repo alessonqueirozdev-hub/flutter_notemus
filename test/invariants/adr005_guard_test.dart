@@ -249,10 +249,11 @@ const List<_Allowed> _allowList = <_Allowed>[
         'note.beam == null" is the conjunction of the two.',
   ),
   _Allowed(
-    'lib/src/rendering/renderers/chord_renderer.dart',
+    'packages/notemus_core/lib/src/rendering/painting/chord_painter.dart',
     r'chord\.beam == null',
     1,
-    'The authors hint is the ONLY beam information a Chord has: both engine '
+    'ChordPainter.paint (what ChordRenderer drew until ADR-006 moved it to the '
+        'core). The authors hint is the ONLY beam information a Chord has: both engine '
         'maps are Map<Note, BeamType> and BeamGrouper groups Notes only, so no '
         'Chord ever appears in either. The engine-driven case arrives as '
         'suppressStem / suppressFlag from TupletRenderer instead.',

@@ -6,6 +6,20 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — chords are assembled by the core
+
+- A chord (its accidental columns, noteheads displaced across a second, ledger
+  lines, dots, stem and flag, articulations, ornaments) is assembled by the
+  core's `ChordPainter` from the same `ChordGeometry` the layout reserved
+  space with. `ChordRenderer` keeps its API (`render` with `suppressStem`,
+  `suppressFlag` and `stemEndY`, `chordStemAnchor`, the `ChordLayout`
+  statics), registers every glyph for collisions as before, and draws the
+  chord's dynamic and lyrics through hooks. The corpus, plus a staff of
+  chords (seconds both ways, stacked and cautionary accidentals, ledger lines,
+  dots on lines and spaces, voices, articulations, an arpeggio, a hand-beamed
+  run and a beamed tuplet of chords), records a byte-identical display list,
+  paints pixel-identical pictures, and matches the Linux goldens.
+
 ### Changed — notes are assembled by the core
 
 - A note (its ledger lines, accidental, notehead, stem, flag or tremolo,

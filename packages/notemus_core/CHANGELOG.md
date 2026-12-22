@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — chord painter (ADR-006, step 3)
+
+- `ChordPainter`: a whole chord on a `NotationCanvas` from its
+  `ChordGeometry`, with the beamed-chord controls (`suppressStem`,
+  `suppressFlag`, `stemEndY`, `stemAnchor`) and hooks for the glyphs it
+  draws, its dynamic and its lyrics.
+- `AugmentationDotPainter.paintDots`: dots for one notehead of a chord.
+
 ### Added — note painter (ADR-006, step 3)
 
 - `NotePainter`: a whole note on a `NotationCanvas` (ledger lines,
