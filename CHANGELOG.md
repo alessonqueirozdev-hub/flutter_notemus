@@ -6,6 +6,17 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — lyric syllables draw from the core
+
+- Lyric syllables are laid out by a `TextFace` and placed by the core's
+  `LyricPainter`; `LyricLayout` is the core's `LyricPlacement` on this
+  package's `PositionedElement`. On screen the face is the engine's own
+  (`FlutterTextFace`: a `TextPainter`, painted as it is, every character's
+  box read back the way a recording reads it), so the corpus and a staff of
+  lyrics (two verses, italics, hyphens, accented letters) record a
+  byte-identical display list and paint pixel-identical pictures. Step 3 of
+  ADR-006, continued: text in the core.
+
 ### Changed — note primitives draw from the core
 
 - Stems, flags, augmentation dots, ledger lines and accidentals (with their

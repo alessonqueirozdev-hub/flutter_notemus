@@ -6,6 +6,18 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — text for score painters (ADR-006, step 3)
+
+- `TextFace`, `TextRun`, `TextRunStyle`: one line of text laid out with the
+  x of every character, its width, height and line metrics. `SfntTextFace`
+  lays it out in pure Dart over `TextShaper` and a `TextFontCollection`; the
+  Flutter package's face is the engine's, so the same interface gives the
+  same positions on both sides (measured within 0.001 px on Linux).
+- `NotationCanvas.drawTextRun`, recording a run at its first character's
+  box, on its baseline, as a recorder reads a laid-out line.
+- `LyricPlacement` (where the lyric line goes) and `LyricPainter` (a
+  syllable centred on its note).
+
 ### Added — note primitive painters (ADR-006, step 3)
 
 - `StemPainter`, `FlagPainter`, `AugmentationDotPainter`,
