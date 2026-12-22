@@ -59,7 +59,15 @@ enum SyllableType {
 /// Syllable(text: 'ta', type: SyllableType.terminal)  // "-ta"
 /// ```
 class Syllable {
-  /// Text of the syllable.
+  /// The undertie (U+203F) that joins two syllables sung on one note (an
+  /// elision or synalepha, "nha‿a"). It is part of [text]; MusicXML writes
+  /// each side as its own `<text>` with `<elision>` between them.
+  static const String elisionMark = '\u203F';
+
+  /// Text of the syllable. Two syllables sung on one note are joined by
+  /// [elisionMark] ("nha‿a"); [type] then describes the whole: whether a
+  /// hyphen comes from the previous note (the first part's) and whether one
+  /// goes on to the next (the last part's).
   final String text;
 
   /// Type de conexão of the syllable (hifenização).
