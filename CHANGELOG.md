@@ -6,6 +6,18 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Changed — notes are assembled by the core
+
+- A note (its ledger lines, accidental, notehead, stem, flag or tremolo,
+  articulations, ornaments, augmentation dots) is assembled by the core's
+  `NotePainter` in the order `NoteRenderer` drew it; `NoteRenderer` keeps its
+  API, registers every glyph for collisions as before, and still draws the
+  note's dynamic and lyric syllables through hooks the core calls in place.
+  The corpus, plus staves of voices, tremolos, dynamics on notes,
+  articulations, grace notes, beamed notes and whole notes, records a
+  byte-identical display list, paints pixel-identical pictures, and matches
+  the Linux goldens. Step 3 of ADR-006, continued: chords follow.
+
 ### Changed — lyric syllables draw from the core
 
 - Lyric syllables are laid out by a `TextFace` and placed by the core's

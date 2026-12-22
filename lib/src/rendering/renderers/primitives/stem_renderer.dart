@@ -33,6 +33,10 @@ class StemRenderer extends BaseGlyphRenderer {
     color: theme.stemColor.toARGB32(),
   );
 
+  /// The core painter this renderer draws with (for a renderer that
+  /// assembles it with others, such as the note renderer).
+  core.StemPainter get corePainter => _painter;
+
   /// Draws the stem of a note and returns its end (where a flag goes): the
   /// core's [core.StemPainter].
   Offset render(

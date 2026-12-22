@@ -162,6 +162,7 @@ export 'src/rendering/painting/articulation_painter.dart'
 export 'src/rendering/painting/breath_painter.dart' show BreathPainter;
 export 'src/rendering/painting/rest_painter.dart' show RestPainter;
 export 'src/rendering/painting/ornament_painter.dart' show OrnamentPainter;
+export 'src/rendering/painting/note_painter.dart' show NotePainter;
 export 'src/rendering/painting/lyric_painter.dart'
     show LyricPainter, LyricPlacement;
 export 'src/rendering/smufl_positioning_engine.dart'

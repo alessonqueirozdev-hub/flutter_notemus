@@ -46,6 +46,10 @@ class DotRenderer extends BaseGlyphRenderer {
     color: theme.noteheadColor.toARGB32(),
   );
 
+  /// The core painter this renderer draws with (for a renderer that
+  /// assembles it with others, such as the note renderer).
+  core.AugmentationDotPainter get corePainter => _painter;
+
   /// Draws the augmentation dots of [note]: the core's
   /// [core.AugmentationDotPainter].
   void render(

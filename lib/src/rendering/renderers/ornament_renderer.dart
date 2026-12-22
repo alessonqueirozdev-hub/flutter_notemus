@@ -37,9 +37,13 @@ class OrnamentRenderer extends BaseGlyphRenderer {
     stemDirectionOf: (element) => stemDirectionOf?.call(element),
   );
 
+  /// The core painter this renderer draws with (for a renderer that
+  /// assembles it with others, such as the note renderer).
+  core.OrnamentPainter get corePainter => _painter;
+
   /// Every grace note and ornament sign is registered with the collision
   /// detector as before (the arpeggio tiles never were).
-  void _register(core.PlacedGlyph placed, String requested) =>
+  void coreGlyphDrawn(core.PlacedGlyph placed, String requested) =>
       registerPlacedGlyph(
         placed,
         requested,
@@ -61,7 +65,7 @@ class OrnamentRenderer extends BaseGlyphRenderer {
       core.Offset2D(notePos.dx, notePos.dy),
       staffPosition,
       voiceNumber: voiceNumber,
-      onGlyph: _register,
+      onGlyph: coreGlyphDrawn,
     );
   }
 
@@ -88,7 +92,7 @@ class OrnamentRenderer extends BaseGlyphRenderer {
       leadingNoteCenterX: leadingNoteCenterX,
       arpeggioReferenceCenterX: arpeggioReferenceCenterX,
       stemUp: stemUp,
-      onGlyph: _register,
+      onGlyph: coreGlyphDrawn,
     );
   }
 }

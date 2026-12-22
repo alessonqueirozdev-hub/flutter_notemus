@@ -27,6 +27,19 @@ class ArticulationRenderer extends BaseGlyphRenderer {
     color: theme.articulationColor.toARGB32(),
   );
 
+  /// The core painter this renderer draws with (for a renderer that
+  /// assembles it with others, such as the note renderer).
+  core.ArticulationPainter get corePainter => _painter;
+
+  /// Registers an articulation glyph the core drew with the collision
+  /// detector, as [render] does.
+  void coreGlyphDrawn(core.PlacedGlyph placed, String requested) =>
+      registerPlacedGlyph(
+        placed,
+        requested,
+        GlyphDrawOptions.articulationDefault.copyWith(size: glyphSize * 0.8),
+      );
+
   /// Draws [articulations] of the note at [notePos]: the core's
   /// [core.ArticulationPainter], with every glyph registered with the
   /// collision detector as before.
@@ -37,16 +50,12 @@ class ArticulationRenderer extends BaseGlyphRenderer {
     required bool stemUp,
   }) {
     if (articulations.isEmpty) return;
-    final options = GlyphDrawOptions.articulationDefault.copyWith(
-      size: glyphSize * 0.8,
-    );
     _painter.paint(
       notationCanvasOf(canvas),
       articulations,
       core.Offset2D(notePos.dx, notePos.dy),
       stemUp: stemUp,
-      onGlyph: (placed, requested) =>
-          registerPlacedGlyph(placed, requested, options),
+      onGlyph: coreGlyphDrawn,
     );
   }
 

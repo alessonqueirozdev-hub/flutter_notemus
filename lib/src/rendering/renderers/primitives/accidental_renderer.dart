@@ -91,6 +91,15 @@ class AccidentalRenderer extends BaseGlyphRenderer {
     color: (theme.accidentalColor ?? theme.noteheadColor).toARGB32(),
   );
 
+  /// The core painter this renderer draws with (for a renderer that
+  /// assembles it with others, such as the note renderer).
+  core.AccidentalPainter get corePainter => _painter;
+
+  /// Registers a glyph the core drew for this renderer with its collision
+  /// detector, with the options this renderer always drew it with.
+  void coreGlyphDrawn(core.PlacedGlyph placed, String requested) =>
+      registerPlacedGlyph(placed, requested, const GlyphDrawOptions());
+
   /// Draws [glyphName] enclosed by [paren], with the whole group starting at
   /// [leftX] (pixels) on the [y] baseline: the core's
   /// [core.AccidentalPainter.paintDecorated], every glyph registered with the
@@ -133,7 +142,6 @@ class AccidentalRenderer extends BaseGlyphRenderer {
     staffPosition,
     display: display,
     parenthesis: parenthesis,
-    onGlyph: (placed, requested) =>
-        registerPlacedGlyph(placed, requested, const GlyphDrawOptions()),
+    onGlyph: coreGlyphDrawn,
   );
 }
