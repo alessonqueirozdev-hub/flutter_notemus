@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Added — note painter (ADR-006, step 3)
+
+- `NotePainter`: a whole note on a `NotationCanvas` (ledger lines,
+  accidental, notehead, stem, flag or tremolo, articulations, ornaments,
+  augmentation dots), with hooks for the glyphs it draws and for the parts
+  the core does not paint yet (a note's dynamic and lyrics). `beamCountFor`
+  and `stemUpFor` are its helpers.
+
 ### Added — text for score painters (ADR-006, step 3)
 
 - `TextFace`, `TextRun`, `TextRunStyle`: one line of text laid out with the
