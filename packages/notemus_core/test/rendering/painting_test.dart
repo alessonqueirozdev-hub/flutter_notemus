@@ -724,8 +724,14 @@ void main() {
       // One dot per notehead: F4 in its own space, G4 (on a line) in the
       // space above it, C6 in the space above its ledger line.
       expect(count('augmentationDot'), 3);
-      expect(glyphs.where((g) => (g.name ?? '').startsWith('flag')), hasLength(1));
-      expect(glyphs.where((g) => (g.name ?? '').startsWith('artic')), hasLength(1));
+      expect(
+        glyphs.where((g) => (g.name ?? '').startsWith('flag')),
+        hasLength(1),
+      );
+      expect(
+        glyphs.where((g) => (g.name ?? '').startsWith('artic')),
+        hasLength(1),
+      );
       // C6: two ledger lines above the staff; then the one stem.
       expect(list.commands.whereType<DlLine>(), hasLength(3));
       // The second: F4 and G4 sit on either side of the stem.

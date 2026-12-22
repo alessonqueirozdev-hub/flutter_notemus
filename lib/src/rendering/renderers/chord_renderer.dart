@@ -186,8 +186,7 @@ class ChordRenderer extends BaseGlyphRenderer {
     glyphSize: glyphSize,
     staffMiddleY: coordinates.staffBaseline.dy,
     noteheadColor: theme.noteheadColor.toARGB32(),
-    accidentalColor: (theme.accidentalColor ?? theme.noteheadColor)
-        .toARGB32(),
+    accidentalColor: (theme.accidentalColor ?? theme.noteheadColor).toARGB32(),
     stemColor: theme.stemColor.toARGB32(),
     stemThickness: stemThickness,
     showLedgerLines: theme.showLedgerLines,
@@ -242,8 +241,8 @@ class ChordRenderer extends BaseGlyphRenderer {
       suppressFlag: suppressFlag,
       suppressStem: suppressStem,
       stemEndY: stemEndY,
-      paintDynamic: (centerX) => noteRenderer.symbolAndTextRenderer
-          .renderDynamic(
+      paintDynamic: (centerX) =>
+          noteRenderer.symbolAndTextRenderer.renderDynamic(
             canvas,
             chord.dynamic!,
             Offset(centerX, basePosition.dy),
