@@ -264,7 +264,15 @@ class TextShaper {
         i += width;
       }
       final script = _scriptOf(text, run.start, run.end);
-      layout.substitute(buffer, script: script);
+      // Letter spacing turns the optional ligatures off, as CSS asks and
+      // Flutter's engine does ("fi" stays two spaced letters).
+      layout.substitute(
+        buffer,
+        script: script,
+        features: style.letterSpacing == 0
+            ? kDefaultGsubFeatures
+            : kSpacedGsubFeatures,
+      );
       layout.position(buffer, script: script);
       final scale = style.fontSize / run.font.unitsPerEm;
       final freeType = style.advanceScaling == AdvanceScaling.freeType;

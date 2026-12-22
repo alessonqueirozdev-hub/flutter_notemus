@@ -68,6 +68,24 @@ void main() {
     );
   }, skip: skip);
 
+  test('an empty syllable lays out and records nothing', () {
+    final run = face.layout('', style);
+    expect(run.charLeft, isEmpty);
+    expect(run.width, 0);
+    final b = DisplayListBuilder(size: const Size2D(200, 100));
+    LyricPainter(face).paint(b, '', 100, 60, style);
+    expect(b.finish().commands, isEmpty);
+  }, skip: skip);
+
+  test('an elided syllable keeps its undertie as a character', () {
+    final text = 'nha${Syllable.elisionMark}a';
+    final run = face.layout(text, style);
+    expect(run.charLeft, hasLength(text.length));
+    final b = DisplayListBuilder(size: const Size2D(200, 100));
+    LyricPainter(face).paint(b, text, 100, 60, style);
+    expect((b.finish().commands.single as DlText).text, text);
+  }, skip: skip);
+
   test('the lyric line clears the lowest notehead, never rising', () {
     double y(List<double> noteYs) => LyricPlacement.firstLineY(
       elements: [

@@ -17,6 +17,9 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
   box, on its baseline, as a recorder reads a laid-out line.
 - `LyricPlacement` (where the lyric line goes) and `LyricPainter` (a
   syllable centred on its note).
+- Fixed: `TextShaper` no longer forms the optional ligatures (`liga`,
+  `clig`) in letter-spaced text, as CSS asks and Flutter's engine does; "fi"
+  with letter spacing was 0.14 px narrower than the screen at 9 px.
 
 ### Added — note primitive painters (ADR-006, step 3)
 

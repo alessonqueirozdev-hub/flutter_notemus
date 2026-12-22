@@ -18,6 +18,7 @@ const _strings = [
   'Kyrie eléison, ação',
   'AVATAR fi ffl',
   '3',
+  'nha\u203Fa',
 ];
 
 List<TextStyle> _styles() => [
@@ -121,6 +122,7 @@ void main() {
     );
     final tolerance = Platform.isLinux ? 0.001 : 0.05;
     var worst = 0.0;
+    var worstAt = '';
     for (final style in _styles()) {
       for (final s in _strings) {
         final runStyle = textRunStyleOf(style);
@@ -128,15 +130,24 @@ void main() {
         final dart = pure.layout(s, runStyle);
         for (var i = 0; i < s.length; i++) {
           final d = (engine.charLeft[i] - dart.charLeft[i]).abs();
-          if (d > worst) worst = d;
+          if (d > worst) {
+            worst = d;
+            worstAt =
+                '"$s"@$i ${runStyle.fontSize} w${runStyle.fontWeight} '
+                'i${runStyle.italic} ls${runStyle.letterSpacing}';
+          }
         }
-        expect((engine.width - dart.width).abs(), lessThan(tolerance));
+        expect(
+          (engine.width - dart.width).abs(),
+          lessThan(tolerance),
+          reason: '"$s" ${runStyle.fontSize}',
+        );
         expect((engine.baseline - dart.baseline).abs(), lessThan(tolerance));
         expect(engine.height, dart.height);
       }
     }
     // ignore: avoid_print
-    print('pure vs engine charLeft: worst $worst px');
+    print('pure vs engine charLeft: worst $worst px at $worstAt');
     expect(worst, lessThan(tolerance));
   });
 }
