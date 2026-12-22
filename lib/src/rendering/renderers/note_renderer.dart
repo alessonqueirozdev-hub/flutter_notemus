@@ -31,7 +31,8 @@ import '../deferred_marks.dart';
 import '../stem_decision.dart';
 import 'package:notemus_core/notemus_core.dart'
     as core
-    show MarkKind, MarkSide, LyricPainter;
+    show MarkKind, MarkSide, LyricPainter, NotePainter, Offset2D;
+import '../flutter_music_font_face.dart';
 import '../flutter_notation_canvas.dart';
 import '../flutter_text_face.dart';
 
@@ -123,6 +124,32 @@ class NoteRenderer extends BaseGlyphRenderer {
   /// over the voice number; see [stemVoiceFor].
   StemDirection? Function(MusicalElement element)? stemDirectionOf;
 
+  /// The note, assembled by the core from the same parts this renderer's
+  /// sub-renderers draw with; [stemDirectionOf] is read at paint time
+  /// (`StaffRenderer` sets it after construction).
+  late final core.NotePainter _notePainter = core.NotePainter(
+    face: FlutterMusicFontFace.of(metadata),
+    staffSpace: coordinates.staffSpace,
+    glyphSize: glyphSize,
+    staffMiddleY: coordinates.staffBaseline.dy,
+    noteheadColor: theme.noteheadColor.toARGB32(),
+    showLedgerLines: theme.showLedgerLines,
+    ledgerLines: ledgerLineRenderer.corePainter,
+    accidentals: accidentalRenderer.corePainter,
+    stems: stemRenderer.corePainter,
+    flags: flagRenderer.corePainter,
+    dots: dotRenderer.corePainter,
+    articulations: articulationRenderer.corePainter,
+    ornaments: ornamentRenderer.corePainter,
+    stemDirectionOf: (element) => stemDirectionOf?.call(element),
+  );
+
+  /// The core painter of notes.
+  core.NotePainter get corePainter => _notePainter;
+
+  /// Draws [note]: the core's [core.NotePainter], with every glyph
+  /// registered with the collision detectors as before, and the note's
+  /// dynamic and lyrics drawn here, at the same point of the drawing order.
   void render(
     Canvas canvas,
     Note note,
@@ -136,155 +163,45 @@ class NoteRenderer extends BaseGlyphRenderer {
   }) {
     onRendered?.call(note, basePosition);
     _dynamicLengthOverride = dynamicLengthOverride;
-    // [extraOctaveShift] is the displacement of the 8va/8vb bracket span the
-    // note falls in, resolved by the caller (`StaffRenderer` walks the element
-    // stream with an `OctaveSpanTracker`, the same way it tracks the clef). It
-    // MUST match what the layout engine used for the same note: the notehead,
-    // its stem, its ledger lines and its accidental are all derived from the
-    // single `staffPosition` below, so a renderer that ignored the bracket while
-    // layout honoured it would draw the whole note an octave off its own beam.
-    final staffPosition = StaffPositionCalculator.calculate(
-      note.pitch,
+    _notePainter.paint(
+      notationCanvasOf(canvas),
+      note,
+      core.Offset2D(basePosition.dx, basePosition.dy),
       currentClef,
-      extraOctaveShift: extraOctaveShift,
-    );
-
-    // The voice's horizontal offset is already baked into basePosition by the
-    // layout engine; do NOT apply it a second time here.
-    final noteY = StaffPositionCalculator.toPixelY(
-      staffPosition,
-      coordinates.staffSpace,
-      coordinates.staffBaseline.dy,
-    );
-    final stemUp = _getStemDirectionByVoice(note, staffPosition, voiceNumber);
-
-    final noteheadGlyph = note.duration.type.glyphName;
-
-    ledgerLineRenderer.render(
-      canvas,
-      basePosition.dx,
-      staffPosition,
-      noteheadGlyph,
-    );
-
-    final notePos = Offset(basePosition.dx, noteY);
-
-    final noteheadInfo = metadata.getGlyphInfo(noteheadGlyph);
-    final bbox = noteheadInfo?.boundingBox;
-
-    final centerX = bbox != null
-        ? ((bbox.bBoxSwX + bbox.bBoxNeX) / 2) * coordinates.staffSpace
-        : (1.18 / 2) * coordinates.staffSpace;
-
-    final centerY = bbox != null
-        ? (bbox.centerY * coordinates.staffSpace)
-        : 0.0;
-
-    final noteCenter = Offset(basePosition.dx + centerX, noteY + centerY);
-
-    // F-02: the accidental ALWAYS goes through the resolved [accidentalDisplay]
-    // (show / hide / natural) decided by the layout engine — never straight from
-    // Pitch.accidentalGlyph. F-16: the cautionary/editorial enclosure travels
-    // with it.
-    accidentalRenderer.render(
-      canvas,
-      note,
-      notePos,
-      staffPosition.toDouble(),
-      display: accidentalDisplay,
-      parenthesis: note.accidentalParenthesis,
-    );
-
-    drawGlyphWithBBox(
-      canvas,
-      glyphName: noteheadGlyph,
-      position: notePos,
-      color: theme.noteheadColor,
-      options: GlyphDrawOptions.noteheadDefault,
-    );
-
-    if (!renderOnlyNotehead &&
-        note.duration.type != DurationType.whole &&
-        note.beam == null) {
-      // Stem direction: forced by voice in a polyphonic context, otherwise by
-      // staff position.
-      final beamCount = _getBeamCount(note.duration.type);
-
-      final stemEnd = stemRenderer.render(
-        canvas,
-        notePos,
-        noteheadGlyph,
-        staffPosition,
-        stemUp,
-        beamCount,
-      );
-
-      // Draw the flag when the duration needs one.
-      if (note.duration.type.value < 0.25) {
-        flagRenderer.render(canvas, stemEnd, note.duration.type, stemUp);
-      }
-
-      // Tremolo strokes
-      if (note.tremoloStrokes > 0 && note.tremoloStrokes <= 5) {
-        final tremoloGlyph = 'tremolo${note.tremoloStrokes}';
-        final tremoloY = stemUp
-            ? stemEnd.dy - coordinates.staffSpace * 0.8
-            : stemEnd.dy + coordinates.staffSpace * 0.8;
-        drawGlyphWithBBox(
-          canvas,
-          glyphName: tremoloGlyph,
-          position: Offset(notePos.dx, tremoloY),
-          color: theme.noteheadColor,
-          options: const GlyphDrawOptions(
-            centerHorizontally: true,
-            centerVertically: true,
-          ),
-        );
-      }
-    }
-
-    // Render articulations against the centre of the notehead.
-    articulationRenderer.render(
-      canvas,
-      note.articulations,
-      noteCenter,
-      stemUp: stemUp,
-    );
-
-    // Render ornaments against the centre of the notehead.
-    ornamentRenderer.renderForNote(
-      canvas,
-      note,
-      noteCenter,
-      staffPosition,
+      renderOnlyNotehead: renderOnlyNotehead,
       voiceNumber: voiceNumber,
+      accidentalDisplay: accidentalDisplay,
+      extraOctaveShift: extraOctaveShift,
+      paintDynamic: () => _renderDynamic(
+        canvas,
+        note.dynamicElement!,
+        basePosition,
+        StaffPositionCalculator.calculate(
+          note.pitch,
+          currentClef,
+          extraOctaveShift: extraOctaveShift,
+        ),
+      ),
+      paintLyrics: (centerX) =>
+          _renderSyllables(canvas, note.syllables!, centerX),
+      onNoteheadGlyph: (placed, requested) => registerPlacedGlyph(
+        placed,
+        requested,
+        GlyphDrawOptions.noteheadDefault,
+      ),
+      onTremoloGlyph: (placed, requested) => registerPlacedGlyph(
+        placed,
+        requested,
+        const GlyphDrawOptions(
+          centerHorizontally: true,
+          centerVertically: true,
+        ),
+      ),
+      onAccidentalGlyph: accidentalRenderer.coreGlyphDrawn,
+      onFlagGlyph: flagRenderer.coreGlyphDrawn,
+      onArticulationGlyph: articulationRenderer.coreGlyphDrawn,
+      onOrnamentGlyph: ornamentRenderer.coreGlyphDrawn,
     );
-
-    // Render the dynamic marking, if present.
-    if (note.dynamicElement != null) {
-      _renderDynamic(canvas, note.dynamicElement!, basePosition, staffPosition);
-    }
-
-    // Augmentation dots are delegated to DotRenderer.
-    if (note.duration.dots > 0) {
-      dotRenderer.render(canvas, note, noteCenter, staffPosition);
-    }
-
-    // Render lyric syllables below the staff.
-    if (note.syllables != null && note.syllables!.isNotEmpty) {
-      _renderSyllables(canvas, note.syllables!, noteCenter.dx);
-    }
-  }
-
-  // Helper: number of beams/flags required by a duration.
-  int _getBeamCount(DurationType duration) {
-    return switch (duration) {
-      DurationType.eighth => 1,
-      DurationType.sixteenth => 2,
-      DurationType.thirtySecond => 3,
-      DurationType.sixtyFourth => 4,
-      _ => 0,
-    };
   }
 
   /// Renders the dynamic marking attached to the note.
@@ -421,37 +338,5 @@ class NoteRenderer extends BaseGlyphRenderer {
     // Melisma extension lines are drawn by StaffRenderer's post-layout pass
     // (_renderMelismaLines, #13), which has the X of the following notes and can
     // extend the line to the actual end of the melisma instead of a fixed stub.
-  }
-
-  /// Determines the stem direction from the voice (polyphony) or, failing that,
-  /// from the staff position.
-  ///
-  /// In a polyphonic context (voiceNumber != null):
-  ///   - odd voices (1, 3, ...): stem always up;
-  ///   - even voices (2, 4, ...): stem always down.
-  ///
-  /// Without a voice, the traditional rule applies: stem up when the note sits
-  /// below the middle line.
-  bool _getStemDirectionByVoice(
-    Note note,
-    int staffPosition,
-    int? voiceNumber,
-  ) {
-    // The layout's decision first (a voice forces its stems only where
-    // another voice is present), then the voice passed by the caller, then
-    // the voice declared on the note.
-    final voice = stemVoiceFor(
-      stemDirectionOf?.call(note),
-      voiceNumber,
-      note.voice,
-    );
-    if (voice != null) {
-      return voice.isOdd; // odd = stem up, even = stem down
-    }
-
-    // Positional rule (single voice, Gould): notes above the middle line get a
-    // downward stem, notes below get an upward stem, and a note ON the middle
-    // line takes a downward stem by convention.
-    return StaffPositionCalculator.stemUpFor(staffPosition);
   }
 }

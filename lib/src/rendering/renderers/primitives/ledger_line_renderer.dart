@@ -31,6 +31,10 @@ class LedgerLineRenderer extends BaseGlyphRenderer {
     color: theme.staffLineColor.toARGB32(),
   );
 
+  /// The core painter this renderer draws with (for a renderer that
+  /// assembles it with others, such as the note renderer).
+  core.LedgerLinePainter get corePainter => _painter;
+
   /// Draws the ledger lines of a note whose notehead's left edge is at
   /// [notePosition]: the core's [core.LedgerLinePainter].
   void render(

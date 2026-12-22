@@ -497,4 +497,137 @@ void main() {
       ]);
     });
   });
+
+  group('notes', () {
+    late SMuFLPositioningEngine engine;
+    late NotePainter notes;
+    setUpAll(() {
+      engine = SMuFLPositioningEngine(metadataLoader: face.metrics);
+      notes = NotePainter(
+        face: face,
+        staffSpace: ss,
+        glyphSize: 4 * ss,
+        staffMiddleY: 100,
+        noteheadColor: _black,
+        ledgerLines: LedgerLinePainter(
+          face: face,
+          staffSpace: ss,
+          staffMiddleY: 100,
+          color: _black,
+        ),
+        accidentals: AccidentalPainter(
+          face: face,
+          positioningEngine: engine,
+          staffSpace: ss,
+          glyphSize: 4 * ss,
+          color: _black,
+        ),
+        stems: StemPainter(
+          positioningEngine: engine,
+          staffSpace: ss,
+          stemThickness: 1.5,
+          color: _black,
+        ),
+        flags: FlagPainter(
+          face: face,
+          positioningEngine: engine,
+          staffSpace: ss,
+          glyphSize: 4 * ss,
+          color: _black,
+        ),
+        dots: AugmentationDotPainter(
+          face: face,
+          staffSpace: ss,
+          glyphSize: 4 * ss,
+          staffMiddleY: 100,
+          color: _black,
+        ),
+        articulations: ArticulationPainter(
+          face: face,
+          staffSpace: ss,
+          glyphSize: 4 * ss,
+          color: _black,
+        ),
+        ornaments: OrnamentPainter(
+          face: face,
+          staffSpace: ss,
+          glyphSize: 4 * ss,
+          color: _black,
+          staffMiddleY: 100,
+        ),
+      );
+    });
+
+    test('a dotted, sharpened eighth above the staff, in pure Dart', () {
+      final b = DisplayListBuilder(size: const Size2D(300, 200));
+      var dynamics = 0;
+      double? lyricX;
+      notes.paint(
+        b,
+        Note(
+          pitch: const Pitch(step: 'C', octave: 6, alter: 1),
+          duration: const Duration(DurationType.eighth, dots: 1),
+          articulations: const [ArticulationType.staccato],
+          syllables: [Syllable(text: 'la', type: SyllableType.single)],
+        ),
+        const Offset2D(100, 0),
+        Clef(clefType: ClefType.treble),
+        paintDynamic: () => dynamics++,
+        paintLyrics: (x) => lyricX = x,
+      );
+      final list = b.finish();
+      final names = list.commands.whereType<DlGlyph>().map((g) => g.name);
+      expect(names, [
+        'accidentalSharp',
+        'noteheadBlack',
+        'flag8thDown',
+        'augmentationDot',
+        'augmentationDot',
+      ]);
+      // C6 sits on the second ledger line above: two ledger lines, and the
+      // stem.
+      expect(list.commands.whereType<DlLine>(), hasLength(3));
+      expect(dynamics, 0);
+      expect(lyricX, greaterThan(100));
+    });
+
+    test('a beamed note draws no stem; a whole note none either', () {
+      for (final duration in [DurationType.whole]) {
+        final b = DisplayListBuilder(size: const Size2D(300, 200));
+        notes.paint(
+          b,
+          Note(
+            pitch: const Pitch(step: 'B', octave: 4),
+            duration: Duration(duration),
+          ),
+          const Offset2D(100, 0),
+          Clef(clefType: ClefType.treble),
+        );
+        expect(b.finish().commands.whereType<DlLine>(), isEmpty);
+      }
+      final b = DisplayListBuilder(size: const Size2D(300, 200));
+      notes.paint(
+        b,
+        Note(
+          pitch: const Pitch(step: 'B', octave: 4),
+          duration: const Duration(DurationType.quarter),
+        ),
+        const Offset2D(100, 0),
+        Clef(clefType: ClefType.treble),
+        renderOnlyNotehead: true,
+      );
+      expect(b.finish().commands.whereType<DlLine>(), isEmpty);
+    });
+
+    test('the stem follows the voice, then the staff position', () {
+      final b4 = Note(
+        pitch: const Pitch(step: 'B', octave: 4),
+        duration: const Duration(DurationType.quarter),
+      );
+      expect(notes.stemUpFor(b4, 0, null), isFalse);
+      expect(notes.stemUpFor(b4, -2, null), isTrue);
+      expect(notes.stemUpFor(b4, 0, 1), isTrue);
+      expect(notes.stemUpFor(b4, -2, 2), isFalse);
+    });
+  });
 }
