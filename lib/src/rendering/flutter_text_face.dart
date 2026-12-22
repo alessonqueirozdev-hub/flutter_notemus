@@ -66,7 +66,22 @@ class FlutterTextFace implements core.TextFace {
   /// The run [painter] (one line, laid out) holds, in [style]: every code
   /// unit's box as `DisplayListCanvas` reads it back (a surrogate pair's box
   /// counted for both its units).
-  static core.TextRun runOf(TextPainter painter, core.TextRunStyle style) {
+  static core.TextRun runOf(TextPainter painter, core.TextRunStyle style) =>
+      core.TextRun.deferred(
+        text: painter.plainText,
+        style: style,
+        width: painter.width,
+        height: painter.height,
+        // Read only by a recording: painting [painter] as it is needs none
+        // of it.
+        line: () => _lineOf(painter, style),
+        handle: painter,
+      );
+
+  static core.TextRunLine _lineOf(
+    TextPainter painter,
+    core.TextRunStyle style,
+  ) {
     final text = painter.plainText;
     final lefts = <double>[];
     final rights = <double>[];
@@ -89,11 +104,7 @@ class FlutterTextFace implements core.TextFace {
     }
     final lines = painter.computeLineMetrics();
     final line = lines.isEmpty ? null : lines.first;
-    return core.TextRun(
-      text: text,
-      style: style,
-      width: painter.width,
-      height: painter.height,
+    return (
       baseline:
           line?.baseline ??
           painter.computeDistanceToActualBaseline(TextBaseline.alphabetic),
@@ -101,7 +112,6 @@ class FlutterTextFace implements core.TextFace {
       descent: line?.descent ?? 0,
       charLeft: lefts,
       charRight: rights,
-      handle: painter,
     );
   }
 }

@@ -128,7 +128,7 @@ export 'src/text/sfnt_text_measurer.dart'
     show SfntTextMeasurer, kNotemusTextFamilies;
 export 'src/text/text_fonts.dart' show TextFontCollection, TextFontFamily;
 export 'src/text/text_face.dart'
-    show TextFace, TextRun, TextRunStyle, SfntTextFace;
+    show TextFace, TextRun, TextRunLine, TextRunStyle, SfntTextFace;
 export 'src/text/text_shaper.dart'
     show
         AdvanceScaling,

@@ -63,6 +63,16 @@ class TextRunStyle {
   });
 }
 
+/// What a run's line looks like beyond its size: the baseline, ascent and
+/// descent of the line and every code unit's box.
+typedef TextRunLine = ({
+  double baseline,
+  double ascent,
+  double descent,
+  List<double> charLeft,
+  List<double> charRight,
+});
+
 /// One line of text laid out by a [TextFace], with its top-left corner at
 /// the origin.
 class TextRun {
@@ -78,39 +88,62 @@ class TextRun {
   /// Height of the line.
   final double height;
 
-  /// Distance from the top of the line to the baseline, the line height
-  /// already rounded (what a laid-out line's metrics report).
-  final double baseline;
-
-  /// Ascent of the line above the baseline.
-  final double ascent;
-
-  /// Descent of the line below the baseline.
-  final double descent;
-
-  /// Left edge of every UTF-16 code unit's box, from the line's left edge.
-  final List<double> charLeft;
-
-  /// Right edge of every UTF-16 code unit's box.
-  final List<double> charRight;
-
   /// What the face laid the run out with (in Flutter, the `TextPainter`), for
   /// a canvas of the same platform to paint as it is. Opaque to the core.
   final Object? handle;
 
+  TextRunLine? _line;
+  final TextRunLine Function()? _readLine;
+
   /// Creates a run.
-  const TextRun({
+  TextRun({
     required this.text,
     required this.style,
     required this.width,
     required this.height,
-    required this.baseline,
-    required this.ascent,
-    required this.descent,
-    required this.charLeft,
-    required this.charRight,
+    required double baseline,
+    required double ascent,
+    required double descent,
+    required List<double> charLeft,
+    required List<double> charRight,
     this.handle,
-  });
+  }) : _line = (
+         baseline: baseline,
+         ascent: ascent,
+         descent: descent,
+         charLeft: charLeft,
+         charRight: charRight,
+       ),
+       _readLine = null;
+
+  /// Creates a run whose line is read only when asked for: a canvas that
+  /// paints [handle] as it is never needs it, a recording does.
+  TextRun.deferred({
+    required this.text,
+    required this.style,
+    required this.width,
+    required this.height,
+    required TextRunLine Function() line,
+    this.handle,
+  }) : _readLine = line;
+
+  TextRunLine get _resolved => _line ??= _readLine!();
+
+  /// Distance from the top of the line to the baseline, the line height
+  /// already rounded (what a laid-out line's metrics report).
+  double get baseline => _resolved.baseline;
+
+  /// Ascent of the line above the baseline.
+  double get ascent => _resolved.ascent;
+
+  /// Descent of the line below the baseline.
+  double get descent => _resolved.descent;
+
+  /// Left edge of every UTF-16 code unit's box, from the line's left edge.
+  List<double> get charLeft => _resolved.charLeft;
+
+  /// Right edge of every UTF-16 code unit's box.
+  List<double> get charRight => _resolved.charRight;
 }
 
 /// Lays out runs of text.
