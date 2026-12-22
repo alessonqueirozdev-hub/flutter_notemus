@@ -238,13 +238,14 @@ const List<_Allowed> _allowList = <_Allowed>[
 
   // --- 4. hand-authored beams ---------------------------------------------
   _Allowed(
-    'lib/src/rendering/renderers/note_renderer.dart',
+    'packages/notemus_core/lib/src/rendering/painting/note_painter.dart',
     r'note\.beam == null\)',
     1,
-    'Honours a HAND-AUTHORED beam: a caller who set Note.beam themselves and '
-        'renders a bare note gets its flag suppressed. The ENGINEs decision '
-        'reaches this renderer as renderOnlyNotehead, resolved by '
-        'StaffRenderer through _beamOf - "!renderOnlyNotehead && '
+    'NotePainter.paint (what NoteRenderer drew until ADR-006 moved it to the '
+        'core). Honours a HAND-AUTHORED beam: a caller who set Note.beam '
+        'themselves and renders a bare note gets its flag suppressed. The '
+        'ENGINEs decision reaches the painter as renderOnlyNotehead, resolved '
+        'by StaffRenderer through _beamOf - "!renderOnlyNotehead && '
         'note.beam == null" is the conjunction of the two.',
   ),
   _Allowed(
