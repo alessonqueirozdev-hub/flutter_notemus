@@ -1,15 +1,14 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
+import 'package:notemus_core/notemus_core.dart' as core;
 
 import '../../../core/core.dart';
 import '../../smufl/smufl_metadata_loader.dart';
 import '../../theme/music_score_theme.dart';
 import '../accidental_resolver.dart';
-import '../staff_position_calculator.dart';
+import '../flutter_music_font_face.dart';
+import '../flutter_notation_canvas.dart';
 import 'base_glyph_renderer.dart';
 import 'note_renderer.dart';
-import 'primitives/dot_renderer.dart';
 import '../../smufl/smufl_glyph_metrics.dart';
 
 // ignore: implementation_imports
@@ -177,6 +176,43 @@ class ChordRenderer extends BaseGlyphRenderer {
   /// set by `StaffRenderer`; it wins over the voice number when it answers.
   StemDirection? Function(MusicalElement element)? stemDirectionOf;
 
+  /// The core painter this renderer draws with: the chord's accidentals,
+  /// noteheads, ledger lines, dots, stem and flag, articulations and
+  /// ornaments, from the same [ChordGeometry] the layout reserved.
+  late final core.ChordPainter _painter = core.ChordPainter(
+    face: FlutterMusicFontFace.of(metadata),
+    positioningEngine: noteRenderer.positioningEngine,
+    staffSpace: coordinates.staffSpace,
+    glyphSize: glyphSize,
+    staffMiddleY: coordinates.staffBaseline.dy,
+    noteheadColor: theme.noteheadColor.toARGB32(),
+    accidentalColor: (theme.accidentalColor ?? theme.noteheadColor).toARGB32(),
+    stemColor: theme.stemColor.toARGB32(),
+    stemThickness: stemThickness,
+    showLedgerLines: theme.showLedgerLines,
+    ledgerLines: core.LedgerLinePainter(
+      face: FlutterMusicFontFace.of(metadata),
+      staffSpace: coordinates.staffSpace,
+      staffMiddleY: coordinates.staffBaseline.dy,
+      color: theme.staffLineColor.toARGB32(),
+    ),
+    accidentals: noteRenderer.accidentalRenderer.corePainter,
+    flags: noteRenderer.flagRenderer.corePainter,
+    dots: core.AugmentationDotPainter(
+      face: FlutterMusicFontFace.of(metadata),
+      staffSpace: coordinates.staffSpace,
+      glyphSize: glyphSize,
+      staffMiddleY: coordinates.staffBaseline.dy,
+      color: theme.noteheadColor.toARGB32(),
+    ),
+    articulations: noteRenderer.articulationRenderer.corePainter,
+    ornaments: noteRenderer.ornamentRenderer.corePainter,
+    stemDirectionOf: (element) => stemDirectionOf?.call(element),
+  );
+
+  /// The core painter (see [core.ChordPainter]).
+  core.ChordPainter get corePainter => _painter;
+
   void render(
     Canvas canvas,
     Chord chord,
@@ -193,310 +229,40 @@ class ChordRenderer extends BaseGlyphRenderer {
     // Everything horizontal — staff positions (8va-displaced, ADR-003), stem
     // direction, seconds/cluster offsets and the Behind Bars accidental column
     // packing — comes from [resolveGeometry], which is the SAME call the layout
-    // engine makes to reserve space. Recomputing any of it here is what let the
-    // drawing outgrow its reservation (M-16/M-17).
-    final geometry = resolveGeometry(
-      chord: chord,
-      clef: currentClef,
-      metadata: metadata,
-      staffSpace: coordinates.staffSpace,
-      extraOctaveShift: extraOctaveShift,
+    // engine makes to reserve space; the core painter makes it.
+    _painter.paint(
+      notationCanvasOf(canvas),
+      chord,
+      core.Offset2D(basePosition.dx, basePosition.dy),
+      currentClef,
       voiceNumber: voiceNumber,
       accidentalDecisions: accidentalDecisions,
-      stemDirection: stemDirectionOf?.call(chord),
+      extraOctaveShift: extraOctaveShift,
+      suppressFlag: suppressFlag,
+      suppressStem: suppressStem,
+      stemEndY: stemEndY,
+      paintDynamic: (centerX) =>
+          noteRenderer.symbolAndTextRenderer.renderDynamic(
+            canvas,
+            chord.dynamic!,
+            Offset(centerX, basePosition.dy),
+          ),
+      // Lyric syllables for the chord (issue #12), centred under the chord
+      // with NoteRenderer's syllable typography.
+      paintLyrics: (lyricNote, centerX) =>
+          noteRenderer.renderSyllables(canvas, lyricNote.syllables!, centerX),
+      onNoteheadGlyph: (placed, requested) => registerPlacedGlyph(
+        placed,
+        requested,
+        GlyphDrawOptions.noteheadDefault,
+      ),
+      // Chord accidentals are drawn and registered as AccidentalRenderer's
+      // (F-16: the same enclosure as a single note's).
+      onAccidentalGlyph: noteRenderer.accidentalRenderer.coreGlyphDrawn,
+      onFlagGlyph: noteRenderer.flagRenderer.coreGlyphDrawn,
+      onArticulationGlyph: noteRenderer.articulationRenderer.coreGlyphDrawn,
+      onOrnamentGlyph: noteRenderer.ornamentRenderer.coreGlyphDrawn,
     );
-
-    final sortedNotes = geometry.notesTopToBottom;
-    final positions = geometry.staffPositions;
-    final stemUp = geometry.stemUp;
-    final clusterOffsets = geometry.clusterOffsets;
-
-    final noteheadGlyph = chord.duration.type.glyphName;
-    final noteheadInfo = metadata.getGlyphInfo(noteheadGlyph);
-    final noteheadBox = noteheadInfo?.boundingBox;
-    final noteheadCenterX = noteheadBox != null
-        ? ((noteheadBox.bBoxSwX + noteheadBox.bBoxNeX) / 2) *
-              coordinates.staffSpace
-        : (1.18 / 2) * coordinates.staffSpace;
-    final noteheadCenterY = noteheadBox != null
-        ? noteheadBox.centerY * coordinates.staffSpace
-        : 0.0;
-    final noteCenters = <Offset>[];
-
-    final accidentalRenderer = noteRenderer.accidentalRenderer;
-    final accidentalColumns = geometry.accidentalColumnOfNote;
-
-    if (accidentalColumns.isNotEmpty) {
-      // F-31: the space actually consumed by the block must equal the width
-      // reserved for the columns that were used — no more, no less.
-      assert(
-        (geometry.accidentalColumnLeftX.last -
-                    (clusterOffsets.reduce(math.min) -
-                        geometry.accidentalBlockWidth))
-                .abs() <
-            1e-3,
-        'chord accidental block width does not match the columns in use',
-      );
-
-      for (final entry in accidentalColumns.entries) {
-        final i = entry.key;
-        final accidentalGlyph = effectiveAccidentalGlyph(
-          sortedNotes[i],
-          accidentalDecisions,
-        )!;
-        final noteY = StaffPositionCalculator.toPixelY(
-          positions[i],
-          coordinates.staffSpace,
-          coordinates.staffBaseline.dy,
-        );
-        // Draw through AccidentalRenderer so chord accidentals get the same
-        // cautionary/editorial enclosure as single notes (F-16).
-        accidentalRenderer.drawDecoratedAccidental(
-          canvas,
-          glyphName: accidentalGlyph,
-          leftX: basePosition.dx + geometry.accidentalColumnLeftX[entry.value],
-          y: noteY,
-          color: theme.accidentalColor ?? theme.noteheadColor,
-          paren: sortedNotes[i].accidentalParenthesis,
-          options: const GlyphDrawOptions(trackBounds: true),
-        );
-      }
-    }
-
-    // ── Draw noteheads and ledger lines ──
-    for (int index = 0; index < sortedNotes.length; index++) {
-      final staffPosition = positions[index];
-      final noteY = StaffPositionCalculator.toPixelY(
-        staffPosition,
-        coordinates.staffSpace,
-        coordinates.staffBaseline.dy,
-      );
-      final noteX = basePosition.dx + clusterOffsets[index];
-      final noteCenter = Offset(
-        noteX + noteheadCenterX,
-        noteY + noteheadCenterY,
-      );
-      noteCenters.add(noteCenter);
-
-      // Center ledger lines on the notehead's visual center, not its left edge.
-      final ledgerCenterX = noteX + noteheadCenterX;
-      _drawLedgerLines(
-        canvas,
-        ledgerCenterX,
-        staffPosition,
-        noteheadGlyph: noteheadGlyph,
-      );
-
-      drawGlyphWithBBox(
-        canvas,
-        glyphName: noteheadGlyph,
-        position: Offset(noteX, noteY),
-        color: theme.noteheadColor,
-        options: GlyphDrawOptions.noteheadDefault,
-      );
-
-      _renderDots(
-        canvas,
-        dots: chord.duration.dots,
-        noteCenter: noteCenter,
-        staffPosition: staffPosition,
-      );
-    }
-
-    if (chord.duration.type != DurationType.whole &&
-        positions.isNotEmpty &&
-        !suppressStem) {
-      final stemNoteIndex = stemUp ? positions.length - 1 : 0;
-      final stemY = StaffPositionCalculator.toPixelY(
-        positions[stemNoteIndex],
-        coordinates.staffSpace,
-        coordinates.staffBaseline.dy,
-      );
-      final stemNotePosition = Offset(
-        basePosition.dx + clusterOffsets[stemNoteIndex],
-        stemY,
-      );
-
-      final Offset stemEnd;
-      if (stemEndY != null) {
-        // The caller owns the beam line, so the stem length is whatever reaches
-        // it. Routed through the same [_renderChordStem] so the stem X, the
-        // notehead attachment anchor and the paint are identical to the normal
-        // path; only the length differs.
-        final anchorY = noteRenderer.positioningEngine.calculateStemStartY(
-          noteY: stemNotePosition.dy,
-          noteheadGlyphName: noteheadGlyph,
-          stemUp: stemUp,
-          staffSpace: coordinates.staffSpace,
-        );
-        stemEnd = _renderChordStem(
-          canvas,
-          stemNotePosition,
-          noteheadGlyph,
-          stemUp,
-          (stemUp ? anchorY - stemEndY : stemEndY - anchorY) /
-              coordinates.staffSpace,
-        );
-      } else {
-        final beamCount = _getBeamCount(chord.duration.type);
-        final customStemLength = noteRenderer.positioningEngine
-            .calculateChordStemLength(
-              noteStaffPositions: positions,
-              stemUp: stemUp,
-              beamCount: beamCount,
-            );
-
-        stemEnd = _renderChordStem(
-          canvas,
-          stemNotePosition,
-          noteheadGlyph,
-          stemUp,
-          customStemLength,
-        );
-      }
-
-      if (chord.duration.type.value < 0.25 &&
-          chord.beam == null &&
-          !suppressFlag &&
-          stemEndY == null) {
-        noteRenderer.flagRenderer.render(
-          canvas,
-          stemEnd,
-          chord.duration.type,
-          stemUp,
-        );
-      }
-    }
-
-    if (noteCenters.isEmpty) return;
-
-    final minCenterX = noteCenters
-        .map((center) => center.dx)
-        .reduce((left, right) => left < right ? left : right);
-    final maxCenterX = noteCenters
-        .map((center) => center.dx)
-        .reduce((left, right) => left > right ? left : right);
-    final chordCenter = Offset(
-      (minCenterX + maxCenterX) * 0.5,
-      basePosition.dy,
-    );
-
-    // Chord-level articulations (Behind Bars): a single staccato/accent/tenuto/
-    // marcato attaches to the outermost notehead on the side opposite the stem.
-    if (chord.articulations.isNotEmpty) {
-      final lowestNoteY = noteCenters
-          .map((c) => c.dy)
-          .reduce((a, b) => a > b ? a : b);
-      final highestNoteY = noteCenters
-          .map((c) => c.dy)
-          .reduce((a, b) => a < b ? a : b);
-      noteRenderer.articulationRenderer.render(
-        canvas,
-        chord.articulations,
-        Offset(chordCenter.dx, stemUp ? lowestNoteY : highestNoteY),
-        stemUp: stemUp,
-      );
-    }
-
-    if (chord.ornaments.isNotEmpty) {
-      // For arpeggio positioning: use a stable anchor at the chord's base
-      // position (center of notehead at basePosition.dx) instead of the
-      // leftmost cluster-shifted note center. This prevents cluster offsets
-      // from displacing the arpeggio sign too far left.
-      noteRenderer.ornamentRenderer.renderForChord(
-        canvas,
-        chord,
-        chordCenter,
-        positions.first,
-        positions.last,
-        voiceNumber: voiceNumber,
-        leadingNoteCenterX: minCenterX,
-        // The chord's LEFT DRAWING EDGE. An arpeggio sign is written to the
-        // left of the chord whatever the stem does, so this used to hand over
-        // `maxCenterX` for a stem-down chord — matching a rule that placed the
-        // sign on the side opposite the stem, which is not what Behind Bars
-        // p.137 says. Passing a notehead CENTRE was the second half of the
-        // problem: measured on a C5-E5-G5 chord at staffSpace 26, the ink ran
-        // columns 252-281 and the sign landed at 273-284, inside it.
-        arpeggioReferenceCenterX:
-            basePosition.dx + clusterOffsets.reduce((a, b) => a < b ? a : b),
-        stemUp: stemUp,
-      );
-    }
-
-    if (chord.dynamic != null) {
-      noteRenderer.symbolAndTextRenderer.renderDynamic(
-        canvas,
-        chord.dynamic!,
-        Offset(chordCenter.dx, basePosition.dy),
-      );
-    }
-
-    // Lyric syllables for the chord (issue #12), centered under the chord and
-    // reusing NoteRenderer's syllable typography.
-    final lyricNote = lyricNoteFor(chord);
-    if (lyricNote != null) {
-      noteRenderer.renderSyllables(
-        canvas,
-        lyricNote.syllables!,
-        chordCenter.dx,
-      );
-    }
-  }
-
-  int _getBeamCount(DurationType duration) {
-    return switch (duration) {
-      DurationType.eighth => 1,
-      DurationType.sixteenth => 2,
-      DurationType.thirtySecond => 3,
-      DurationType.sixtyFourth => 4,
-      _ => 0,
-    };
-  }
-
-  void _drawLedgerLines(
-    Canvas canvas,
-    double noteCenterX,
-    int staffPosition, {
-    required String noteheadGlyph,
-  }) {
-    if (!theme.showLedgerLines ||
-        !StaffPositionCalculator.needsLedgerLines(staffPosition)) {
-      return;
-    }
-
-    // Ledger lines use SMuFL legerLineThickness (0.16 SS), heavier than the
-    // staff lines, with legerLineExtension (0.4 SS) — both read from metadata.
-    final paint = Paint()
-      ..color = theme.staffLineColor
-      ..strokeWidth =
-          metadata.getEngravingDefault('legerLineThickness', 0.16) *
-          coordinates.staffSpace;
-    final noteheadInfo = metadata.getGlyphInfo(noteheadGlyph);
-    final bbox = noteheadInfo?.boundingBox;
-    final noteWidthPixels =
-        bbox?.widthInPixels(coordinates.staffSpace) ??
-        (coordinates.staffSpace * 1.18);
-    final extension =
-        metadata.getEngravingDefault('legerLineExtension', 0.4) *
-        coordinates.staffSpace;
-    final totalWidth = noteWidthPixels + (2 * extension);
-    final ledgerPositions = StaffPositionCalculator.getLedgerLinePositions(
-      staffPosition,
-    );
-
-    for (final ledgerPosition in ledgerPositions) {
-      final y = StaffPositionCalculator.toPixelY(
-        ledgerPosition,
-        coordinates.staffSpace,
-        coordinates.staffBaseline.dy,
-      );
-      canvas.drawLine(
-        Offset(noteCenterX - (totalWidth / 2), y),
-        Offset(noteCenterX + (totalWidth / 2), y),
-        paint,
-      );
-    }
   }
 
   /// Everything a caller drawing a BEAM needs about this chord's stem.
@@ -545,110 +311,13 @@ class ChordRenderer extends BaseGlyphRenderer {
     int? voiceNumber,
     Map<Note, AccidentalDisplay>? accidentalDecisions,
     int extraOctaveShift = 0,
-  }) {
-    final geometry = resolveGeometry(
-      chord: chord,
-      clef: currentClef,
-      metadata: metadata,
-      staffSpace: coordinates.staffSpace,
-      extraOctaveShift: extraOctaveShift,
-      voiceNumber: voiceNumber,
-      accidentalDecisions: accidentalDecisions,
-      stemDirection: stemDirectionOf?.call(chord),
-    );
-    final positions = geometry.staffPositions;
-    if (positions.isEmpty) return null;
-
-    // `positions` is sorted top -> bottom, so index 0 is the highest notehead
-    // and the last index the lowest.
-    final nearIndex = stemUp ? positions.length - 1 : 0;
-    final farIndex = stemUp ? 0 : positions.length - 1;
-    final glyph = chord.duration.type.glyphName;
-    double pixelYOf(int index) => StaffPositionCalculator.toPixelY(
-      positions[index],
-      coordinates.staffSpace,
-      coordinates.staffBaseline.dy,
-    );
-    return (
-      x: noteRenderer.positioningEngine.calculateStemX(
-        noteX: basePosition.dx + geometry.clusterOffsets[nearIndex],
-        noteheadGlyphName: glyph,
-        stemUp: stemUp,
-        staffSpace: coordinates.staffSpace,
-      ),
-      nearY: noteRenderer.positioningEngine.calculateStemStartY(
-        noteY: pixelYOf(nearIndex),
-        noteheadGlyphName: glyph,
-        stemUp: stemUp,
-        staffSpace: coordinates.staffSpace,
-      ),
-      farY: pixelYOf(farIndex),
-    );
-  }
-
-  Offset _renderChordStem(
-    Canvas canvas,
-    Offset notePosition,
-    String noteheadGlyph,
-    bool stemUp,
-    double customLength,
-  ) {
-    final stemX = noteRenderer.positioningEngine.calculateStemX(
-      noteX: notePosition.dx,
-      noteheadGlyphName: noteheadGlyph,
-      stemUp: stemUp,
-      staffSpace: coordinates.staffSpace,
-    );
-    final stemStartY = noteRenderer.positioningEngine.calculateStemStartY(
-      noteY: notePosition.dy,
-      noteheadGlyphName: noteheadGlyph,
-      stemUp: stemUp,
-      staffSpace: coordinates.staffSpace,
-    );
-    final stemLength = customLength * coordinates.staffSpace;
-    final stemEndY = stemUp ? stemStartY - stemLength : stemStartY + stemLength;
-
-    final stemPaint = Paint()
-      ..color = theme.stemColor
-      ..strokeWidth = stemThickness
-      ..strokeCap = StrokeCap.butt;
-
-    canvas.drawLine(
-      Offset(stemX, stemStartY),
-      Offset(stemX, stemEndY),
-      stemPaint,
-    );
-
-    return Offset(stemX, stemEndY);
-  }
-
-  void _renderDots(
-    Canvas canvas, {
-    required int dots,
-    required Offset noteCenter,
-    required int staffPosition,
-  }) {
-    if (dots == 0) return;
-
-    final dotStaffPosition = DotRenderer.resolveDotStaffPosition(staffPosition);
-    final dotY = DotRenderer.calculateDotY(
-      dotStaffPosition: dotStaffPosition,
-      coordinates: coordinates,
-    );
-    final dotStartX = noteCenter.dx + (coordinates.staffSpace * 1.0);
-
-    for (int index = 0; index < dots; index++) {
-      final dotX = dotStartX + (index * coordinates.staffSpace * 0.6);
-      drawGlyphWithBBox(
-        canvas,
-        glyphName: 'augmentationDot',
-        position: Offset(dotX, dotY),
-        color: theme.noteheadColor,
-        options: const GlyphDrawOptions(
-          centerHorizontally: true,
-          trackBounds: false,
-        ),
-      );
-    }
-  }
+  }) => _painter.stemAnchor(
+    chord,
+    core.Offset2D(basePosition.dx, basePosition.dy),
+    currentClef,
+    stemUp: stemUp,
+    voiceNumber: voiceNumber,
+    accidentalDecisions: accidentalDecisions,
+    extraOctaveShift: extraOctaveShift,
+  );
 }

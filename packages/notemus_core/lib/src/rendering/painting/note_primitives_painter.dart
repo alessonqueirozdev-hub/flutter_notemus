@@ -192,11 +192,20 @@ class AugmentationDotPainter {
     Note note,
     Offset2D notePosition,
     int staffPosition,
+  ) => paintDots(canvas, note.duration.dots, notePosition, staffPosition);
+
+  /// Paints [count] dots for a notehead at [staffPosition], the first one a
+  /// staff space right of [notePosition] (each note of a chord has its own).
+  void paintDots(
+    NotationCanvas canvas,
+    int count,
+    Offset2D notePosition,
+    int staffPosition,
   ) {
-    if (note.duration.dots == 0) return;
+    if (count == 0) return;
     final y = dotY(dotStaffPosition(staffPosition));
     final dotStartX = notePosition.dx + (staffSpace * 1.0);
-    for (int index = 0; index < note.duration.dots; index++) {
+    for (int index = 0; index < count; index++) {
       final dotX = dotStartX + (index * staffSpace * 0.6);
       drawSmuflGlyphWithBBox(
         canvas,
