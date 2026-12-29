@@ -328,6 +328,38 @@ void main() {
     expect(lines[1].p1.dx, greaterThan(digit.origin.dx));
   });
 
+  test('the numeral mask takes the page colour, not white', () {
+    // Issue #127: in dark mode the numeral was bright on a white patch,
+    // because the mask behind it was hard-coded white. The painter now
+    // takes the page colour; the default stays white (asserted above).
+    const page = 0xFF121212;
+    final painter = TupletBracketPainter(
+      face: face,
+      staffSpace: ss,
+      glyphSize: 48,
+      staffMiddleY: 100,
+      color: 0xFFE0E0E0,
+      maskColor: page,
+    );
+    final notes = [
+      const Offset2D(100, 94),
+      const Offset2D(130, 88),
+      const Offset2D(160, 82),
+    ];
+    final b = DisplayListBuilder(size: const Size2D(400, 200));
+    painter.paintNumber(
+      b,
+      startX: 95,
+      endX: 170,
+      anchorPositions: notes,
+      notePositions: notes,
+      numberText: '3',
+      beamCount: 0,
+    );
+    final mask = b.finish().commands.whereType<DlPathCommand>().single;
+    expect(mask.paint.color, page);
+  });
+
   test('a ratio draws its colon as two dots', () {
     final painter = TupletBracketPainter(
       face: face,

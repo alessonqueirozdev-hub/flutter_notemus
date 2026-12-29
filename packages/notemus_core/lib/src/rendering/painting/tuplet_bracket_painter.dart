@@ -3,7 +3,8 @@
 // The bracket and the numeral of a tuplet, in pure Dart: a line sloped with
 // the notes (Gould p.205-207) and clear of them and of the beams drawn on
 // the same side, hooked at both ends and interrupted for the numeral, which
-// sits ON the line (Gould p.201) on a white mask, as SMuFL tuplet digits.
+// sits ON the line (Gould p.201) on a mask in the page colour, as SMuFL
+// tuplet digits.
 
 import 'dart:math' as math;
 
@@ -41,6 +42,13 @@ class TupletBracketPainter {
   /// Colour of the bracket and the numeral (ARGB).
   final int color;
 
+  /// Colour of the mask behind the numeral (ARGB): the page colour, so
+  /// the interruption in the bracket line matches the background the
+  /// score is drawn on. White unless the caller says otherwise — a dark
+  /// theme that left this white put a bright numeral on a white patch
+  /// (issue #127).
+  final int maskColor;
+
   /// Creates a painter.
   const TupletBracketPainter({
     required this.face,
@@ -48,6 +56,7 @@ class TupletBracketPainter {
     required this.glyphSize,
     required this.staffMiddleY,
     required this.color,
+    this.maskColor = 0xFFFFFFFF,
   });
 
   double _engravingDefault(String key, double fallback) =>
@@ -231,7 +240,7 @@ class TupletBracketPainter {
   }
 
   /// Paints [numberText] ('3', '5:4', '11:8', ...) centred on the bracket
-  /// line between [startX] and [endX], on a white mask.
+  /// line between [startX] and [endX], on a mask in [maskColor].
   void paintNumber(
     NotationCanvas canvas, {
     required double startX,
@@ -263,9 +272,10 @@ class TupletBracketPainter {
     final advances = [for (final c in chars) _advanceOf(_glyphFor(c))];
     final totalWidth = advances.fold<double>(0.0, (a, b) => a + b);
 
-    // The white mask interrupts the bracket line and the staff lines under
-    // the numeral; its height is a digit's box at the numeral's own staff
-    // space.
+    // The mask interrupts the bracket line and the staff lines under the
+    // numeral; its height is a digit's box at the numeral's own staff
+    // space. It is painted in the page colour, not white, so a dark
+    // background stays dark behind the numeral (issue #127).
     final sample = face.metrics.glyphBox('tuplet${chars.first}');
     if (sample != null) {
       final width = totalWidth + (staffSpace * 0.3);
@@ -281,7 +291,7 @@ class TupletBracketPainter {
         ),
         staffSpace * 0.2,
         staffSpace * 0.2,
-        const DlPaint(color: 0xFFFFFFFF),
+        DlPaint(color: maskColor),
       );
     }
 
