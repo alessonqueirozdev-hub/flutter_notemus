@@ -396,6 +396,7 @@ class TupletRenderer extends BaseGlyphRenderer {
         glyphSize: glyphSize,
         staffMiddleY: coordinates.staffBaseline.dy,
         color: (theme.tupletColor ?? theme.stemColor).toARGB32(),
+        maskColor: theme.backgroundColor.toARGB32(),
       );
 
   static List<core.Offset2D> _points(List<Offset> offsets) => [

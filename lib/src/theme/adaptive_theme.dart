@@ -24,8 +24,8 @@ import 'music_score_theme.dart';
 /// final theme = AdaptiveMusicScoreTheme.fromBrightness(Brightness.dark);
 /// ```
 class AdaptiveMusicScoreTheme extends MusicScoreTheme {
-  /// Background color to adapt against
-  final Color backgroundColor;
+  // The background color to adapt against is [MusicScoreTheme.backgroundColor],
+  // inherited so renderers masking behind a glyph use the same page colour.
 
   /// Brightness mode (light or dark)
   final Brightness brightness;
@@ -37,7 +37,7 @@ class AdaptiveMusicScoreTheme extends MusicScoreTheme {
   final bool preserveColorIdentity;
 
   AdaptiveMusicScoreTheme({
-    required this.backgroundColor,
+    required super.backgroundColor,
     required this.brightness,
     this.minContrast = 4.5,
     this.preserveColorIdentity = true,

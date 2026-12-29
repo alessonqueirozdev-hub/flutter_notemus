@@ -30,6 +30,15 @@ class MusicScoreTheme {
   final Color restColor;
   final Color articulationColor;
 
+  /// The colour of the page the score is drawn on. Masks that interrupt
+  /// a line behind a glyph — the tuplet numeral's, above all — are
+  /// painted in this colour, so they match the background instead of
+  /// showing as a white patch in dark mode (issue #127). White by
+  /// default; [MusicScoreTheme.dark] sets the Material dark surface.
+  /// Set it to your scaffold colour when the score sits on anything
+  /// else.
+  final Color backgroundColor;
+
   // Cores for elementos avançados
   final Color? ornamentColor;
   final Color? dynamicColor;
@@ -125,6 +134,7 @@ class MusicScoreTheme {
     this.keySignatureColor = Colors.black,
     this.restColor = Colors.black,
     this.articulationColor = Colors.black,
+    this.backgroundColor = Colors.white,
 
     // Cores avançadas (null = Use cor default)
     this.ornamentColor,
@@ -196,6 +206,7 @@ class MusicScoreTheme {
   factory MusicScoreTheme.dark() {
     const darkColor = Color(0xFFE0E0E0);
     return MusicScoreTheme(
+      backgroundColor: const Color(0xFF121212),
       staffLineColor: darkColor,
       noteheadColor: darkColor,
       stemColor: darkColor,
@@ -269,6 +280,7 @@ class MusicScoreTheme {
     Color? keySignatureColor,
     Color? restColor,
     Color? articulationColor,
+    Color? backgroundColor,
     Color? ornamentColor,
     Color? dynamicColor,
     Color? tupletColor,
@@ -310,6 +322,7 @@ class MusicScoreTheme {
       keySignatureColor: keySignatureColor ?? this.keySignatureColor,
       restColor: restColor ?? this.restColor,
       articulationColor: articulationColor ?? this.articulationColor,
+      backgroundColor: backgroundColor ?? this.backgroundColor,
       ornamentColor: ornamentColor ?? this.ornamentColor,
       dynamicColor: dynamicColor ?? this.dynamicColor,
       tupletColor: tupletColor ?? this.tupletColor,
